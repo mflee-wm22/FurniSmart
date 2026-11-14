@@ -1,0 +1,57 @@
+name: Release APK
+
+# Push a version tag to build the APK and publish it on the Releases page:
+#   git tag v1.0.0 && git push origin v1.0.0
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Public values only (they are bundled into the APK anyway).
+      # Set them under GitHub > Settings > Secrets and variables > Actions > Variables.
+      - name: Create .env
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          for v in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY API_BASE_URL; do
+            if [ -z "${!v}" ]; then echo "Missing repository variable $v"; exit 1; fi
+          done
+          case "$API_BASE_URL" in https://*) ;; *) echo "API_BASE_URL must be https:// for release builds"; exit 1;; esac
+          {
+            echo "SUPABASE_URL=$SUPABASE_URL"
+            echo "SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
+            echo "API_BASE_URL=$API_BASE_URL"
+          } > .env
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk "FurniSmart-${GITHUB_REF_NAME}.apk"
+          gh release create "$GITHUB_REF_NAME" "FurniSmart-${GITHUB_REF_NAME}.apk" \
+            --title "FurniSmart $GITHUB_REF_NAME" --generate-notes
