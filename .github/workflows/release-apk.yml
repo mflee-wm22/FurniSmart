@@ -23,6 +23,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Same version as the local machine. Bump it here and test locally together.
+          flutter-version: 3.41.4
           cache: true
 
       # Public values only (they are bundled into the APK anyway).
