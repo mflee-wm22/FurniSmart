@@ -1,0 +1,30 @@
+# Minimal Supabase CLI config. Used by `supabase link` and `supabase db push`
+# to apply supabase/migrations/ to the hosted project.
+project_id = "furnismart"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 100
+
+[db]
+port = 54322
+major_version = 17
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+minimum_password_length = 8

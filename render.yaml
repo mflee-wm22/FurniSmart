@@ -1,0 +1,41 @@
+# Render Blueprint: Dashboard > New > Blueprint > pick this GitHub repo.
+# Secrets marked "sync: false" are asked for in the dashboard, never stored in git.
+services:
+  - type: web
+    name: furnismart-api
+    runtime: python
+    plan: free
+    region: singapore          # closest Render region to Malaysia
+    rootDir: backend
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: furnismart-images
+      - key: YOLO_MODEL_PATH
+        value: models/yolov8n.onnx
+      - key: YOLO_CONFIDENCE_THRESHOLD
+        value: "0.5"
+      - key: COLOUR_CLASH_THRESHOLD
+        value: "50"
+      - key: HIGH_OCCUPANCY_THRESHOLD
+        value: "60"
+      - key: MAX_UPLOAD_MB
+        value: "10"

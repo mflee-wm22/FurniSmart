@@ -1,0 +1,14 @@
+# Runtime dependencies for the FurniSmart API (installed on Render).
+# PyTorch / ultralytics are intentionally NOT here: YOLOv8n runs through
+# onnxruntime so the service fits in Render's free 512 MB instance.
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.32,<1.0
+python-multipart>=0.0.18
+pydantic>=2.9,<3.0
+pydantic-settings>=2.7,<3.0
+pyjwt[crypto]>=2.10,<3.0
+httpx>=0.28,<1.0
+numpy>=2.1,<3.0
+pillow>=11.0
+scikit-learn>=1.6,<2.0
+onnxruntime>=1.20,<2.0

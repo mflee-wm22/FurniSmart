@@ -1,0 +1,61 @@
+/// Error codes returned by the backend (backend/app/core/errors.py) plus
+/// client-side codes. Screens show [ApiException.message] to the user.
+enum ApiErrorCode {
+  unauthorized,
+  invalidImage,
+  imageTooLarge,
+  productNotDetected,
+  invalidDimensions,
+  validationError,
+  notFound,
+  modelUnavailable,
+  storageError,
+  databaseError,
+  internalError,
+  network,
+  timeout,
+}
+
+class ApiException implements Exception {
+  const ApiException(this.code, this.message, {this.statusCode});
+
+  final ApiErrorCode code;
+  final String message;
+  final int? statusCode;
+
+  static const _byServerCode = {
+    'UNAUTHORIZED': ApiErrorCode.unauthorized,
+    'INVALID_IMAGE': ApiErrorCode.invalidImage,
+    'IMAGE_TOO_LARGE': ApiErrorCode.imageTooLarge,
+    'PRODUCT_NOT_DETECTED': ApiErrorCode.productNotDetected,
+    'INVALID_DIMENSIONS': ApiErrorCode.invalidDimensions,
+    'VALIDATION_ERROR': ApiErrorCode.validationError,
+    'NOT_FOUND': ApiErrorCode.notFound,
+    'MODEL_UNAVAILABLE': ApiErrorCode.modelUnavailable,
+    'STORAGE_ERROR': ApiErrorCode.storageError,
+    'DATABASE_ERROR': ApiErrorCode.databaseError,
+    'INTERNAL_ERROR': ApiErrorCode.internalError,
+  };
+
+  /// Messages from RSW3 UD1 A3 (network) and a generic fallback.
+  static const serviceUnavailable =
+      ApiException(ApiErrorCode.network, 'AI analysis service unavailable. Please check your network and try again.');
+  static const timedOut =
+      ApiException(ApiErrorCode.timeout, 'AI analysis service unavailable. Please check your network and try again.');
+
+  factory ApiException.fromResponse(int statusCode, Object? body) {
+    if (body is Map && body['error'] is Map) {
+      final err = body['error'] as Map;
+      return ApiException(
+        _byServerCode[err['code']] ?? ApiErrorCode.internalError,
+        err['message'] as String? ?? 'Something went wrong. Please try again.',
+        statusCode: statusCode,
+      );
+    }
+    if (statusCode >= 500) return ApiException(serviceUnavailable.code, serviceUnavailable.message, statusCode: statusCode);
+    return ApiException(ApiErrorCode.internalError, 'Something went wrong. Please try again.', statusCode: statusCode);
+  }
+
+  @override
+  String toString() => 'ApiException($code, $statusCode): $message';
+}

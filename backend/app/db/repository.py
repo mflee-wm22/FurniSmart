@@ -1,0 +1,137 @@
+"""All database reads/writes for FurniSmart, in one place.
+
+Routers and services never build PostgREST queries themselves; they call
+these functions. If the schema changes, this is the only Python file to edit.
+"""
+
+from datetime import datetime, timedelta, timezone
+from typing import Any
+from uuid import UUID
+
+from app.ai.colour_extraction import ColourResult
+from app.ai.furniture_detection import Detection
+from app.db.supabase_rest import SupabaseRest
+
+ANALYSIS_DETAIL_SELECT = (
+    "id,title,image_path,image_width,image_height,is_empty_room,is_saved,created_at,"
+    "room_length_m,room_width_m,occupied_area_m2,occupancy_pct,high_occupancy,"
+    "dominant_colours(rank,hex_code,proportion_pct,hue,saturation_pct,value_pct),"
+    "detected_furniture(class_name,bbox_x,bbox_y,bbox_width,bbox_height,confidence_score),"
+    "colour_recommendations(rule_type,recommended_hex,source_hex,harmony_score,sort_order),"
+    "suggestions(kind,scenario,message,furniture_type,size_label,max_length_m,max_width_m,fits,sort_order),"
+    "compatibility_checks(id,analysis_id,product_image_path,product_hex,product_hue,"
+    "product_saturation_pct,product_value_pct,matched_room_hex,compatibility_score_pct,"
+    "has_colour_clash,created_at)"
+)
+
+HISTORY_SELECT = (
+    "id,title,image_path,is_empty_room,created_at,room_length_m,"
+    "dominant_colours(rank,hex_code),detected_furniture(count),compatibility_checks(count)"
+)
+
+
+def colour_payload(c: ColourResult) -> dict[str, Any]:
+    return {
+        "hex_code": c.hex_code,
+        "proportion_pct": c.proportion_pct,
+        "hue": c.hue,
+        "saturation_pct": c.saturation_pct,
+        "value_pct": c.value_pct,
+    }
+
+
+def detection_payload(d: Detection) -> dict[str, Any]:
+    return {
+        "class_name": d.class_name,
+        "bbox_x": d.bbox_x,
+        "bbox_y": d.bbox_y,
+        "bbox_width": d.bbox_width,
+        "bbox_height": d.bbox_height,
+        "confidence_score": d.confidence_score,
+    }
+
+
+async def create_room_analysis(
+    db: SupabaseRest, *, title: str | None, image_path: str, width: int, height: int,
+    colours: list[ColourResult], detections: list[Detection],
+) -> UUID:
+    analysis_id = await db.rpc("save_room_analysis", {"p_payload": {
+        "title": title,
+        "image_path": image_path,
+        "image_width": width,
+        "image_height": height,
+        "is_empty_room": not detections,
+        "dominant_colours": [colour_payload(c) for c in colours],
+        "detected_furniture": [detection_payload(d) for d in detections],
+    }})
+    return UUID(str(analysis_id))
+
+
+async def get_analysis(db: SupabaseRest, analysis_id: UUID) -> dict[str, Any]:
+    """Raises AppError(NOT_FOUND) if missing *or* owned by someone else (RLS)."""
+    return await db.select("room_analyses", {
+        "select": ANALYSIS_DETAIL_SELECT,
+        "id": f"eq.{analysis_id}",
+        "dominant_colours.order": "rank.asc",
+        "colour_recommendations.order": "sort_order.asc",
+        "suggestions.order": "sort_order.asc",
+        "compatibility_checks.order": "created_at.desc",
+    }, single=True)
+
+
+async def save_recommendations(db: SupabaseRest, analysis_id: UUID, payload: dict[str, Any]) -> None:
+    await db.rpc("save_recommendations", {"p_analysis_id": str(analysis_id), "p_payload": payload})
+
+
+async def insert_compatibility_check(db: SupabaseRest, row: dict[str, Any]) -> dict[str, Any]:
+    return await db.insert("compatibility_checks", row)
+
+
+async def mark_saved(db: SupabaseRest, analysis_id: UUID, title: str | None) -> bool:
+    values: dict[str, Any] = {"is_saved": True}
+    if title:
+        values["title"] = title.strip()
+    rows = await db.update("room_analyses", {"id": f"eq.{analysis_id}"}, values)
+    return bool(rows)
+
+
+async def list_history(db: SupabaseRest, limit: int, offset: int) -> list[dict[str, Any]]:
+    return await db.select("room_analyses", {
+        "select": HISTORY_SELECT,
+        "is_saved": "eq.true",
+        "order": "created_at.desc",
+        "dominant_colours.order": "rank.asc",
+        "limit": str(limit),
+        "offset": str(offset),
+    })
+
+
+async def delete_analysis(db: SupabaseRest, analysis_id: UUID) -> list[str]:
+    """Delete one analysis (children cascade). Returns storage paths to remove."""
+    checks = await db.select("compatibility_checks", {
+        "select": "product_image_path", "analysis_id": f"eq.{analysis_id}",
+    })
+    deleted = await db.delete("room_analyses", {"id": f"eq.{analysis_id}", "select": "image_path"})
+    if not deleted:
+        return []
+    return [deleted[0]["image_path"], *(c["product_image_path"] for c in checks)]
+
+
+async def delete_stale_drafts(db: SupabaseRest, older_than: timedelta) -> list[str]:
+    """Remove unsaved analyses older than `older_than`. Returns storage paths to remove."""
+    cutoff = (datetime.now(timezone.utc) - older_than).isoformat()
+    drafts = await db.select("room_analyses", {
+        "select": "id,image_path,compatibility_checks(product_image_path)",
+        "is_saved": "eq.false",
+        "created_at": f"lt.{cutoff}",
+        "limit": "50",
+    })
+    if not drafts:
+        return []
+    ids = ",".join(d["id"] for d in drafts)
+    await db.delete("room_analyses", {"id": f"in.({ids})"})
+    paths: list[str] = []
+    for d in drafts:
+        paths.append(d["image_path"])
+        paths.extend(c["product_image_path"] for c in d.get("compatibility_checks") or [])
+    return paths

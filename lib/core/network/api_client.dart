@@ -1,0 +1,130 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show GoTrueClient;
+
+import '../config/env.dart';
+import 'api_exception.dart';
+
+/// HTTP client for the FurniSmart FastAPI backend.
+///
+/// * Adds `Authorization: Bearer <Supabase access token>` to every call
+///   (RSW3 Section 4.4.1).
+/// * On a 401 it refreshes the Supabase session once and retries.
+/// * Converts every failure into an [ApiException] with a user-facing message.
+class ApiClient {
+  ApiClient(this._auth)
+      : _dio = Dio(BaseOptions(
+          baseUrl: Env.apiBaseUrl,
+          connectTimeout: const Duration(seconds: 20),
+          sendTimeout: const Duration(seconds: 60),
+          // Render's free tier sleeps after 15 min idle; a cold start takes
+          // ~30-60 s before the first response. Warm requests take < 10 s (NFR1).
+          receiveTimeout: const Duration(seconds: 90),
+          responseType: ResponseType.json,
+        )) {
+    _dio.interceptors.add(InterceptorsWrapper(
+      onRequest: (options, handler) {
+        final token = _auth.currentSession?.accessToken;
+        if (token != null) options.headers['Authorization'] = 'Bearer $token';
+        handler.next(options);
+      },
+      onError: (error, handler) async {
+        final alreadyRetried = error.requestOptions.extra['retried'] == true;
+        if (error.response?.statusCode == 401 && !alreadyRetried && error.requestOptions.data is! FormData) {
+          try {
+            final refreshed = await _auth.refreshSession();
+            final token = refreshed.session?.accessToken;
+            if (token != null) {
+              final retry = error.requestOptions
+                ..headers['Authorization'] = 'Bearer $token'
+                ..extra['retried'] = true;
+              return handler.resolve(await _dio.fetch(retry));
+            }
+          } catch (_) {
+            // Fall through: report the original 401.
+          }
+        }
+        handler.next(error);
+      },
+    ));
+  }
+
+  final GoTrueClient _auth;
+  final Dio _dio;
+
+  /// Wakes a sleeping free-tier server in the background. Errors are ignored.
+  Future<void> wakeUp() async {
+    try {
+      await _dio.get<void>('/health', options: Options(receiveTimeout: const Duration(seconds: 90)));
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>> getJson(String path, {Map<String, dynamic>? query}) =>
+      _send(() => _dio.get<Map<String, dynamic>>(path, queryParameters: query));
+
+  Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body) =>
+      _send(() => _dio.post<Map<String, dynamic>>(path, data: body));
+
+  Future<void> postEmpty(String path, Map<String, dynamic> body) async {
+    await _send(() => _dio.post<void>(path, data: body));
+  }
+
+  Future<void> delete(String path) async {
+    await _send(() => _dio.delete<void>(path));
+  }
+
+  /// Multipart upload. A fresh token is fetched first because a FormData body
+  /// cannot be re-sent by the 401 retry above.
+  Future<Map<String, dynamic>> postImage(
+    String path, {
+    required Uint8List bytes,
+    required String filename,
+    Map<String, String> fields = const {},
+  }) async {
+    await _ensureFreshToken();
+    return _send(() => _dio.post<Map<String, dynamic>>(
+          path,
+          data: FormData.fromMap({
+            ...fields,
+            'image': MultipartFile.fromBytes(bytes, filename: filename),
+          }),
+        ));
+  }
+
+  Future<void> _ensureFreshToken() async {
+    final session = _auth.currentSession;
+    final expiresAt = session?.expiresAt;
+    if (session == null || expiresAt == null) return;
+    final secondsLeft = expiresAt - DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (secondsLeft < 120) {
+      try {
+        await _auth.refreshSession();
+      } catch (_) {}
+    }
+  }
+
+  Future<T> _send<T>(Future<Response<dynamic>> Function() call) async {
+    try {
+      final response = await call();
+      return (response.data ?? <String, dynamic>{}) as T;
+    } on DioException catch (e) {
+      throw _map(e);
+    }
+  }
+
+  ApiException _map(DioException e) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return ApiException.timedOut;
+      case DioExceptionType.connectionError:
+        return ApiException.serviceUnavailable;
+      case DioExceptionType.badResponse:
+        return ApiException.fromResponse(e.response?.statusCode ?? 500, e.response?.data);
+      default:
+        return ApiException.serviceUnavailable;
+    }
+  }
+}

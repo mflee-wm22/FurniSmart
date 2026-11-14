@@ -1,0 +1,41 @@
+name: furnismart
+description: "FurniSmart: AI-powered room colour analysis and furniture recommendation app."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Backend services
+  supabase_flutter: ^2.10.0        # Auth (FR10/FR11)
+  dio: ^5.9.0                      # HTTP client for the FastAPI backend
+  flutter_dotenv: ^5.2.1           # reads the root .env file (bundled as an asset)
+  flutter_secure_storage: ^9.2.4   # stores the session in Keystore/Keychain (RSW3 4.4.1)
+
+  # App structure
+  flutter_riverpod: ^3.0.0         # state management / dependency injection
+  go_router: ^16.2.0               # navigation + auth redirect
+
+  # Features
+  image_picker: ^1.2.0             # camera + gallery (FR1)
+  intl: ^0.20.2                    # date formatting in History
+
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  # .env holds only public values (Supabase URL, publishable key, API URL).
+  # Never put a secret key in it: anything bundled here ships inside the APK.
+  assets:
+    - .env

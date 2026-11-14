@@ -1,0 +1,71 @@
+"""FurniSmart AI backend: FastAPI application entry point.
+
+Run locally:   uvicorn app.main:app --reload --port 8000   (from backend/)
+API docs:      http://localhost:8000/docs   (disabled in production)
+"""
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app import __version__
+from app.ai.furniture_detection import FurnitureDetector
+from app.core.config import get_settings
+from app.core.errors import register_exception_handlers
+from app.db.supabase_rest import create_http_client
+from app.routers import compatibility, history, rooms
+from app.schemas import HealthResponse
+
+settings = get_settings()
+logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+# Free tier has 512 MB RAM; one AI job at a time keeps memory predictable.
+MAX_CONCURRENT_AI_JOBS = 1
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.http = create_http_client()
+    app.state.ai_slots = asyncio.Semaphore(MAX_CONCURRENT_AI_JOBS)
+    app.state.detector = FurnitureDetector(
+        settings.yolo_model_path, settings.yolo_confidence_threshold, settings.yolo_iou_threshold,
+    )
+    if settings.app_env != "test":
+        # Load the model during startup so the first user request is not slow.
+        await asyncio.to_thread(app.state.detector.warm_up)
+    yield
+    await app.state.http.aclose()
+
+
+is_prod = settings.app_env == "production"
+app = FastAPI(
+    title="FurniSmart API",
+    version=__version__,
+    lifespan=lifespan,
+    docs_url=None if is_prod else "/docs",
+    redoc_url=None,
+    openapi_url=None if is_prod else "/openapi.json",
+)
+
+if settings.cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["GET", "POST", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+register_exception_handlers(app)
+app.include_router(rooms.router)
+app.include_router(compatibility.router)
+app.include_router(history.router)
+
+
+@app.get("/health", response_model=HealthResponse, tags=["System"])
+async def health() -> HealthResponse:
+    """Used by Render's health check and by the app to wake a sleeping free instance."""
+    return HealthResponse(status="ok", model_loaded=app.state.detector.is_loaded,
+                          version=__version__)

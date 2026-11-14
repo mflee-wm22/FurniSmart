@@ -1,0 +1,59 @@
+"""Compatibility Check Module (UD3) business logic."""
+
+import asyncio
+from uuid import UUID, uuid4
+
+from fastapi import UploadFile
+
+from app.ai import colour_extraction
+from app.ai.compatibility import calculate_compatibility
+from app.ai.image_utils import decode_image
+from app.core.config import Settings
+from app.core.errors import AppError, ErrorCode
+from app.core.security import CurrentUser
+from app.db import repository
+from app.db.supabase_rest import SupabaseRest
+from app.schemas import CompatibilityResponse
+from app.services import mappers
+from app.services.room_service import read_upload
+
+
+async def check_compatibility(
+    *, analysis_id: UUID, file: UploadFile, user: CurrentUser, db: SupabaseRest,
+    ai_slots: asyncio.Semaphore, settings: Settings,
+) -> CompatibilityResponse:
+    data = await read_upload(file, settings.max_upload_bytes)
+
+    # Load the room palette first: fail fast (404) before doing any AI work.
+    row = await repository.get_analysis(db, analysis_id)
+    room_colours = [mappers.colour_from_row(c) for c in row.get("dominant_colours") or []]
+    if not room_colours:
+        raise AppError(ErrorCode.NOT_FOUND, 404, "This room has no colour palette yet. Analyse a room first.")
+
+    async with ai_slots:
+        decoded = await asyncio.to_thread(decode_image, data, settings.max_upload_bytes)
+        product = await asyncio.to_thread(colour_extraction.extract_product_colour, decoded.image)
+
+    result = calculate_compatibility(product, room_colours, settings.colour_clash_threshold)
+
+    path = f"{user.id}/products/{uuid4()}.jpg"
+    await db.upload(path, decoded.jpeg_bytes)
+    try:
+        saved = await repository.insert_compatibility_check(db, {
+            "user_id": user.id,
+            "analysis_id": str(analysis_id),
+            "product_image_path": path,
+            "product_hex": product.hex_code,
+            "product_hue": product.hue,
+            "product_saturation_pct": product.saturation_pct,
+            "product_value_pct": product.value_pct,
+            "matched_room_hex": result.matched_room_hex,
+            "compatibility_score_pct": result.compatibility_score_pct,
+            "has_colour_clash": result.has_colour_clash,
+        })
+    except AppError:
+        await db.remove([path])
+        raise
+
+    urls = await db.signed_urls([path], settings.signed_url_ttl_seconds)
+    return mappers.compatibility_schema(saved, urls.get(path, ""))

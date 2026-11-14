@@ -1,0 +1,9 @@
+/// All route paths in one place, so screens never hard-code strings.
+class Routes {
+  Routes._();
+  static const auth = '/auth';
+  static const analysis = '/analysis';
+  static const recommendations = '/recommendations';
+  static const compatibility = '/compatibility';
+  static const history = '/history';
+}
