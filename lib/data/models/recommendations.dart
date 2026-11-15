@@ -6,6 +6,22 @@ double? _dn(Object? v) => v == null ? null : (v as num).toDouble();
 
 enum HarmonyRule { complementary, analogous, neutral }
 
+/// A user-facing message as a translation code + parameters.
+/// Turned into text by `AppLocalizations.message()` in lib/l10n/message_text.dart.
+class Message {
+  const Message(this.code, this.params);
+
+  factory Message.fromJson(Object? j) {
+    // Tolerate an old plain-string payload.
+    if (j is String) return Message('legacy.text', {'text': j});
+    final m = j as Map<String, dynamic>;
+    return Message(m['code'] as String, (m['params'] as Map?)?.cast<String, dynamic>() ?? const {});
+  }
+
+  final String code;
+  final Map<String, dynamic> params;
+}
+
 class ColourRecommendation {
   const ColourRecommendation({
     required this.ruleType,
@@ -31,11 +47,11 @@ class ArrangementSuggestion {
   const ArrangementSuggestion({required this.scenario, required this.message});
 
   factory ArrangementSuggestion.fromJson(Map<String, dynamic> j) =>
-      ArrangementSuggestion(scenario: j['scenario'] as String, message: j['message'] as String);
+      ArrangementSuggestion(scenario: j['scenario'] as String, message: Message.fromJson(j['message']));
 
   /// "empty" or "furnished".
   final String scenario;
-  final String message;
+  final Message message;
 }
 
 class SizeSuggestion {
@@ -54,15 +70,17 @@ class SizeSuggestion {
         maxLengthM: _dn(j['max_length_m']),
         maxWidthM: _dn(j['max_width_m']),
         fits: j['fits'] as bool,
-        message: j['message'] as String,
+        message: Message.fromJson(j['message']),
       );
 
   final String furnitureType;
+
+  /// Size key such as "sofa_2_seater", translated in the app.
   final String? sizeLabel;
   final double? maxLengthM;
   final double? maxWidthM;
   final bool fits;
-  final String message;
+  final Message message;
 }
 
 class SpaceSummary {
@@ -89,21 +107,67 @@ class SpaceSummary {
   final bool highOccupancy;
 }
 
+class LayoutItem {
+  const LayoutItem({
+    required this.furnitureType,
+    required this.xM,
+    required this.yM,
+    required this.widthM,
+    required this.depthM,
+    required this.suggested,
+  });
+
+  factory LayoutItem.fromJson(Map<String, dynamic> j) => LayoutItem(
+        furnitureType: j['furniture_type'] as String,
+        xM: _d(j['x_m']),
+        yM: _d(j['y_m']),
+        widthM: _d(j['width_m']),
+        depthM: _d(j['depth_m']),
+        suggested: j['status'] == 'suggested',
+      );
+
+  final String furnitureType;
+
+  /// Metres. (0, 0) = far-left corner; x along the wall in the photo, y towards the camera.
+  final double xM;
+  final double yM;
+  final double widthM;
+  final double depthM;
+  final bool suggested;
+}
+
+class LayoutPlan {
+  const LayoutPlan({required this.roomLengthM, required this.roomWidthM, required this.items});
+
+  factory LayoutPlan.fromJson(Map<String, dynamic> j) => LayoutPlan(
+        roomLengthM: _d(j['room_length_m']),
+        roomWidthM: _d(j['room_width_m']),
+        items: (j['items'] as List).map((e) => LayoutItem.fromJson(e as Map<String, dynamic>)).toList(),
+      );
+
+  final double roomLengthM;
+  final double roomWidthM;
+  final List<LayoutItem> items;
+}
+
 class Recommendations {
   const Recommendations({
     required this.analysisId,
     required this.roomLengthM,
     required this.roomWidthM,
+    required this.dimensionsEstimated,
     required this.spaceSummary,
     required this.colourRecommendations,
     required this.arrangementSuggestions,
     required this.sizeSuggestions,
+    required this.layout,
   });
 
   factory Recommendations.fromJson(Map<String, dynamic> j) => Recommendations(
         analysisId: j['analysis_id'] as String,
         roomLengthM: _d(j['room_length_m']),
         roomWidthM: _d(j['room_width_m']),
+        dimensionsEstimated: j['dimensions_estimated'] as bool? ?? false,
         spaceSummary: SpaceSummary.fromJson(j['space_summary'] as Map<String, dynamic>),
         colourRecommendations: (j['colour_recommendations'] as List)
             .map((e) => ColourRecommendation.fromJson(e as Map<String, dynamic>))
@@ -114,13 +178,20 @@ class Recommendations {
         sizeSuggestions: (j['size_suggestions'] as List)
             .map((e) => SizeSuggestion.fromJson(e as Map<String, dynamic>))
             .toList(),
+        layout: j['layout'] == null ? null : LayoutPlan.fromJson(j['layout'] as Map<String, dynamic>),
       );
 
   final String analysisId;
   final double roomLengthM;
   final double roomWidthM;
+
+  /// True when the size was estimated from the photo instead of typed by the user.
+  final bool dimensionsEstimated;
   final SpaceSummary spaceSummary;
   final List<ColourRecommendation> colourRecommendations;
   final List<ArrangementSuggestion> arrangementSuggestions;
   final List<SizeSuggestion> sizeSuggestions;
+
+  /// Null for records saved before layout plans existed.
+  final LayoutPlan? layout;
 }

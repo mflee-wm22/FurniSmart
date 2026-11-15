@@ -9,6 +9,7 @@ import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/image_pick.dart';
 import '../../data/models/compatibility_result.dart';
+import '../../l10n/l10n.dart';
 import '../../shared/widgets/colour_palette.dart';
 import '../../shared/widgets/feedback.dart';
 import '../../shared/widgets/save_analysis_button.dart';
@@ -32,7 +33,7 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
       final img = await ImagePick.pick(ImageSource.gallery);
       if (img != null) setState(() => _product = img);
     } on ImagePickFailure catch (e) {
-      if (mounted) showSnack(context, e.message, error: true);
+      if (mounted) showSnack(context, e.text(context.l10n), error: true);
     }
   }
 
@@ -47,7 +48,7 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
       ref.read(currentAnalysisProvider.notifier).addCheck(result);
       if (mounted) setState(() => _product = null);
     } on ApiException catch (e) {
-      if (mounted) showSnack(context, e.message, error: true);
+      if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -55,14 +56,15 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.l10n;
     final current = ref.watch(currentAnalysisProvider);
     if (current == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Compatibility Check')),
+        appBar: AppBar(title: Text(t.compTitle)),
         body: MessageView(
           icon: Icons.compare_outlined,
-          message: 'You need a room colour palette first. Analyse a room, or open one from History.',
-          actionLabel: 'Analyse a room',
+          message: t.compNeedPalette,
+          actionLabel: t.recAnalyseRoom,
           onAction: () => context.go(Routes.analysis),
         ),
       );
@@ -71,14 +73,14 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
     final latest = current.checks.isEmpty ? null : current.checks.first;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Compatibility Check'), actions: const [SaveAnalysisButton()]),
+      appBar: AppBar(title: Text(t.compTitle), actions: const [SaveAnalysisButton()]),
       body: BusyOverlay(
         busy: _busy,
-        message: 'Checking colour compatibility...',
+        message: t.compBusy,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Comparing against: ${current.analysis.title}', style: theme.textTheme.titleSmall),
+            Text(t.compAgainst(current.analysis.title), style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             ColourPalette(colours: current.analysis.dominantColours),
             const SizedBox(height: 24),
@@ -91,17 +93,17 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
               FilledButton.icon(
                 onPressed: () => _calculate(current.analysis.id),
                 icon: const Icon(Icons.calculate_outlined),
-                label: const Text('Calculate Compatibility'),
+                label: Text(t.compCalculate),
               ),
-              TextButton(onPressed: () => setState(() => _product = null), child: const Text('Cancel')),
+              TextButton(onPressed: () => setState(() => _product = null), child: Text(t.actionCancel)),
             ] else
               OutlinedButton.icon(
                 onPressed: _pick,
                 icon: const Icon(Icons.add_photo_alternate_outlined),
-                label: const Text('Upload Product Image'),
+                label: Text(t.compUpload),
               ),
             const SizedBox(height: 4),
-            Text('Tip: crop the screenshot so the product fills most of the image.',
+            Text(t.compTip,
                 style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
             if (latest != null) ...[
               const SizedBox(height: 24),
@@ -109,12 +111,12 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
             ],
             if (current.checks.length > 1) ...[
               const SizedBox(height: 24),
-              Text('Earlier checks for this room', style: theme.textTheme.titleSmall),
+              Text(t.compEarlier, style: theme.textTheme.titleSmall),
               for (final c in current.checks.skip(1))
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: ColourChip(hex: c.productColour.hexCode, size: 36),
-                  title: Text('${c.compatibilityScorePct.round()}% compatible'),
+                  title: Text(t.compPercent(c.compatibilityScorePct.round().toString())),
                   trailing: c.hasColourClash ? const Icon(Icons.warning_amber, color: StatusColours.danger) : null,
                 ),
             ],
@@ -132,6 +134,7 @@ class CompatibilityReport extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.l10n;
     final theme = Theme.of(context);
     final score = result.compatibilityScorePct;
     final colour = result.hasColourClash
@@ -146,11 +149,7 @@ class CompatibilityReport extends StatelessWidget {
         child: Column(
           children: [
             if (result.hasColourClash) ...[
-              const WarningBanner(
-                danger: true,
-                title: 'Colour Clash Detected',
-                message: 'This product undertone conflicts with dominant room colours.',
-              ),
+              WarningBanner(danger: true, title: t.compClashTitle, message: t.compClashMessage),
               const SizedBox(height: 16),
             ],
             SizedBox(
@@ -163,19 +162,19 @@ class CompatibilityReport extends StatelessWidget {
               ]),
             ),
             const SizedBox(height: 8),
-            Text('Colour compatibility', style: theme.textTheme.titleSmall),
+            Text(t.compScoreLabel, style: theme.textTheme.titleSmall),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 Column(children: [
-                  const Text('Product'),
+                  Text(t.compProduct),
                   const SizedBox(height: 4),
                   ColourChip(hex: result.productColour.hexCode),
                 ]),
                 const Icon(Icons.compare_arrows),
                 Column(children: [
-                  const Text('Closest room colour'),
+                  Text(t.compClosest),
                   const SizedBox(height: 4),
                   ColourChip(hex: result.matchedRoomHex),
                 ]),

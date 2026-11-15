@@ -171,3 +171,42 @@ def extract_product_colour(image: Image.Image) -> ColourResult:
     centres, counts = _kmeans(foreground, 3)
     best = int(np.argmax(counts))
     return _make_result(centres[best], counts[best] / counts.sum() * 100)
+
+
+# --------------------------------------------------------------------------
+# Wall and floor colours
+# --------------------------------------------------------------------------
+
+WALL_BAND = (0.05, 0.45)       # rows (fraction of height) that are usually wall
+FLOOR_BAND = (0.78, 1.0)       # rows that are usually floor
+MIN_SURFACE_PIXELS = 400
+
+
+def _surface_colour(arr: np.ndarray, keep: np.ndarray) -> ColourResult | None:
+    pixels = arr[keep]
+    if len(pixels) < MIN_SURFACE_PIXELS:
+        return None
+    centres, counts = _kmeans(pixels.astype(np.float32), 3)
+    best = int(np.argmax(counts))
+    return _make_result(centres[best], counts[best] / counts.sum() * 100)
+
+
+def extract_surface_colours(image: Image.Image, boxes: list[tuple[float, float, float, float]]
+                            ) -> tuple[ColourResult | None, ColourResult | None]:
+    """(wall, floor) main colours. Pixels inside detected furniture boxes
+    (x, y, w, h in original pixels) are ignored, so a sofa is not mistaken for
+    the wall. Either value is None when too little of that surface is visible."""
+    small = image.copy()
+    small.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
+    sx, sy = small.width / image.width, small.height / image.height
+    arr = np.asarray(small)
+    h, w = arr.shape[:2]
+
+    free = np.ones((h, w), dtype=bool)
+    for x, y, bw, bh in boxes:
+        free[int(y * sy):int((y + bh) * sy) + 1, int(x * sx):int((x + bw) * sx) + 1] = False
+
+    rows = np.arange(h)[:, None] / max(h - 1, 1)
+    wall_rows = (rows >= WALL_BAND[0]) & (rows <= WALL_BAND[1])
+    floor_rows = (rows >= FLOOR_BAND[0]) & (rows <= FLOOR_BAND[1])
+    return _surface_colour(arr, free & wall_rows), _surface_colour(arr, free & floor_rows)

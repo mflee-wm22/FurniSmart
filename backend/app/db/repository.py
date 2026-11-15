@@ -14,11 +14,12 @@ from app.db.supabase_rest import SupabaseRest
 
 ANALYSIS_DETAIL_SELECT = (
     "id,title,image_path,image_width,image_height,is_empty_room,is_saved,created_at,"
-    "room_length_m,room_width_m,occupied_area_m2,occupancy_pct,high_occupancy,"
+    "wall_colour,floor_colour,room_length_m,room_width_m,dimensions_estimated,occupied_area_m2,occupancy_pct,high_occupancy,layout,"
     "dominant_colours(rank,hex_code,proportion_pct,hue,saturation_pct,value_pct),"
-    "detected_furniture(class_name,bbox_x,bbox_y,bbox_width,bbox_height,confidence_score),"
+    "detected_furniture(id,class_name,bbox_x,bbox_y,bbox_width,bbox_height,confidence_score),"
     "colour_recommendations(rule_type,recommended_hex,source_hex,harmony_score,sort_order),"
-    "suggestions(kind,scenario,message,furniture_type,size_label,max_length_m,max_width_m,fits,sort_order),"
+    "suggestions(kind,scenario,message_code,message_params,furniture_type,size_label,"
+    "max_length_m,max_width_m,fits,sort_order),"
     "compatibility_checks(id,analysis_id,product_image_path,product_hex,product_hue,"
     "product_saturation_pct,product_value_pct,matched_room_hex,compatibility_score_pct,"
     "has_colour_clash,created_at)"
@@ -54,6 +55,7 @@ def detection_payload(d: Detection) -> dict[str, Any]:
 async def create_room_analysis(
     db: SupabaseRest, *, title: str | None, image_path: str, width: int, height: int,
     colours: list[ColourResult], detections: list[Detection],
+    wall: ColourResult | None = None, floor: ColourResult | None = None,
 ) -> UUID:
     analysis_id = await db.rpc("save_room_analysis", {"p_payload": {
         "title": title,
@@ -63,6 +65,8 @@ async def create_room_analysis(
         "is_empty_room": not detections,
         "dominant_colours": [colour_payload(c) for c in colours],
         "detected_furniture": [detection_payload(d) for d in detections],
+        "wall_colour": colour_payload(wall) if wall else None,
+        "floor_colour": colour_payload(floor) if floor else None,
     }})
     return UUID(str(analysis_id))
 
@@ -115,6 +119,37 @@ async def delete_analysis(db: SupabaseRest, analysis_id: UUID) -> list[str]:
     if not deleted:
         return []
     return [deleted[0]["image_path"], *(c["product_image_path"] for c in checks)]
+
+
+async def get_furniture_item(db: SupabaseRest, analysis_id: UUID, furniture_id: UUID) -> dict[str, Any]:
+    """One detected item plus its room photo path. NOT_FOUND if not the caller's."""
+    return await db.select("detected_furniture", {
+        "select": "class_name,bbox_x,bbox_y,bbox_width,bbox_height,room_analyses(image_path)",
+        "id": f"eq.{furniture_id}",
+        "analysis_id": f"eq.{analysis_id}",
+    }, single=True)
+
+
+async def all_user_storage_paths(db: SupabaseRest) -> list[str]:
+    """Every image the caller owns in the main bucket (for account deletion)."""
+    rooms = await db.select("room_analyses", {"select": "image_path"})
+    checks = await db.select("compatibility_checks", {"select": "product_image_path"})
+    return [r["image_path"] for r in rooms] + [c["product_image_path"] for c in checks]
+
+
+# --- Profile ----------------------------------------------------------------
+
+async def get_profile(db: SupabaseRest) -> dict[str, Any] | None:
+    rows = await db.select("profiles", {"select": "display_name,avatar_path"})
+    return rows[0] if rows else None
+
+
+async def upsert_profile(db: SupabaseRest, user_id: str, values: dict[str, Any]) -> dict[str, Any]:
+    return await db.upsert("profiles", {"id": user_id, **values})
+
+
+async def delete_my_account(db: SupabaseRest) -> None:
+    await db.rpc("delete_my_account", {})
 
 
 async def delete_stale_drafts(db: SupabaseRest, older_than: timedelta) -> list[str]:

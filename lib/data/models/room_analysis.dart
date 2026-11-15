@@ -4,6 +4,9 @@ library;
 
 double _d(Object? v) => (v as num).toDouble();
 
+DominantColour? _colourOrNull(Object? v) =>
+    v == null ? null : DominantColour.fromJson(v as Map<String, dynamic>);
+
 class DominantColour {
   const DominantColour({
     required this.hexCode,
@@ -30,23 +33,28 @@ class DominantColour {
 
 class DetectedFurniture {
   const DetectedFurniture({
+    required this.id,
     required this.className,
     required this.bboxX,
     required this.bboxY,
     required this.bboxWidth,
     required this.bboxHeight,
     required this.confidenceScore,
+    required this.recolorable,
   });
 
   factory DetectedFurniture.fromJson(Map<String, dynamic> j) => DetectedFurniture(
+        id: j['id'] as String,
         className: j['class_name'] as String,
         bboxX: _d(j['bbox_x']),
         bboxY: _d(j['bbox_y']),
         bboxWidth: _d(j['bbox_width']),
         bboxHeight: _d(j['bbox_height']),
         confidenceScore: _d(j['confidence_score']),
+        recolorable: j['recolorable'] as bool? ?? false,
       );
 
+  final String id;
   final String className;
 
   /// Bounding box in pixels of the original image (top-left origin).
@@ -55,6 +63,9 @@ class DetectedFurniture {
   final double bboxWidth;
   final double bboxHeight;
   final double confidenceScore;
+
+  /// True if the colour preview can repaint this item.
+  final bool recolorable;
 }
 
 class RoomAnalysis {
@@ -67,6 +78,8 @@ class RoomAnalysis {
     required this.isEmptyRoom,
     required this.isSaved,
     required this.dominantColours,
+    required this.wallColour,
+    required this.floorColour,
     required this.detectedFurniture,
     required this.createdAt,
   });
@@ -82,6 +95,8 @@ class RoomAnalysis {
         dominantColours: (j['dominant_colours'] as List)
             .map((e) => DominantColour.fromJson(e as Map<String, dynamic>))
             .toList(),
+        wallColour: _colourOrNull(j['wall_colour']),
+        floorColour: _colourOrNull(j['floor_colour']),
         detectedFurniture: (j['detected_furniture'] as List)
             .map((e) => DetectedFurniture.fromJson(e as Map<String, dynamic>))
             .toList(),
@@ -96,6 +111,25 @@ class RoomAnalysis {
   final bool isEmptyRoom;
   final bool isSaved;
   final List<DominantColour> dominantColours;
+
+  /// Null when too little wall/floor is visible (or for records before v1.1).
+  final DominantColour? wallColour;
+  final DominantColour? floorColour;
   final List<DetectedFurniture> detectedFurniture;
   final DateTime createdAt;
+
+  RoomAnalysis copyWith({String? title, bool? isSaved}) => RoomAnalysis(
+        id: id,
+        title: title ?? this.title,
+        imageUrl: imageUrl,
+        imageWidth: imageWidth,
+        imageHeight: imageHeight,
+        isEmptyRoom: isEmptyRoom,
+        isSaved: isSaved ?? this.isSaved,
+        dominantColours: dominantColours,
+        wallColour: wallColour,
+        floorColour: floorColour,
+        detectedFurniture: detectedFurniture,
+        createdAt: createdAt,
+      );
 }

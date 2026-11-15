@@ -6,7 +6,10 @@ import 'package:image_picker/image_picker.dart';
 import '../../app/routes.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
+import '../../core/utils/colour_utils.dart';
 import '../../core/utils/image_pick.dart';
+import '../../data/models/room_analysis.dart';
+import '../../l10n/l10n.dart';
 import '../../shared/widgets/colour_palette.dart';
 import '../../shared/widgets/detection_overlay.dart';
 import '../../shared/widgets/feedback.dart';
@@ -30,7 +33,7 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
       final img = await ImagePick.pick(source);
       if (img != null) setState(() => _picked = img);
     } on ImagePickFailure catch (e) {
-      if (mounted) showSnack(context, e.message, error: true);
+      if (mounted) showSnack(context, e.text(context.l10n), error: true);
     }
   }
 
@@ -39,13 +42,11 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
     if (img == null) return;
     setState(() => _busy = true);
     try {
-      final result = await ref
-          .read(furniSmartRepositoryProvider)
-          .analyseRoom(img.bytes, filename: img.filename);
+      final result = await ref.read(furniSmartRepositoryProvider).analyseRoom(img.bytes, filename: img.filename);
       ref.read(currentAnalysisProvider.notifier).setAnalysis(result);
       if (mounted) setState(() => _picked = null);
     } on ApiException catch (e) {
-      if (mounted) showSnack(context, e.message, error: true);
+      if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -53,17 +54,18 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.l10n;
     final current = ref.watch(currentAnalysisProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Room Analysis'),
+        title: Text(t.analysisTitle),
         actions: [if (_picked == null) const SaveAnalysisButton()],
       ),
       body: BusyOverlay(
         busy: _busy,
-        message: 'Analysing your room...\nThe first request can take up to a minute while the server wakes up.',
+        message: t.analysisBusy,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -73,65 +75,66 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
                 child: Image.memory(_picked!.bytes, fit: BoxFit.contain),
               ),
               const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _analyse,
-                icon: const Icon(Icons.auto_awesome),
-                label: const Text('Analyze Room'),
-              ),
+              FilledButton.icon(onPressed: _analyse, icon: const Icon(Icons.auto_awesome), label: Text(t.analysisAnalyze)),
               const SizedBox(height: 8),
-              TextButton(onPressed: () => setState(() => _picked = null), child: const Text('Cancel')),
+              TextButton(onPressed: () => setState(() => _picked = null), child: Text(t.actionCancel)),
             ] else if (current != null) ...[
               DetectionOverlay(analysis: current.analysis),
               const SizedBox(height: 12),
               if (current.analysis.isEmptyRoom)
-                const WarningBanner(
-                  title: 'Empty room',
-                  message: 'No standard furniture items detected.',
-                )
-              else
+                WarningBanner(title: t.analysisEmptyTitle, message: t.analysisEmptyMessage)
+              else ...[
+                Text(t.analysisDetected(current.analysis.detectedFurniture.length), style: theme.textTheme.titleSmall),
+                const SizedBox(height: 4),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
                   children: [
                     for (final entry in _countByClass(current.analysis.detectedFurniture.map((d) => d.className)))
-                      Chip(label: Text('${entry.key} x${entry.value}')),
+                      Chip(label: Text('${t.furniture(entry.key)} ×${entry.value}')),
                   ],
                 ),
+              ],
               const SizedBox(height: 24),
-              Text('Dominant colours', style: theme.textTheme.titleMedium),
+              Text(t.analysisDominantColours, style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               ColourPalette(colours: current.analysis.dominantColours),
+              if (current.analysis.wallColour != null || current.analysis.floorColour != null) ...[
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    if (current.analysis.wallColour != null)
+                      Expanded(child: _SurfaceTile(label: t.analysisWall, colour: current.analysis.wallColour!)),
+                    if (current.analysis.wallColour != null && current.analysis.floorColour != null)
+                      const SizedBox(width: 12),
+                    if (current.analysis.floorColour != null)
+                      Expanded(child: _SurfaceTile(label: t.analysisFloor, colour: current.analysis.floorColour!)),
+                  ],
+                ),
+              ],
               const SizedBox(height: 24),
               FilledButton.icon(
                 onPressed: () => context.go(Routes.recommendations),
                 icon: const Icon(Icons.lightbulb_outline),
-                label: const Text('Get Recommendations'),
+                label: Text(t.analysisGetRecommendations),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () => context.go(Routes.compatibility),
                 icon: const Icon(Icons.compare_outlined),
-                label: const Text('Check a Product'),
+                label: Text(t.analysisCheckProduct),
               ),
               const SizedBox(height: 32),
-              Text('Analyse another room', style: theme.textTheme.titleSmall),
+              Text(t.analysisAnother, style: theme.textTheme.titleSmall),
               const SizedBox(height: 8),
               _PickButtons(onPick: _pick),
             ] else ...[
               const SizedBox(height: 24),
               Icon(Icons.photo_camera_back_outlined, size: 72, color: theme.colorScheme.primary),
               const SizedBox(height: 16),
-              Text(
-                'Take or upload a photo of your room. We will extract its main colours and detect the furniture already in it.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge,
-              ),
+              Text(t.analysisIntro, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
               const SizedBox(height: 8),
-              Text(
-                'Tip: stand in a corner, use daylight, and capture as much of the floor as possible.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall,
-              ),
+              Text(t.analysisTip, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
               const SizedBox(height: 32),
               _PickButtons(onPick: _pick),
             ],
@@ -150,25 +153,52 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
   }
 }
 
+class _SurfaceTile extends StatelessWidget {
+  const _SurfaceTile({required this.label, required this.colour});
+  final String label;
+  final DominantColour colour;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = colorFromHex(colour.hexCode);
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: c,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: TextStyle(color: onColour(c), fontWeight: FontWeight.w600))),
+          Text(colour.hexCode, style: TextStyle(color: onColour(c))),
+        ],
+      ),
+    );
+  }
+}
+
 class _PickButtons extends StatelessWidget {
   const _PickButtons({required this.onPick});
   final void Function(ImageSource) onPick;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FilledButton.tonalIcon(
           onPressed: () => onPick(ImageSource.camera),
           icon: const Icon(Icons.photo_camera_outlined),
-          label: const Text('Capture Room Photo via Camera'),
+          label: Text(t.analysisCamera),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () => onPick(ImageSource.gallery),
           icon: const Icon(Icons.photo_library_outlined),
-          label: const Text('Upload Room Photo from Gallery'),
+          label: Text(t.analysisGallery),
         ),
       ],
     );

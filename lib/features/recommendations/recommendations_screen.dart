@@ -8,12 +8,18 @@ import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/validators.dart';
 import '../../data/models/recommendations.dart';
+import '../../data/models/room_analysis.dart';
+import '../../l10n/l10n.dart';
 import '../../shared/widgets/colour_palette.dart';
 import '../../shared/widgets/feedback.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import '../analysis/current_analysis_controller.dart';
+import 'widgets/colour_preview_sheet.dart';
+import 'widgets/layout_plan_view.dart';
+import 'widgets/style_tab.dart';
 
-/// Recommendations Module (RSW3 UD2): dimensions -> size, colour, arrangement.
+/// Recommendations Module (RSW3 UD2) plus v1.1 extras: optional room size,
+/// 2D layout plan, style presets and furniture colour preview.
 class RecommendationsScreen extends ConsumerStatefulWidget {
   const RecommendationsScreen({super.key});
 
@@ -35,34 +41,40 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
     super.dispose();
   }
 
+  /// Show the user's own dimensions again when a saved analysis is reopened.
+  /// Estimated sizes are not put in the fields, so "empty = estimate" stays true.
   void _prefill(CurrentAnalysis current) {
-    // When a saved analysis with dimensions is opened, show the old values.
     if (_prefilledFor == current.analysis.id) return;
     _prefilledFor = current.analysis.id;
     final recs = current.recommendations;
-    // Changing a controller notifies its TextField, so do it after this build.
+    final typed = recs != null && !recs.dimensionsEstimated;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _length.text = recs == null ? '' : _fmt(recs.roomLengthM);
-      _width.text = recs == null ? '' : _fmt(recs.roomWidthM);
+      _length.text = typed ? _fmt(recs.roomLengthM) : '';
+      _width.text = typed ? _fmt(recs.roomWidthM) : '';
     });
   }
 
   static String _fmt(double v) => v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
   Future<void> _generate(String analysisId) async {
+    final t = context.l10n;
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
+    final length = Validators.parseDimension(_length.text);
+    final width = Validators.parseDimension(_width.text);
+    if ((length == null) != (width == null)) {
+      showSnack(context, t.valDimensionPair, error: true);
+      return;
+    }
     setState(() => _busy = true);
     try {
-      final recs = await ref.read(furniSmartRepositoryProvider).generateRecommendations(
-            analysisId,
-            Validators.parseDimension(_length.text),
-            Validators.parseDimension(_width.text),
-          );
+      final recs = await ref
+          .read(furniSmartRepositoryProvider)
+          .generateRecommendations(analysisId, lengthM: length, widthM: width);
       ref.read(currentAnalysisProvider.notifier).setRecommendations(recs);
     } on ApiException catch (e) {
-      if (mounted) showSnack(context, e.message, error: true);
+      if (mounted) showSnack(context, t.apiError(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -70,14 +82,15 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.l10n;
     final current = ref.watch(currentAnalysisProvider);
     if (current == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Recommendations')),
+        appBar: AppBar(title: Text(t.recTitle)),
         body: MessageView(
           icon: Icons.lightbulb_outline,
-          message: 'Analyse a room first, or open one from History.',
-          actionLabel: 'Analyse a room',
+          message: t.recNeedRoom,
+          actionLabel: t.recAnalyseRoom,
           onAction: () => context.go(Routes.analysis),
         ),
       );
@@ -85,42 +98,78 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
     _prefill(current);
     final recs = current.recommendations;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(current.analysis.title), actions: const [SaveAnalysisButton()]),
-      body: BusyOverlay(
-        busy: _busy,
-        message: 'Generating recommendations...',
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Form(
-              key: _formKey,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _DimensionField(controller: _length, label: 'Length (m)')),
-                  const SizedBox(width: 12),
-                  Expanded(child: _DimensionField(controller: _width, label: 'Width (m)')),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => _generate(current.analysis.id),
-              icon: const Icon(Icons.auto_awesome),
-              label: Text(recs == null ? 'Generate Recommendations' : 'Regenerate'),
-            ),
-            if (recs != null) ...[
-              const SizedBox(height: 24),
-              _SpaceSection(recs: recs),
-              const SizedBox(height: 24),
-              _ColourSection(recs: recs),
-              const SizedBox(height: 24),
-              _ArrangementSection(recs: recs),
-            ],
-          ],
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(current.analysis.title),
+          actions: const [SaveAnalysisButton()],
+          bottom: recs == null
+              ? null
+              : TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [
+                    Tab(icon: const Icon(Icons.grid_view), text: t.tabLayout),
+                    Tab(icon: const Icon(Icons.style_outlined), text: t.tabStyle),
+                    Tab(icon: const Icon(Icons.palette_outlined), text: t.tabColours),
+                    Tab(icon: const Icon(Icons.straighten), text: t.tabSize),
+                  ],
+                ),
+        ),
+        body: BusyOverlay(
+          busy: _busy,
+          message: t.recBusy,
+          child: recs == null
+              ? ListView(padding: const EdgeInsets.all(16), children: [_form(current, null)])
+              : TabBarView(
+                  children: [
+                    _scroll([_form(current, recs), const SizedBox(height: 16), _LayoutCard(recs: recs)]),
+                    StyleTab(analysis: current.analysis),
+                    _scroll([_ColourSection(recs: recs, analysis: current.analysis)]),
+                    _scroll([_SpaceSection(recs: recs), const SizedBox(height: 16), _ArrangementSection(recs: recs)]),
+                  ],
+                ),
         ),
       ),
+    );
+  }
+
+  Widget _scroll(List<Widget> children) =>
+      ListView(padding: const EdgeInsets.all(16), children: children);
+
+  Widget _form(CurrentAnalysis current, Recommendations? recs) {
+    final t = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Form(
+          key: _formKey,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _DimensionField(controller: _length, label: t.recLength)),
+              const SizedBox(width: 12),
+              Expanded(child: _DimensionField(controller: _width, label: t.recWidth)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(t.recDimsHint, style: Theme.of(context).textTheme.bodySmall),
+        if (recs != null && recs.dimensionsEstimated) ...[
+          const SizedBox(height: 8),
+          WarningBanner(
+            title: t.tabSize,
+            message: t.recEstimated(recs.roomLengthM.toStringAsFixed(1), recs.roomWidthM.toStringAsFixed(1)),
+          ),
+        ],
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: () => _generate(current.analysis.id),
+          icon: const Icon(Icons.auto_awesome),
+          label: Text(recs == null ? t.recGenerate : t.recRegenerate),
+        ),
+      ],
     );
   }
 }
@@ -135,7 +184,7 @@ class _DimensionField extends StatelessWidget {
         controller: controller,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(labelText: label, suffixText: 'm', errorMaxLines: 3),
-        validator: Validators.roomDimension,
+        validator: (v) => Validators.optionalRoomDimension(context.l10n, v),
       );
 }
 
@@ -156,7 +205,7 @@ class _Section extends StatelessWidget {
             Row(children: [
               Icon(icon, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
             ]),
             const SizedBox(height: 12),
             ...children,
@@ -167,28 +216,41 @@ class _Section extends StatelessWidget {
   }
 }
 
+class _LayoutCard extends StatelessWidget {
+  const _LayoutCard({required this.recs});
+  final Recommendations recs;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final plan = recs.layout;
+    return _Section(
+      title: t.layoutTitle,
+      icon: Icons.grid_view,
+      children: [plan == null ? Text(t.layoutLegacy) : LayoutPlanView(plan: plan)],
+    );
+  }
+}
+
 class _SpaceSection extends StatelessWidget {
   const _SpaceSection({required this.recs});
   final Recommendations recs;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.l10n;
     final s = recs.spaceSummary;
     final ratio = (s.occupancyPct / 100).clamp(0.0, 1.0);
     return _Section(
-      title: 'Space-aware size suggestion',
+      title: t.sizeTitle,
       icon: Icons.straighten,
       children: [
         if (s.highOccupancy) ...[
-          const WarningBanner(
-            title: 'High space occupancy detected',
-            message: 'Compact or multifunctional furniture recommended.',
-          ),
+          WarningBanner(title: t.highOccupancyTitle, message: t.highOccupancyMessage),
           const SizedBox(height: 12),
         ],
-        Text('Room ${s.roomAreaM2.toStringAsFixed(1)} m²  •  '
-            'Furniture ~${s.occupiedAreaM2.toStringAsFixed(1)} m²  •  '
-            'Free ~${s.remainingAreaM2.toStringAsFixed(1)} m²'),
+        Text(t.spaceSummary(s.roomAreaM2.toStringAsFixed(1), s.occupiedAreaM2.toStringAsFixed(1),
+            s.remainingAreaM2.toStringAsFixed(1))),
         const SizedBox(height: 8),
         LinearProgressIndicator(
           value: ratio,
@@ -197,16 +259,15 @@ class _SpaceSection extends StatelessWidget {
           color: s.highOccupancy ? StatusColours.warning : StatusColours.good,
         ),
         const SizedBox(height: 4),
-        Text('${s.occupancyPct.toStringAsFixed(0)}% occupied (estimated from standard furniture sizes)',
-            style: Theme.of(context).textTheme.bodySmall),
+        Text(t.spaceOccupied(s.occupancyPct.toStringAsFixed(0)), style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 12),
         for (final size in recs.sizeSuggestions)
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(size.fits ? Icons.check_circle_outline : Icons.block,
                 color: size.fits ? StatusColours.good : StatusColours.danger),
-            title: Text(size.sizeLabel ?? size.furnitureType),
-            subtitle: Text(size.message),
+            title: Text(size.sizeLabel == null ? t.furniture(size.furnitureType) : t.sizeLabel(size.sizeLabel!)),
+            subtitle: Text(t.message(size.message.code, size.message.params)),
           ),
       ],
     );
@@ -214,37 +275,51 @@ class _SpaceSection extends StatelessWidget {
 }
 
 class _ColourSection extends StatelessWidget {
-  const _ColourSection({required this.recs});
+  const _ColourSection({required this.recs, required this.analysis});
   final Recommendations recs;
-
-  static const _labels = {
-    HarmonyRule.complementary: ('Complementary', 'Opposite on the colour wheel: a bold accent.'),
-    HarmonyRule.analogous: ('Analogous', 'Next to your room colours: calm and cohesive.'),
-    HarmonyRule.neutral: ('Neutral', 'Whites, greys and beiges: safe with any palette.'),
-  };
+  final RoomAnalysis analysis;
 
   @override
   Widget build(BuildContext context) {
+    final t = context.l10n;
+    final labels = {
+      HarmonyRule.complementary: (t.ruleComplementary, t.ruleComplementaryDesc),
+      HarmonyRule.analogous: (t.ruleAnalogous, t.ruleAnalogousDesc),
+      HarmonyRule.neutral: (t.ruleNeutral, t.ruleNeutralDesc),
+    };
+    final allHex = [for (final r in recs.colourRecommendations) r.recommendedHex];
+
     return _Section(
-      title: 'Colour-based furniture recommendation',
+      title: t.coloursTitle,
       icon: Icons.palette_outlined,
       children: [
         for (final rule in HarmonyRule.values)
           if (recs.colourRecommendations.any((r) => r.ruleType == rule)) ...[
-            Text(_labels[rule]!.$1, style: Theme.of(context).textTheme.titleSmall),
-            Text(_labels[rule]!.$2, style: Theme.of(context).textTheme.bodySmall),
+            Text(labels[rule]!.$1, style: Theme.of(context).textTheme.titleSmall),
+            Text(labels[rule]!.$2, style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 8),
             Wrap(
               spacing: 12,
               runSpacing: 8,
               children: [
                 for (final r in recs.colourRecommendations.where((r) => r.ruleType == rule))
-                  ColourChip(hex: r.recommendedHex, caption: '${r.harmonyScore.round()}'),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () =>
+                        showColourPreview(context, analysis: analysis, colours: allHex, initialHex: r.recommendedHex),
+                    child: ColourChip(hex: r.recommendedHex, caption: '${r.harmonyScore.round()}'),
+                  ),
               ],
             ),
             const SizedBox(height: 16),
           ],
-        Text('Number on each colour = harmony score (0-100).', style: Theme.of(context).textTheme.bodySmall),
+        Text(t.harmonyNote, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => showColourPreview(context, analysis: analysis, colours: allHex),
+          icon: const Icon(Icons.format_paint_outlined),
+          label: Text(t.previewButton),
+        ),
       ],
     );
   }
@@ -256,12 +331,17 @@ class _ArrangementSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.l10n;
     final empty = recs.arrangementSuggestions.isNotEmpty && recs.arrangementSuggestions.first.scenario == 'empty';
+    final tips = [
+      for (final a in recs.arrangementSuggestions) t.message(a.message.code, a.message.params),
+    ].where((text) => text.isNotEmpty);
+
     return _Section(
-      title: empty ? 'Starter layout for an empty room' : 'Furniture arrangement suggestion',
+      title: empty ? t.tipsEmptyTitle : t.tipsTitle,
       icon: Icons.weekend_outlined,
       children: [
-        for (final a in recs.arrangementSuggestions)
+        for (final text in tips)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
@@ -269,7 +349,7 @@ class _ArrangementSection extends StatelessWidget {
               children: [
                 const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.arrow_right, size: 20)),
                 const SizedBox(width: 4),
-                Expanded(child: Text(a.message)),
+                Expanded(child: Text(text)),
               ],
             ),
           ),

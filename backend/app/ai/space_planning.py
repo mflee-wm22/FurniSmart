@@ -1,53 +1,70 @@
-"""Space-aware size suggestion (FR6) and rule-based arrangement suggestion (FR5).
+"""Space-aware size suggestion (FR6), arrangement suggestion (FR5) and a 2D
+top-down layout plan.
 
-A single photo has no depth information, so the floor area of each detected
-item is estimated from a *standard footprint* for its class (RSW3 Objective 4:
-"rather than attempting to measure distances from a photograph"). The
-bounding boxes are only used for left/centre/right position hints.
+Messages are returned as a stable `code` plus `params`, never as English
+sentences, so the Flutter app can show them in the user's language (and old
+History records follow a language change). Translations live in lib/l10n/.
 
-Space model
-    room_area      = length x width
+Room size
+    The user may type length x width. If not, the size is *estimated* from
+    furniture whose real width is fairly standard (sofa ~2.1 m, bed ~1.6 m,
+    55" TV ~1.2 m, ...): metres-per-pixel = known width / box width, then the
+    visible image width is converted to metres. A single photo shows roughly
+    one wall and part of the floor, so the estimate is clamped to 2.5-8 m and
+    always flagged `is_estimated` so the app can label it.
+
+Space model (unchanged from v1, RSW3 Objective 4)
     occupied_area  = sum(standard footprint of each detected item)
     occupancy_pct  = occupied_area / room_area x 100
-    remaining_area = room_area - occupied_area
-    high_occupancy = occupancy_pct > 60          (RSW3 UD2 A2, configurable)
+    high_occupancy = occupancy_pct > threshold (60, RSW3 UD2 A2)
 
-A new item "fits" when
-    1. its footprint <= 50% of remaining_area  (the other half stays free as
-       walking space; interior guidelines keep roughly 40-60% of floor clear),
-    2. its long side  <= longer room side  - 0.6 m   (one 60 cm walkway), and
-    3. its short side <= shorter room side - 0.6 m.
-The largest size (large > medium > small) that fits is suggested.
+A new item fits when
+    1. footprint <= 50% of the remaining area,
+    2. long side  <= longer room side  - 0.6 m walkway,
+    3. short side <= shorter room side - 0.6 m walkway.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from statistics import median
 
+from app.ai.furniture_classes import FURNITURE
 from app.ai.furniture_detection import Detection
 
 WALKWAY_M = 0.6
 FREE_AREA_SHARE = 0.5
+MIN_ESTIMATE_M = 2.5
+MAX_ESTIMATE_M = 8.0
+DEFAULT_ROOM_M = (4.0, 3.5)       # used when nothing in the photo gives a scale
+SCALE_MIN_CONFIDENCE = 0.4
+DEPTH_RATIO = 0.85                # typical room depth relative to the visible width
 
-# Typical floor footprint (m^2) of each detectable class.
-STANDARD_FOOTPRINT_M2: dict[str, float] = {
-    "sofa": 1.9,          # 3-seater ~2.1 x 0.9 m
-    "chair": 0.36,        # 0.6 x 0.6 m
-    "bed": 3.0,           # queen ~2.0 x 1.5 m
-    "dining table": 1.4,  # 4-seater ~1.4 x 0.9 m (+ chairs counted separately)
-    "tv": 0.6,            # media unit ~1.5 x 0.4 m
-    "potted plant": 0.16, # 0.4 x 0.4 m
-}
-
-# Size ranges (label, length m, width m), largest first.
+# Size ranges (size key, length m, width m), largest first. Size keys are
+# translated in the app (e.g. "sofa_3_seater").
 SIZE_RANGES: dict[str, list[tuple[str, float, float]]] = {
-    "sofa": [("3-seater sofa", 2.2, 0.95), ("2-seater sofa", 1.6, 0.9), ("armchair / loveseat", 1.0, 0.85)],
-    "bed": [("queen bed", 2.0, 1.55), ("super single bed", 2.0, 1.1), ("single bed", 1.9, 0.95)],
-    "dining table": [("6-seater dining table", 1.8, 0.9), ("4-seater dining table", 1.2, 0.8),
-                     ("2-seater round table", 0.8, 0.8)],
-    "coffee table": [("large coffee table", 1.2, 0.6), ("standard coffee table", 1.0, 0.5),
-                     ("small side table", 0.5, 0.5)],
-    "wardrobe": [("3-door wardrobe", 1.5, 0.6), ("2-door wardrobe", 1.0, 0.6), ("1-door wardrobe", 0.5, 0.55)],
-    "chair": [("lounge chair", 0.85, 0.8), ("dining / desk chair", 0.5, 0.5)],
+    "sofa": [("sofa_3_seater", 2.2, 0.95), ("sofa_2_seater", 1.6, 0.9), ("sofa_loveseat", 1.0, 0.85)],
+    "bed": [("bed_queen", 2.0, 1.55), ("bed_super_single", 2.0, 1.1), ("bed_single", 1.9, 0.95)],
+    "dining table": [("table_6_seater", 1.8, 0.9), ("table_4_seater", 1.2, 0.8), ("table_2_seater", 0.8, 0.8)],
+    "coffee table": [("coffee_large", 1.2, 0.6), ("coffee_standard", 1.0, 0.5), ("coffee_side", 0.5, 0.5)],
+    "wardrobe": [("wardrobe_3_door", 1.5, 0.6), ("wardrobe_2_door", 1.0, 0.6), ("wardrobe_1_door", 0.5, 0.55)],
+    "chair": [("chair_lounge", 0.85, 0.8), ("chair_dining", 0.5, 0.5)],
+    "bookshelf": [("bookshelf_wide", 1.2, 0.35), ("bookshelf_standard", 0.8, 0.3), ("bookshelf_narrow", 0.4, 0.3)],
+    "desk": [("desk_large", 1.6, 0.75), ("desk_standard", 1.2, 0.6), ("desk_compact", 0.9, 0.5)],
+    "tv stand": [("tv_stand_wide", 1.8, 0.45), ("tv_stand_standard", 1.4, 0.4), ("tv_stand_compact", 1.0, 0.35)],
 }
+
+
+@dataclass(frozen=True)
+class Message:
+    """A user-facing message as a translation key plus parameters."""
+    code: str
+    params: dict[str, str | int | float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class RoomSize:
+    length_m: float
+    width_m: float
+    is_estimated: bool
 
 
 @dataclass(frozen=True)
@@ -62,25 +79,74 @@ class SpaceSummary:
 @dataclass(frozen=True)
 class SizeSuggestion:
     furniture_type: str
-    size_label: str | None
+    size_label: str | None     # size key, translated in the app
     max_length_m: float | None
     max_width_m: float | None
     fits: bool
-    message: str
+    message: Message
 
 
 @dataclass(frozen=True)
 class ArrangementSuggestion:
-    scenario: str  # empty | furnished
-    message: str
+    scenario: str              # empty | furnished
+    message: Message
 
+
+@dataclass(frozen=True)
+class LayoutItem:
+    """One rectangle on the top-down plan. Coordinates in metres; (0, 0) is the
+    far-left corner, x runs along the back wall (the wall seen in the photo),
+    y runs from that wall towards the camera."""
+    furniture_type: str
+    x_m: float
+    y_m: float
+    width_m: float
+    depth_m: float
+    status: str                # existing | suggested
+
+
+@dataclass(frozen=True)
+class LayoutPlan:
+    room_length_m: float       # along x
+    room_width_m: float        # along y
+    items: list[LayoutItem]
+
+
+# ---------------------------------------------------------------------------
+# Room size
+# ---------------------------------------------------------------------------
+
+def estimate_room_size(detections: list[Detection], image_width: int) -> RoomSize:
+    scales = [
+        FURNITURE[d.class_name].photo_width_m / d.bbox_width
+        for d in detections
+        if FURNITURE[d.class_name].photo_width_m and d.confidence_score >= SCALE_MIN_CONFIDENCE
+        and d.bbox_width >= 20
+    ]
+    if not scales:
+        return RoomSize(*DEFAULT_ROOM_M, is_estimated=True)
+    visible_width = median(scales) * image_width
+    length = min(max(visible_width, MIN_ESTIMATE_M), MAX_ESTIMATE_M)
+    width = min(max(length * DEPTH_RATIO, MIN_ESTIMATE_M), MAX_ESTIMATE_M)
+    return RoomSize(round(length, 1), round(width, 1), is_estimated=True)
+
+
+def resolve_room_size(length_m: float | None, width_m: float | None,
+                      detections: list[Detection], image_width: int) -> RoomSize:
+    if length_m is not None and width_m is not None:
+        return RoomSize(length_m, width_m, is_estimated=False)
+    return estimate_room_size(detections, image_width)
+
+
+# ---------------------------------------------------------------------------
+# Space summary and sizes
+# ---------------------------------------------------------------------------
 
 def summarise_space(length_m: float, width_m: float, detections: list[Detection],
                     high_occupancy_threshold: float = 60.0) -> SpaceSummary:
     area = length_m * width_m
-    occupied = sum(STANDARD_FOOTPRINT_M2.get(d.class_name, 0.0) for d in detections)
-    # Capped so absurd inputs still fit the numeric(7,2) column.
-    occupancy = min(occupied / area * 100, 9999.99)
+    occupied = sum(FURNITURE[d.class_name].area_m2 for d in detections)
+    occupancy = min(occupied / area * 100, 9999.99)  # capped to fit numeric(7,2)
     return SpaceSummary(
         room_area_m2=round(area, 2),
         occupied_area_m2=round(occupied, 2),
@@ -99,20 +165,35 @@ def _fits(length: float, width: float, room_long: float, room_short: float, free
 def _types_to_suggest(detections: list[Detection], room_area: float) -> list[str]:
     present = {d.class_name for d in detections}
     if not detections:
-        # Empty room: the starter set depends on how big the room is.
         if room_area < 9:
-            return ["bed", "wardrobe", "chair"]
+            return ["bed", "wardrobe", "desk"]
         if room_area <= 20:
-            return ["sofa", "coffee table", "dining table"]
-        return ["sofa", "coffee table", "dining table", "chair"]
+            return ["sofa", "coffee table", "tv stand"]
+        return ["sofa", "coffee table", "tv stand", "dining table"]
+
     wanted: list[str] = []
-    if "sofa" in present:
-        wanted.append("coffee table")  # COCO has no coffee-table class, so always relevant
-    if "bed" in present:
-        wanted.append("wardrobe")
-    for item in ("sofa", "dining table", "chair", "bed"):
+
+    def want(item: str) -> None:
         if item not in present and item not in wanted:
             wanted.append(item)
+
+    if "sofa" in present or "armchair" in present:
+        want("coffee table")
+        want("tv stand")
+    if "bed" in present:
+        want("wardrobe")
+    if "tv" in present:
+        want("tv stand")
+    if "desk" in present:
+        want("chair")
+    if "dining table" in present:
+        want("chair")
+    if "bed" not in present:
+        for item in ("sofa", "coffee table", "bookshelf"):
+            want(item)
+    else:
+        want("desk")
+        want("bookshelf")
     return wanted[:4]
 
 
@@ -121,22 +202,26 @@ def suggest_sizes(length_m: float, width_m: float, detections: list[Detection],
     room_long, room_short = max(length_m, width_m), min(length_m, width_m)
     results: list[SizeSuggestion] = []
     for ftype in _types_to_suggest(detections, summary.room_area_m2):
-        options = SIZE_RANGES[ftype]
-        chosen = next((o for o in options if _fits(o[1], o[2], room_long, room_short,
-                                                   summary.remaining_area_m2)), None)
+        chosen = next((o for o in SIZE_RANGES[ftype]
+                       if _fits(o[1], o[2], room_long, room_short, summary.remaining_area_m2)), None)
         if chosen:
-            label, l, w = chosen
-            message = (f"A {label} (up to {l:.2f} m x {w:.2f} m) fits comfortably and still leaves "
-                       f"a {int(WALKWAY_M * 100)} cm walkway.")
-            results.append(SizeSuggestion(ftype, label, l, w, True, message))
+            key, l, w = chosen
+            results.append(SizeSuggestion(
+                ftype, key, l, w, True,
+                Message("size.fits", {"size": key, "length": l, "width": w,
+                                      "walkway_cm": int(WALKWAY_M * 100)}),
+            ))
         else:
             results.append(SizeSuggestion(
                 ftype, None, None, None, False,
-                f"There is not enough free space for a standard {ftype}. "
-                "Consider a compact or multifunctional piece, or remove an existing item first.",
+                Message("size.no_space", {"furniture": ftype}),
             ))
     return results
 
+
+# ---------------------------------------------------------------------------
+# Arrangement tips
+# ---------------------------------------------------------------------------
 
 def _horizontal_position(d: Detection, image_width: int) -> str:
     centre = (d.bbox_x + d.bbox_width / 2) / max(image_width, 1)
@@ -152,60 +237,154 @@ def suggest_arrangement(detections: list[Detection], image_width: int,
     if not detections:
         return _empty_room(summary)
 
-    s = "furnished"
-    tips: list[str] = []
     counts: dict[str, int] = {}
     for d in detections:
         counts[d.class_name] = counts.get(d.class_name, 0) + 1
-    first = {d.class_name: d for d in reversed(detections)}
+    best = {}
+    for d in detections:  # detections are sorted by confidence, keep the first of each class
+        best.setdefault(d.class_name, d)
 
+    tips: list[Message] = []
     if summary and summary.high_occupancy:
-        tips.append("High space occupancy detected. Compact or multifunctional furniture recommended; "
-                    "avoid adding large pieces.")
-    if "sofa" in counts:
-        side = _horizontal_position(first["sofa"], image_width)
-        where = "centre" if side == "centre" else f"{side} side"
-        tips.append(f"Your sofa is on the {where} of the photo. Place a coffee table 40-45 cm in front of it "
-                    "so it stays within reach.")
-        if "tv" not in counts:
-            tips.append("Place a TV or media unit on the wall facing the sofa, about 2-3 m away.")
+        tips.append(Message("arr.high_occupancy"))
+
+    seat = "sofa" if "sofa" in counts else ("armchair" if "armchair" in counts else None)
+    if seat:
+        tips.append(Message("arr.sofa_coffee_table",
+                            {"furniture": seat, "side": _horizontal_position(best[seat], image_width)}))
+        if "tv" in counts:
+            tips.append(Message("arr.tv_opposite_sofa"))
         else:
-            tips.append("Keep the TV directly opposite the sofa at roughly 2-3 m for comfortable viewing.")
+            tips.append(Message("arr.add_tv_wall"))
+        if "rug" not in counts:
+            tips.append(Message("arr.add_rug"))
+    if "tv" in counts and "tv stand" not in counts and "cabinet" not in counts:
+        tips.append(Message("arr.tv_needs_stand"))
     if "bed" in counts:
-        tips.append("Leave at least 60 cm clear on both sides of the bed and add a bedside table on one side.")
-        if counts.get("bed", 0) == 1 and "sofa" not in counts:
-            tips.append("Position the wardrobe on the wall opposite or beside the bed, not blocking the door.")
+        tips.append(Message("arr.bed_clearance"))
+        if "wardrobe" not in counts:
+            tips.append(Message("arr.add_wardrobe"))
+        if "lamp" not in counts and "side table" not in counts:
+            tips.append(Message("arr.bedside"))
     if "dining table" in counts:
         chairs = counts.get("chair", 0)
         if chairs < 4:
-            tips.append(f"Only {chairs} chair(s) detected around the dining area. Add chairs up to 4 and keep "
-                        "90 cm behind each chair to pull it out.")
+            tips.append(Message("arr.dining_add_chairs", {"count": chairs}))
         else:
-            tips.append("Keep about 90 cm of clearance behind the dining chairs so people can walk past.")
-    elif counts.get("chair", 0) >= 1:
-        tips.append("Add a small side table next to the chair for a lamp or drinks.")
+            tips.append(Message("arr.dining_clearance"))
+    if "desk" in counts:
+        tips.append(Message("arr.desk_light"))
+    if counts.get("cabinet", 0) + counts.get("bookshelf", 0) + counts.get("wardrobe", 0) >= 3:
+        tips.append(Message("arr.storage_heavy"))
+    if "lamp" not in counts and seat:
+        tips.append(Message("arr.add_lamp"))
     if "potted plant" not in counts:
-        tips.append("Add a potted plant in an empty corner near the window to soften the layout.")
+        tips.append(Message("arr.add_plant"))
 
-    return [ArrangementSuggestion(s, t) for t in tips]
+    return [ArrangementSuggestion("furnished", t) for t in tips]
 
 
 def _empty_room(summary: SpaceSummary | None) -> list[ArrangementSuggestion]:
-    s = "empty"
-    tips = ["No furniture detected. Start with the largest piece against the longest solid wall, "
-            "then arrange smaller items around it."]
-    if summary is None:
-        tips.append("Enter your room dimensions to get a starter layout sized to your room.")
-    elif summary.room_area_m2 < 9:
-        tips.append("This is a compact room: a bed or sofa-bed, a slim wardrobe and one chair make a "
-                    "practical starter set.")
-        tips.append("Use wall shelves and under-bed storage to keep the floor clear.")
-    elif summary.room_area_m2 <= 20:
-        tips.append("Suggested starter layout: sofa on the longest wall, coffee table in front, "
-                    "TV unit on the opposite wall.")
-        tips.append("Keep a 60-90 cm walkway from the door to the window.")
+    tips = [Message("arr.empty_start")]
+    area = summary.room_area_m2 if summary else 15.0
+    if area < 9:
+        tips += [Message("arr.empty_compact"), Message("arr.empty_storage")]
+    elif area <= 20:
+        tips += [Message("arr.empty_living"), Message("arr.empty_walkway")]
     else:
-        tips.append("This room is large enough for two zones: a living zone (sofa, coffee table, TV unit) "
-                    "and a dining zone (table with 4-6 chairs).")
-        tips.append("Use a rug to visually separate the living zone from the dining zone.")
-    return [ArrangementSuggestion(s, t) for t in tips]
+        tips += [Message("arr.empty_two_zones"), Message("arr.empty_rug_zones")]
+    return [ArrangementSuggestion("empty", t) for t in tips]
+
+
+# ---------------------------------------------------------------------------
+# 2D top-down layout plan
+# ---------------------------------------------------------------------------
+
+def _dims(ftype: str, sizes: dict[str, SizeSuggestion]) -> tuple[float, float]:
+    s = sizes.get(ftype)
+    if s and s.fits and s.max_length_m and s.max_width_m:
+        return s.max_length_m, s.max_width_m
+    spec = FURNITURE[ftype]
+    return spec.along_wall_m, spec.depth_m
+
+
+def _overlaps(a: LayoutItem, b: LayoutItem, gap: float = 0.05) -> bool:
+    return not (a.x_m + a.width_m + gap <= b.x_m or b.x_m + b.width_m + gap <= a.x_m
+                or a.y_m + a.depth_m + gap <= b.y_m or b.y_m + b.depth_m + gap <= a.y_m)
+
+
+def _clamp_item(item: LayoutItem, length: float, width: float) -> LayoutItem:
+    w, d = min(item.width_m, length), min(item.depth_m, width)
+    x = min(max(item.x_m, 0.0), length - w)
+    y = min(max(item.y_m, 0.0), width - d)
+    return LayoutItem(item.furniture_type, round(x, 2), round(y, 2), round(w, 2), round(d, 2), item.status)
+
+
+def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
+                 sizes: list[SizeSuggestion]) -> LayoutPlan:
+    """Place existing items where the photo shows them (left/centre/right along
+    the back wall) and add the suggested items with simple interior rules."""
+    L, W = room.length_m, room.width_m
+    size_map = {s.furniture_type: s for s in sizes}
+    placed: list[LayoutItem] = []
+
+    def try_place(item: LayoutItem) -> LayoutItem | None:
+        item = _clamp_item(item, L, W)
+        if item.width_m <= 0 or item.depth_m <= 0:
+            return None
+        if item.furniture_type in ("rug",):  # rugs lie under other furniture
+            placed.append(item)
+            return item
+        # Slide right, then left, in 10 cm steps until there is no overlap.
+        for shift in [0.0] + [s * 0.1 * k for k in range(1, int(L * 10) + 1) for s in (1, -1)]:
+            moved = _clamp_item(LayoutItem(item.furniture_type, item.x_m + shift, item.y_m,
+                                           item.width_m, item.depth_m, item.status), L, W)
+            if not any(_overlaps(moved, p) for p in placed if p.furniture_type != "rug"):
+                placed.append(moved)
+                return moved
+        return None
+
+    corner_slots = [(0.0, 0.0), (L, 0.0), (0.0, W), (L, W)]
+    corners_used = 0
+
+    for d in sorted(detections, key=lambda d: -FURNITURE[d.class_name].area_m2):
+        spec = FURNITURE[d.class_name]
+        if spec.placement in ("none", "flat"):
+            continue
+        w, dep = spec.along_wall_m, spec.depth_m
+        centre_ratio = (d.bbox_x + d.bbox_width / 2) / max(image_width, 1)
+        x = centre_ratio * L - w / 2
+        if spec.placement == "corner":
+            cx, cy = corner_slots[corners_used % 4]
+            corners_used += 1
+            try_place(LayoutItem(d.class_name, cx - (w if cx else 0), cy - (dep if cy else 0), w, dep, "existing"))
+        elif spec.placement == "wall":
+            try_place(LayoutItem(d.class_name, x, 0.0, w, dep, "existing"))
+        elif spec.placement == "under":
+            try_place(LayoutItem(d.class_name, x, W / 2 - dep / 2, w, dep, "existing"))
+        else:  # free-standing: middle band of the room
+            try_place(LayoutItem(d.class_name, x, W * 0.45, w, dep, "existing"))
+
+    anchor = next((p for p in placed if p.furniture_type in ("sofa", "armchair", "bed")), None)
+    for s in sizes:
+        if not s.fits:
+            continue
+        ftype = s.furniture_type
+        w, dep = _dims(ftype, size_map)
+        if ftype == "coffee table" and anchor:
+            x = anchor.x_m + anchor.width_m / 2 - w / 2
+            try_place(LayoutItem(ftype, x, anchor.y_m + anchor.depth_m + 0.45, w, dep, "suggested"))
+        elif ftype == "tv stand":
+            # Opposite the sofa: against the wall nearest the camera.
+            x = (anchor.x_m + anchor.width_m / 2 - w / 2) if anchor else L / 2 - w / 2
+            try_place(LayoutItem(ftype, x, W - dep, w, dep, "suggested"))
+        elif ftype in ("sofa", "bed", "wardrobe", "bookshelf", "desk"):
+            y = 0.0 if ftype in ("sofa", "bed") else W - dep if ftype == "wardrobe" else 0.0
+            x = L / 2 - w / 2 if ftype in ("sofa", "bed") else 0.0
+            item = try_place(LayoutItem(ftype, x, y, w, dep, "suggested"))
+            if item and ftype in ("sofa", "bed") and anchor is None:
+                anchor = item
+        else:  # chairs, dining table, etc.
+            try_place(LayoutItem(ftype, L / 2 - w / 2, W * 0.55, w, dep, "suggested"))
+
+    return LayoutPlan(round(L, 2), round(W, 2), placed)

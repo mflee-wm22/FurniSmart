@@ -30,9 +30,9 @@ services:
       - key: SUPABASE_STORAGE_BUCKET
         value: furnismart-images
       - key: YOLO_MODEL_PATH
-        value: models/yolov8n.onnx
+        value: models/yolo_world_furniture.onnx
       - key: YOLO_CONFIDENCE_THRESHOLD
-        value: "0.5"
+        value: "0.25"
       - key: COLOUR_CLASH_THRESHOLD
         value: "50"
       - key: HIGH_OCCUPANCY_THRESHOLD

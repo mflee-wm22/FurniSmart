@@ -3,11 +3,17 @@
 from typing import Any
 
 from app.ai.colour_extraction import ColourResult
+from app.ai.furniture_classes import CLASS_NAMES, RECOLORABLE
 from app.ai.furniture_detection import Detection
 from app.schemas import (
     ArrangementSuggestion, ColourRecommendation, CompatibilityResponse, DetectedFurniture,
-    DominantColour, RecommendationResponse, RoomAnalysisResponse, SizeSuggestion, SpaceSummary,
+    DominantColour, LayoutPlan, Message, RecommendationResponse, RoomAnalysisResponse,
+    SizeSuggestion, SpaceSummary,
 )
+
+# Records saved before v1.1 may use COCO names that YOLO-World does not
+# produce. Anything unknown is treated like a free-standing chair-sized item.
+_KNOWN = set(CLASS_NAMES)
 
 
 def colour_from_row(row: dict[str, Any]) -> ColourResult:
@@ -21,9 +27,15 @@ def colour_from_row(row: dict[str, Any]) -> ColourResult:
     )
 
 
+def surfaces_from_row(row: dict[str, Any]) -> tuple[ColourResult | None, ColourResult | None]:
+    wall, floor = row.get("wall_colour"), row.get("floor_colour")
+    return (colour_from_row(wall) if wall else None, colour_from_row(floor) if floor else None)
+
+
 def detection_from_row(row: dict[str, Any]) -> Detection:
+    name = row["class_name"] if row["class_name"] in _KNOWN else "chair"
     return Detection(
-        class_name=row["class_name"],
+        class_name=name,
         bbox_x=float(row["bbox_x"]),
         bbox_y=float(row["bbox_y"]),
         bbox_width=float(row["bbox_width"]),
@@ -37,11 +49,22 @@ def dominant_colour_schema(c: ColourResult) -> DominantColour:
                           saturation_pct=c.saturation_pct, value_pct=c.value_pct)
 
 
-def detection_schema(d: Detection) -> DetectedFurniture:
-    return DetectedFurniture(**d.__dict__)
+def detection_schema(row: dict[str, Any]) -> DetectedFurniture:
+    return DetectedFurniture(
+        id=row["id"],
+        class_name=row["class_name"],
+        bbox_x=float(row["bbox_x"]),
+        bbox_y=float(row["bbox_y"]),
+        bbox_width=float(row["bbox_width"]),
+        bbox_height=float(row["bbox_height"]),
+        confidence_score=float(row["confidence_score"]),
+        recolorable=row["class_name"] in RECOLORABLE,
+    )
 
 
 def analysis_schema(row: dict[str, Any], image_url: str) -> RoomAnalysisResponse:
+    wall, floor = surfaces_from_row(row)
+    furniture = sorted(row.get("detected_furniture") or [], key=lambda d: -float(d["confidence_score"]))
     return RoomAnalysisResponse(
         id=row["id"],
         title=row["title"],
@@ -51,9 +74,15 @@ def analysis_schema(row: dict[str, Any], image_url: str) -> RoomAnalysisResponse
         is_empty_room=row["is_empty_room"],
         is_saved=row["is_saved"],
         dominant_colours=[dominant_colour_schema(colour_from_row(c)) for c in row.get("dominant_colours") or []],
-        detected_furniture=[detection_schema(detection_from_row(d)) for d in row.get("detected_furniture") or []],
+        wall_colour=dominant_colour_schema(wall) if wall else None,
+        floor_colour=dominant_colour_schema(floor) if floor else None,
+        detected_furniture=[detection_schema(d) for d in furniture],
         created_at=row["created_at"],
     )
+
+
+def _message(s: dict[str, Any]) -> Message:
+    return Message(code=s["message_code"], params=s.get("message_params") or {})
 
 
 def recommendations_schema(row: dict[str, Any]) -> RecommendationResponse | None:
@@ -64,10 +93,12 @@ def recommendations_schema(row: dict[str, Any]) -> RecommendationResponse | None
     area = length * width
     occupied = float(row["occupied_area_m2"] or 0)
     suggestions = row.get("suggestions") or []
+    layout = row.get("layout")
     return RecommendationResponse(
         analysis_id=row["id"],
         room_length_m=length,
         room_width_m=width,
+        dimensions_estimated=bool(row.get("dimensions_estimated")),
         space_summary=SpaceSummary(
             room_area_m2=round(area, 2),
             occupied_area_m2=occupied,
@@ -81,7 +112,7 @@ def recommendations_schema(row: dict[str, Any]) -> RecommendationResponse | None
             for r in row.get("colour_recommendations") or []
         ],
         arrangement_suggestions=[
-            ArrangementSuggestion(scenario=s["scenario"], message=s["message"])
+            ArrangementSuggestion(scenario=s["scenario"], message=_message(s))
             for s in suggestions if s["kind"] == "arrangement"
         ],
         size_suggestions=[
@@ -89,10 +120,11 @@ def recommendations_schema(row: dict[str, Any]) -> RecommendationResponse | None
                 furniture_type=s["furniture_type"], size_label=s["size_label"],
                 max_length_m=None if s["max_length_m"] is None else float(s["max_length_m"]),
                 max_width_m=None if s["max_width_m"] is None else float(s["max_width_m"]),
-                fits=s["fits"], message=s["message"],
+                fits=s["fits"], message=_message(s),
             )
             for s in suggestions if s["kind"] == "size"
         ],
+        layout=LayoutPlan.model_validate(layout) if layout else None,
     )
 
 

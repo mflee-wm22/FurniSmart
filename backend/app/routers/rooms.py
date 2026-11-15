@@ -1,13 +1,16 @@
-"""Room Analysis (UD1) and Recommendations (UD2) endpoints."""
+"""Room Analysis (UD1), Recommendations (UD2) and colour preview endpoints."""
 
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, Response, UploadFile
 
 from app.core.security import CurrentUserDep
 from app.deps import AiSlotsDep, DbDep, DetectorDep, SettingsDep
-from app.schemas import RecommendationRequest, RecommendationResponse, RoomAnalysisResponse
+from app.schemas import (
+    RecolourRequest, RecommendationRequest, RecommendationResponse, RoomAnalysisResponse,
+    StyleKey, StyleOverview, StyleRecommendation,
+)
 from app.services import room_service
 
 router = APIRouter(prefix="/v1/rooms", tags=["Room Analysis & Recommendations"])
@@ -36,8 +39,31 @@ async def analyze_room(
 async def recommendations(
     analysis_id: UUID, body: RecommendationRequest, db: DbDep, settings: SettingsDep,
 ) -> RecommendationResponse:
-    """FR3, FR5, FR6: colour, arrangement and size suggestions for an analysed room."""
+    """FR3, FR5, FR6 and the 2D layout plan. Room size is optional (estimated if missing)."""
     return await room_service.generate_recommendations(
         analysis_id=analysis_id, length_m=body.room_length_m, width_m=body.room_width_m,
         db=db, settings=settings,
     )
+
+
+@router.post("/{analysis_id}/recolour", response_class=Response,
+             responses={200: {"content": {"image/jpeg": {}}}})
+async def recolour(analysis_id: UUID, body: RecolourRequest, db: DbDep, ai_slots: AiSlotsDep) -> Response:
+    """Preview: the room photo with one detected item repainted in `target_hex`."""
+    jpeg = await room_service.recolour_preview(
+        analysis_id=analysis_id, furniture_id=body.furniture_id, target_hex=body.target_hex,
+        db=db, ai_slots=ai_slots,
+    )
+    return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.get("/{analysis_id}/styles", response_model=StyleOverview)
+async def styles(analysis_id: UUID, db: DbDep) -> StyleOverview:
+    """How close the room already is to each style preset, plus wall/floor colours."""
+    return await room_service.style_overview(analysis_id=analysis_id, db=db)
+
+
+@router.get("/{analysis_id}/styles/{style}", response_model=StyleRecommendation)
+async def style_detail(analysis_id: UUID, style: StyleKey, db: DbDep) -> StyleRecommendation:
+    """Recommended colour per furniture type for one style, checked against wall and floor."""
+    return await room_service.style_recommendation(analysis_id=analysis_id, style=style, db=db)

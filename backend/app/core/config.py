@@ -23,11 +23,13 @@ class Settings(BaseSettings):
     # New projects use asymmetric keys, verified through the public JWKS endpoint.
     supabase_jwt_secret: str | None = None
     supabase_storage_bucket: str = "furnismart-images"
+    supabase_avatar_bucket: str = "avatars"
     signed_url_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
 
     # --- AI engine ----------------------------------------------------------
-    yolo_model_path: str = "models/yolov8n.onnx"
-    yolo_confidence_threshold: float = Field(default=0.5, ge=0.05, le=0.95)
+    yolo_model_path: str = "models/yolo_world_furniture.onnx"
+    # 0.25 suits YOLO-World: its scores are lower than COCO YOLOv8 for the same object.
+    yolo_confidence_threshold: float = Field(default=0.25, ge=0.05, le=0.95)
     yolo_iou_threshold: float = Field(default=0.45, ge=0.1, le=0.9)
     colour_clash_threshold: float = Field(default=50.0, ge=0, le=100)
     high_occupancy_threshold: float = Field(default=60.0, ge=10, le=100)

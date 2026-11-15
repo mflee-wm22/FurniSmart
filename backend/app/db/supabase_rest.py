@@ -90,21 +90,40 @@ class SupabaseRest:
         )
         return response.json()
 
-    # --------------------------------------------------------------- storage
+    async def upsert(self, table: str, row: dict[str, Any]) -> dict[str, Any]:
+        response = await self._request(
+            "POST", f"{self._base}/rest/v1/{table}", json=row,
+            headers={"Prefer": "return=representation,resolution=merge-duplicates",
+                     "Accept": "application/vnd.pgrst.object+json"},
+            error_code=ErrorCode.DATABASE_ERROR,
+        )
+        return response.json()
 
-    async def upload(self, path: str, data: bytes, content_type: str = "image/jpeg") -> None:
+    # --------------------------------------------------------------- storage
+    # `bucket` defaults to the main image bucket; the avatar bucket is passed explicitly.
+
+    async def upload(self, path: str, data: bytes, content_type: str = "image/jpeg", *,
+                     bucket: str | None = None, upsert: bool = False) -> None:
         await self._request(
-            "POST", f"{self._base}/storage/v1/object/{self._bucket}/{path}", content=data,
-            headers={"Content-Type": content_type, "x-upsert": "false", "Cache-Control": "max-age=3600"},
+            "POST", f"{self._base}/storage/v1/object/{bucket or self._bucket}/{path}", content=data,
+            headers={"Content-Type": content_type, "x-upsert": "true" if upsert else "false",
+                     "Cache-Control": "max-age=60" if upsert else "max-age=3600"},
             error_code=ErrorCode.STORAGE_ERROR,
         )
 
-    async def signed_urls(self, paths: list[str], expires_in: int) -> dict[str, str]:
+    async def download(self, path: str, *, bucket: str | None = None) -> bytes:
+        response = await self._request(
+            "GET", f"{self._base}/storage/v1/object/authenticated/{bucket or self._bucket}/{path}",
+            error_code=ErrorCode.STORAGE_ERROR,
+        )
+        return response.content
+
+    async def signed_urls(self, paths: list[str], expires_in: int, *, bucket: str | None = None) -> dict[str, str]:
         """Return {path: absolute signed URL}. Missing files are simply left out."""
         if not paths:
             return {}
         response = await self._request(
-            "POST", f"{self._base}/storage/v1/object/sign/{self._bucket}",
+            "POST", f"{self._base}/storage/v1/object/sign/{bucket or self._bucket}",
             json={"expiresIn": expires_in, "paths": paths}, error_code=ErrorCode.STORAGE_ERROR,
         )
         result: dict[str, str] = {}
@@ -114,14 +133,17 @@ class SupabaseRest:
                 result[item["path"]] = f"{self._base}/storage/v1{signed}"
         return result
 
-    async def remove(self, paths: list[str]) -> None:
+    async def remove(self, paths: list[str], *, bucket: str | None = None) -> None:
         """Best effort: a failed file delete must not undo a successful DB delete."""
         if not paths:
             return
-        try:
-            await self._request(
-                "DELETE", f"{self._base}/storage/v1/object/{self._bucket}",
-                json={"prefixes": paths}, error_code=ErrorCode.STORAGE_ERROR,
-            )
-        except AppError:
-            logger.warning("Could not remove %d storage object(s); they are now orphaned", len(paths))
+        # The Storage API caps one delete call at 1000 objects.
+        for start in range(0, len(paths), 1000):
+            chunk = paths[start:start + 1000]
+            try:
+                await self._request(
+                    "DELETE", f"{self._base}/storage/v1/object/{bucket or self._bucket}",
+                    json={"prefixes": chunk}, error_code=ErrorCode.STORAGE_ERROR,
+                )
+            except AppError:
+                logger.warning("Could not remove %d storage object(s); they are now orphaned", len(chunk))

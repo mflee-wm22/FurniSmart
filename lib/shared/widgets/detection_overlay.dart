@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/models/room_analysis.dart';
+import '../../l10n/l10n.dart';
 
 /// Room photo with YOLOv8 bounding boxes drawn on top (RSW3 UD1 step 7).
 /// Boxes are in original-image pixels, so they are scaled to the shown size.
@@ -44,7 +45,7 @@ class DetectionOverlay extends StatelessWidget {
                   width: d.bboxWidth * scale,
                   height: d.bboxHeight * scale,
                   child: _Box(
-                    label: '${d.className} ${(d.confidenceScore * 100).round()}%',
+                    label: '${context.l10n.furniture(d.className)} ${(d.confidenceScore * 100).round()}%',
                     colour: _palette[classes.indexOf(d.className) % _palette.length],
                   ),
                 ),

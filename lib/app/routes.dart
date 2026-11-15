@@ -6,4 +6,5 @@ class Routes {
   static const recommendations = '/recommendations';
   static const compatibility = '/compatibility';
   static const history = '/history';
+  static const settings = '/settings';
 }

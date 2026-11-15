@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
 import '../../core/utils/validators.dart';
 import '../../data/repositories/auth_repository.dart';
+import '../../l10n/l10n.dart';
 import '../../shared/widgets/feedback.dart';
 
 /// Login and Register on one screen (RSW3 UD4 steps 1-2, FR10, FR11).
@@ -44,7 +45,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       if (_isRegister) {
         final signedIn = await auth.register(_email.text, _password.text);
         if (!signedIn && mounted) {
-          showSnack(context, 'Account created. Check your email to confirm it, then log in.');
+          showSnack(context, context.l10n.authAccountCreated);
           setState(() => _isRegister = false);
         }
       } else {
@@ -52,7 +53,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       }
       // On success the router redirects to the dashboard automatically.
     } on AuthFailure catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.text(context.l10n));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -61,6 +62,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = context.l10n;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -76,8 +78,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     children: [
                       Icon(Icons.chair_outlined, size: 64, color: theme.colorScheme.primary),
                       const SizedBox(height: 8),
-                      Text('FurniSmart', textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
-                      Text('AI room colour & furniture assistant',
+                      Text(t.appName, textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
+                      Text(t.appTagline,
                           textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
                       const SizedBox(height: 32),
                       TextFormField(
@@ -85,8 +87,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         keyboardType: TextInputType.emailAddress,
                         autofillHints: const [AutofillHints.email],
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email_outlined)),
-                        validator: Validators.email,
+                        decoration: InputDecoration(labelText: t.authEmail, prefixIcon: const Icon(Icons.email_outlined)),
+                        validator: (v) => Validators.email(t, v),
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
@@ -96,15 +98,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         textInputAction: _isRegister ? TextInputAction.next : TextInputAction.done,
                         onFieldSubmitted: (_) => _isRegister ? null : _submit(),
                         decoration: InputDecoration(
-                          labelText: 'Password',
+                          labelText: t.authPassword,
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
-                            tooltip: _obscure ? 'Show password' : 'Hide password',
+                            tooltip: _obscure ? t.authShowPassword : t.authHidePassword,
                             icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                             onPressed: () => setState(() => _obscure = !_obscure),
                           ),
                         ),
-                        validator: _isRegister ? Validators.password : Validators.loginPassword,
+                        validator: (v) => _isRegister ? Validators.password(t, v) : Validators.loginPassword(t, v),
                       ),
                       if (_isRegister) ...[
                         const SizedBox(height: 16),
@@ -113,9 +115,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           obscureText: _obscure,
                           textInputAction: TextInputAction.done,
                           onFieldSubmitted: (_) => _submit(),
-                          decoration: const InputDecoration(
-                              labelText: 'Confirm password', prefixIcon: Icon(Icons.lock_outline)),
-                          validator: (v) => v != _password.text ? 'Passwords do not match.' : null,
+                          decoration: InputDecoration(labelText: t.authConfirmPassword, prefixIcon: const Icon(Icons.lock_outline)),
+                          validator: (v) => v != _password.text ? t.valPasswordMismatch : null,
                         ),
                       ],
                       if (_error != null) ...[
@@ -127,7 +128,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         onPressed: _busy ? null : _submit,
                         child: _busy
                             ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            : Text(_isRegister ? 'Register' : 'Login'),
+                            : Text(_isRegister ? t.authRegister : t.authLogin),
                       ),
                       const SizedBox(height: 8),
                       TextButton(
@@ -137,7 +138,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                   _isRegister = !_isRegister;
                                   _error = null;
                                 }),
-                        child: Text(_isRegister ? 'Already have an account? Login' : 'New here? Create an account'),
+                        child: Text(_isRegister ? t.authSwitchToLogin : t.authSwitchToRegister),
                       ),
                     ],
                   ),

@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart'; // also exports Uint8List
 import 'package:image_picker/image_picker.dart';
 
+import '../../l10n/l10n.dart';
+
 /// A picked image, already resized/compressed and checked to be JPG or PNG.
 class PickedImage {
   const PickedImage({required this.bytes, required this.filename});
@@ -9,10 +11,15 @@ class PickedImage {
 }
 
 class ImagePickFailure implements Exception {
-  const ImagePickFailure(this.message);
-  final String message;
+  const ImagePickFailure({required this.permissionDenied});
+
+  /// true: camera/gallery permission denied (UD1 A1). false: unreadable or not JPG/PNG (UD1 A2).
+  final bool permissionDenied;
+
+  String text(AppLocalizations t) => permissionDenied ? t.errPermission : t.errInvalidImage;
+
   @override
-  String toString() => message;
+  String toString() => 'ImagePickFailure(permissionDenied: $permissionDenied)';
 }
 
 /// Wraps image_picker with the RSW3 UD1 rules:
@@ -23,10 +30,6 @@ class ImagePick {
   ImagePick._();
 
   static final _picker = ImagePicker();
-  static const permissionMessage =
-      'Camera/gallery permission required. Please enable permissions in system settings.';
-  static const invalidFormatMessage = 'Invalid image format. Please select a valid JPG or PNG file.';
-
   /// Returns null if the user cancelled.
   static Future<PickedImage?> pick(ImageSource source) async {
     final XFile? file;
@@ -34,15 +37,15 @@ class ImagePick {
       file = await _picker.pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
     } on PlatformException catch (e) {
       if (e.code.contains('access_denied') || e.code.contains('permission')) {
-        throw const ImagePickFailure(permissionMessage);
+        throw const ImagePickFailure(permissionDenied: true);
       }
-      throw const ImagePickFailure(invalidFormatMessage);
+      throw const ImagePickFailure(permissionDenied: false);
     }
     if (file == null) return null;
 
     final bytes = await file.readAsBytes();
     final ext = _formatOf(bytes);
-    if (ext == null) throw const ImagePickFailure(invalidFormatMessage);
+    if (ext == null) throw const ImagePickFailure(permissionDenied: false);
     return PickedImage(bytes: bytes, filename: 'upload.$ext');
   }
 

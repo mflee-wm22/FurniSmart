@@ -8,6 +8,7 @@ import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
 import '../../core/utils/colour_utils.dart';
 import '../../data/models/history.dart';
+import '../../l10n/l10n.dart';
 import '../../shared/widgets/feedback.dart';
 import '../analysis/current_analysis_controller.dart';
 import 'history_controller.dart';
@@ -18,37 +19,27 @@ class HistoryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.l10n;
     final history = ref.watch(historyProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('History'),
-        actions: [
-          IconButton(
-            tooltip: 'Logout',
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              final ok = await confirmDialog(context,
-                  title: 'Logout', message: 'Do you want to log out?', confirmLabel: 'Logout');
-              if (ok) await ref.read(authRepositoryProvider).logout();
-            },
-          ),
-        ],
+        title: Text(t.historyTitle),
       ),
       body: history.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => MessageView(
           icon: Icons.cloud_off,
-          message: e is ApiException ? e.message : 'Could not load history.',
-          actionLabel: 'Retry',
+          message: e is ApiException ? t.apiError(e) : t.historyLoadFailed,
+          actionLabel: t.actionRetry,
           onAction: () => ref.read(historyProvider.notifier).refresh(),
         ),
         data: (state) => RefreshIndicator(
           onRefresh: () => ref.read(historyProvider.notifier).refresh(),
           child: state.items.isEmpty
-              ? ListView(children: const [
-                  SizedBox(height: 120),
-                  MessageView(icon: Icons.history, message: 'No analysis history found.'),
+              ? ListView(children: [
+                  const SizedBox(height: 120),
+                  MessageView(icon: Icons.history, message: t.historyEmpty),
                 ])
               : NotificationListener<ScrollNotification>(
                   onNotification: (n) {
@@ -90,35 +81,33 @@ class _HistoryTileState extends ConsumerState<_HistoryTile> {
       ref.read(currentAnalysisProvider.notifier).loadFromDetail(detail);
       if (mounted) context.go(Routes.analysis);
     } on ApiException catch (e) {
-      if (mounted) showSnack(context, e.message, error: true);
+      if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
     } finally {
       if (mounted) setState(() => _opening = false);
     }
   }
 
   Future<void> _delete() async {
-    final ok = await confirmDialog(
-      context,
-      title: 'Delete analysis?',
-      message: 'This permanently removes "${widget.item.title}", its recommendations, compatibility checks and photos.',
-    );
+    final t = context.l10n;
+    final ok = await confirmDialog(context, title: t.historyDeleteTitle, message: t.historyDeleteMessage(widget.item.title));
     if (!ok) return; // UD4 A5: cancelled, record kept
     try {
       await ref.read(historyProvider.notifier).delete(widget.item.id);
-      if (mounted) showSnack(context, 'Deleted.');
+      if (mounted) showSnack(context, t.msgDeleted);
     } on ApiException catch (e) {
-      if (mounted) showSnack(context, e.message, error: true);
+      if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = context.l10n;
     final item = widget.item;
     final theme = Theme.of(context);
     final details = [
-      item.isEmptyRoom ? 'Empty room' : '${item.furnitureCount} furniture item(s)',
-      if (item.hasRecommendations) 'recommendations',
-      if (item.compatibilityCheckCount > 0) '${item.compatibilityCheckCount} product check(s)',
+      item.isEmptyRoom ? t.historyEmptyRoom : t.historyFurniture(item.furnitureCount),
+      if (item.hasRecommendations) t.historyRecs,
+      if (item.compatibilityCheckCount > 0) t.historyChecks(item.compatibilityCheckCount),
     ].join(' • ');
 
     return Card(
@@ -140,7 +129,7 @@ class _HistoryTileState extends ConsumerState<_HistoryTile> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(item.title, style: theme.textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text(DateFormat.yMMMd().add_jm().format(item.createdAt), style: theme.textTheme.bodySmall),
+                    Text(DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).add_jm().format(item.createdAt), style: theme.textTheme.bodySmall),
                     const SizedBox(height: 6),
                     Row(children: [
                       for (final hex in item.palette)
@@ -160,7 +149,7 @@ class _HistoryTileState extends ConsumerState<_HistoryTile> {
             if (_opening)
               const Padding(padding: EdgeInsets.all(12), child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)))
             else
-              IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline), onPressed: _delete),
+              IconButton(tooltip: t.actionDelete, icon: const Icon(Icons.delete_outline), onPressed: _delete),
           ],
         ),
       ),

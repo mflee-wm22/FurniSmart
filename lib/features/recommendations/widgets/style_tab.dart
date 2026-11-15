@@ -1,0 +1,245 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/api_exception.dart';
+import '../../../core/providers.dart';
+import '../../../core/utils/colour_utils.dart';
+import '../../../data/models/room_analysis.dart';
+import '../../../data/models/style.dart';
+import '../../../l10n/l10n.dart';
+import '../../../shared/widgets/colour_palette.dart';
+import '../../../shared/widgets/feedback.dart';
+import 'colour_preview_sheet.dart';
+
+final _styleOverviewProvider = FutureProvider.autoDispose.family<StyleOverview, String>(
+    (ref, analysisId) => ref.read(furniSmartRepositoryProvider).styleOverview(analysisId));
+
+final _styleDetailProvider = FutureProvider.autoDispose.family<StyleRecommendation, (String, String)>(
+    (ref, key) => ref.read(furniSmartRepositoryProvider).styleRecommendation(key.$1, key.$2));
+
+/// "Lazy styling": pick MUJI / Nordic / Modern / Industrial / Cream and get a
+/// colour for each furniture piece, checked against the wall and floor.
+class StyleTab extends ConsumerStatefulWidget {
+  const StyleTab({super.key, required this.analysis});
+  final RoomAnalysis analysis;
+
+  @override
+  ConsumerState<StyleTab> createState() => _StyleTabState();
+}
+
+class _StyleTabState extends ConsumerState<StyleTab> {
+  String? _selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final overview = ref.watch(_styleOverviewProvider(widget.analysis.id));
+
+    return overview.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => MessageView(
+        icon: Icons.cloud_off,
+        message: e is ApiException ? t.apiError(e) : t.errGeneric,
+        actionLabel: t.actionRetry,
+        onAction: () => ref.invalidate(_styleOverviewProvider(widget.analysis.id)),
+      ),
+      data: (o) {
+        final style = _selected ?? o.matches.first.style;
+        final scores = {for (final m in o.matches) m.style: m.score};
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(t.styleIntro, style: Theme.of(context).textTheme.bodyMedium),
+            const SizedBox(height: 12),
+            _SurfaceRow(wall: o.wallColour, floor: o.floorColour),
+            const SizedBox(height: 12),
+            Text(t.styleClosest(t.styleName(o.matches.first.style)), style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 92,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final key in styleKeys)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: _StyleCard(
+                        styleKey: key,
+                        score: scores[key] ?? 0,
+                        selected: key == style,
+                        onTap: () => setState(() => _selected = key),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            _StyleDetail(analysis: widget.analysis, styleKey: style),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SurfaceRow extends StatelessWidget {
+  const _SurfaceRow({required this.wall, required this.floor});
+  final DominantColour? wall;
+  final DominantColour? floor;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    if (wall == null && floor == null) return const SizedBox.shrink();
+    return Row(
+      children: [
+        if (wall != null) ...[_Surface(label: t.analysisWall, hex: wall!.hexCode), const SizedBox(width: 16)],
+        if (floor != null) _Surface(label: t.analysisFloor, hex: floor!.hexCode),
+      ],
+    );
+  }
+}
+
+class _Surface extends StatelessWidget {
+  const _Surface({required this.label, required this.hex});
+  final String label;
+  final String hex;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: colorFromHex(hex),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(label),
+        ],
+      );
+}
+
+class _StyleCard extends StatelessWidget {
+  const _StyleCard({required this.styleKey, required this.score, required this.selected, required this.onTap});
+  final String styleKey;
+  final double score;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          width: 120,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selected ? scheme.primary : Colors.transparent, width: 2),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(t.styleName(styleKey),
+                  style: Theme.of(context).textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(t.styleMatch(score.round().toString()), style: Theme.of(context).textTheme.bodySmall),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(value: score / 100, minHeight: 6),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StyleDetail extends ConsumerWidget {
+  const _StyleDetail({required this.analysis, required this.styleKey});
+  final RoomAnalysis analysis;
+  final String styleKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.l10n;
+    final detail = ref.watch(_styleDetailProvider((analysis.id, styleKey)));
+    final theme = Theme.of(context);
+
+    return detail.when(
+      loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+      error: (e, _) => Text(e is ApiException ? t.apiError(e) : t.errGeneric,
+          style: TextStyle(color: theme.colorScheme.error)),
+      data: (d) {
+        final byType = <String, List<StylePick>>{};
+        for (final p in d.picks) {
+          byType.putIfAbsent(p.furnitureType, () => []).add(p);
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(t.styleDescription(styleKey), style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 12),
+            Text(t.stylePalette, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                height: 28,
+                child: Row(children: [for (final h in d.palette) Expanded(child: ColoredBox(color: colorFromHex(h)))]),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(t.stylePicks, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 4),
+            for (final entry in byType.entries)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(t.furniture(entry.key)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final p in entry.value)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Tooltip(
+                          message: '${p.hexCode} • ${p.score.round()}',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => showColourPreview(context,
+                                analysis: analysis,
+                                colours: d.palette,
+                                initialHex: p.hexCode,
+                                initialFurnitureType: entry.key),
+                            child: ColourChip(hex: p.hexCode, size: 40),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => showColourPreview(context, analysis: analysis, colours: d.palette),
+              icon: const Icon(Icons.format_paint_outlined),
+              label: Text(t.previewButton),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

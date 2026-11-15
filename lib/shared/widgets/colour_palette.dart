@@ -51,7 +51,7 @@ class ColourChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colour = colorFromHex(hex);
     return Semantics(
-      label: 'Colour $hex${caption != null ? ', $caption' : ''}',
+      label: caption != null ? '$hex, $caption' : hex,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

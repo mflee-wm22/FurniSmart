@@ -70,19 +70,11 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
     final current = state;
     if (current == null) return;
     await _repo.saveAnalysis(current.analysis.id, title: title);
-    final a = current.analysis;
+    final trimmed = title?.trim();
     state = current.copyWith(
-      analysis: RoomAnalysis(
-        id: a.id,
-        title: (title != null && title.trim().isNotEmpty) ? title.trim() : a.title,
-        imageUrl: a.imageUrl,
-        imageWidth: a.imageWidth,
-        imageHeight: a.imageHeight,
-        isEmptyRoom: a.isEmptyRoom,
+      analysis: current.analysis.copyWith(
+        title: (trimmed != null && trimmed.isNotEmpty) ? trimmed : null,
         isSaved: true,
-        dominantColours: a.dominantColours,
-        detectedFurniture: a.detectedFurniture,
-        createdAt: a.createdAt,
       ),
     );
   }

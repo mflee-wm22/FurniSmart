@@ -1,13 +1,17 @@
 """Room Analysis Module (UD1) and Recommendations Module (UD2) business logic."""
 
 import asyncio
+import io
 import logging
+from dataclasses import asdict
 from datetime import timedelta
 from uuid import UUID, uuid4
 
 from fastapi import UploadFile
+from PIL import Image
 
-from app.ai import colour_extraction, colour_harmony, space_planning
+from app.ai import colour_extraction, colour_harmony, recolour, space_planning, styles
+from app.ai.furniture_classes import RECOLORABLE
 from app.ai.furniture_detection import FurnitureDetector
 from app.ai.image_utils import decode_image
 from app.core.config import Settings
@@ -16,8 +20,9 @@ from app.core.security import CurrentUser
 from app.db import repository
 from app.db.supabase_rest import SupabaseRest
 from app.schemas import (
-    ArrangementSuggestion, ColourRecommendation, RecommendationResponse, RoomAnalysisResponse,
-    SizeSuggestion, SpaceSummary,
+    ArrangementSuggestion, ColourRecommendation, LayoutPlan, RecommendationResponse,
+    RoomAnalysisResponse, SizeSuggestion, SpaceSummary, StyleMatch, StyleOverview, StylePick,
+    StyleRecommendation,
 )
 from app.services import mappers
 
@@ -47,13 +52,15 @@ async def analyse_room(
             asyncio.to_thread(colour_extraction.extract_dominant_colours, decoded.image),
             asyncio.to_thread(detector.detect, decoded.image),
         )
+        boxes = [(d.bbox_x, d.bbox_y, d.bbox_width, d.bbox_height) for d in detections]
+        wall, floor = await asyncio.to_thread(colour_extraction.extract_surface_colours, decoded.image, boxes)
 
     path = f"{user.id}/rooms/{uuid4()}.jpg"
     await db.upload(path, decoded.jpeg_bytes)
     try:
         analysis_id = await repository.create_room_analysis(
             db, title=title, image_path=path, width=decoded.width, height=decoded.height,
-            colours=colours, detections=detections,
+            colours=colours, detections=detections, wall=wall, floor=floor,
         )
     except AppError:
         await db.remove([path])  # compensating cleanup: no orphan file
@@ -74,25 +81,77 @@ async def cleanup_stale_drafts(db: SupabaseRest) -> None:
 
 
 async def generate_recommendations(
-    *, analysis_id: UUID, length_m: float, width_m: float, db: SupabaseRest, settings: Settings,
+    *, analysis_id: UUID, length_m: float | None, width_m: float | None,
+    db: SupabaseRest, settings: Settings,
 ) -> RecommendationResponse:
     row = await repository.get_analysis(db, analysis_id)
     colours = [mappers.colour_from_row(c) for c in row.get("dominant_colours") or []]
     detections = [mappers.detection_from_row(d) for d in row.get("detected_furniture") or []]
+    image_width = row["image_width"]
 
-    summary = space_planning.summarise_space(length_m, width_m, detections, settings.high_occupancy_threshold)
-    sizes = space_planning.suggest_sizes(length_m, width_m, detections, summary)
-    arrangement = space_planning.suggest_arrangement(detections, row["image_width"], summary)
+    room = space_planning.resolve_room_size(length_m, width_m, detections, image_width)
+    summary = space_planning.summarise_space(room.length_m, room.width_m, detections,
+                                             settings.high_occupancy_threshold)
+    sizes = space_planning.suggest_sizes(room.length_m, room.width_m, detections, summary)
+    arrangement = space_planning.suggest_arrangement(detections, image_width, summary)
+    layout = space_planning.build_layout(room, detections, image_width, sizes)
     recs = colour_harmony.recommend_colours(colours)
 
     response = RecommendationResponse(
         analysis_id=str(analysis_id),
-        room_length_m=length_m,
-        room_width_m=width_m,
-        space_summary=SpaceSummary(**summary.__dict__),
-        colour_recommendations=[ColourRecommendation(**r.__dict__) for r in recs],
-        arrangement_suggestions=[ArrangementSuggestion(**a.__dict__) for a in arrangement],
-        size_suggestions=[SizeSuggestion(**s.__dict__) for s in sizes],
+        room_length_m=room.length_m,
+        room_width_m=room.width_m,
+        dimensions_estimated=room.is_estimated,
+        space_summary=SpaceSummary(**asdict(summary)),
+        colour_recommendations=[ColourRecommendation(**asdict(r)) for r in recs],
+        arrangement_suggestions=[ArrangementSuggestion(**asdict(a)) for a in arrangement],
+        size_suggestions=[SizeSuggestion(**asdict(x)) for x in sizes],
+        layout=LayoutPlan(**asdict(layout)),
     )
     await repository.save_recommendations(db, analysis_id, response.model_dump(mode="json"))
     return response
+
+
+async def recolour_preview(
+    *, analysis_id: UUID, furniture_id: UUID, target_hex: str, db: SupabaseRest,
+    ai_slots: asyncio.Semaphore,
+) -> bytes:
+    """JPEG of the room photo with one item repainted. Not stored: generated on demand."""
+    item = await repository.get_furniture_item(db, analysis_id, furniture_id)
+    if item["class_name"] not in RECOLORABLE:
+        raise AppError(ErrorCode.VALIDATION_ERROR, 422, "This item cannot be recoloured.")
+    photo = await db.download(item["room_analyses"]["image_path"])
+    box = recolour.Box(float(item["bbox_x"]), float(item["bbox_y"]),
+                       float(item["bbox_width"]), float(item["bbox_height"]))
+
+    def work() -> bytes:
+        with Image.open(io.BytesIO(photo)) as img:
+            out = recolour.recolour_item(img.convert("RGB"), box, target_hex.upper())
+        buf = io.BytesIO()
+        out.save(buf, format="JPEG", quality=85)
+        return buf.getvalue()
+
+    async with ai_slots:
+        return await asyncio.to_thread(work)
+
+
+async def style_overview(*, analysis_id: UUID, db: SupabaseRest) -> StyleOverview:
+    row = await repository.get_analysis(db, analysis_id)
+    colours = [mappers.colour_from_row(c) for c in row.get("dominant_colours") or []]
+    wall, floor = mappers.surfaces_from_row(row)
+    return StyleOverview(
+        matches=[StyleMatch(**asdict(m)) for m in styles.style_matches(colours)],
+        wall_colour=mappers.dominant_colour_schema(wall) if wall else None,
+        floor_colour=mappers.dominant_colour_schema(floor) if floor else None,
+    )
+
+
+async def style_recommendation(*, analysis_id: UUID, style: str, db: SupabaseRest) -> StyleRecommendation:
+    row = await repository.get_analysis(db, analysis_id)
+    colours = [mappers.colour_from_row(c) for c in row.get("dominant_colours") or []]
+    wall, floor = mappers.surfaces_from_row(row)
+    return StyleRecommendation(
+        style=style,
+        palette=[h for h, _ in styles.PALETTES[style]],
+        picks=[StylePick(**asdict(p)) for p in styles.style_picks(style, colours, wall, floor)],
+    )

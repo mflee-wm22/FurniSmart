@@ -1,9 +1,21 @@
-"""Algorithm 2: Furniture Detection with YOLOv8n (RSW3 Section 4.5.2, FR4).
+"""Algorithm 2: Furniture Detection (RSW3 Section 4.5.2, FR4).
 
-The COCO-pretrained YOLOv8n weights from Ultralytics are exported once to ONNX
-(`scripts/export_yolo_onnx.py`) and run here with onnxruntime. This keeps the
-same model and accuracy, but the server no longer needs PyTorch (~2 GB), which
-does not fit Render's free tier (512 MB RAM).
+Model: YOLO-World v2 (small), an open-vocabulary YOLOv8 variant from
+Ultralytics. It is still pre-trained and training-free, but unlike the COCO
+YOLOv8n it can detect furniture COCO does not have (wardrobe, cabinet,
+bookshelf, coffee table, lamp, rug, ...). The class prompts are baked into
+the ONNX file by scripts/export_yolo_world_onnx.py, so the server runs it with
+onnxruntime only (no PyTorch).
+
+Pipeline (same as the RSW3 pseudocode, plus two de-duplication steps):
+    1. letterbox to 640x640, normalise
+    2. inference -> (1, 4 + n_classes, 8400)
+    3. confidence filter
+    4. class-aware NMS (prompts that share an app name, e.g. "floor lamp" and
+       "table lamp", count as one class)
+    5. drop boxes mostly contained in a bigger box of the same class
+    6. class-agnostic NMS at a high IoU, so one object is not reported as two
+       different furniture types
 """
 
 import logging
@@ -14,23 +26,16 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from app.ai.furniture_classes import CLASS_NAMES
 from app.core.errors import AppError, ErrorCode
 
 logger = logging.getLogger(__name__)
 
 INPUT_SIZE = 640
 LETTERBOX_FILL = 114
-
-# COCO class id -> name used across the app. Only furniture-relevant classes
-# are kept (step 5b). "couch" is renamed "sofa" to match the RSW3 wording.
-FURNITURE_CLASSES: dict[int, str] = {
-    56: "chair",
-    57: "sofa",
-    58: "potted plant",
-    59: "bed",
-    60: "dining table",
-    62: "tv",
-}
+CONTAINED_RATIO = 0.8    # step 5: share of the smaller box inside the bigger one
+CROSS_CLASS_IOU = 0.7    # step 6
+MAX_DETECTIONS = 30
 
 
 @dataclass(frozen=True)
@@ -46,7 +51,7 @@ class Detection:
 class FurnitureDetector:
     """Loads the ONNX model lazily and once per process (thread-safe)."""
 
-    def __init__(self, model_path: str, confidence_threshold: float = 0.5, iou_threshold: float = 0.45):
+    def __init__(self, model_path: str, confidence_threshold: float = 0.25, iou_threshold: float = 0.45):
         self.model_path = Path(model_path)
         self.confidence_threshold = confidence_threshold
         self.iou_threshold = iou_threshold
@@ -60,18 +65,25 @@ class FurnitureDetector:
         with self._lock:
             if self._session is None:
                 if not self.model_path.is_file():
-                    logger.error("YOLO model not found at %s", self.model_path)
+                    logger.error("Detector model not found at %s", self.model_path)
                     raise AppError(ErrorCode.MODEL_UNAVAILABLE, 503)
-                import onnxruntime as ort  # imported lazily: keeps unit tests and startup light
+                import onnxruntime as ort  # lazy: keeps unit tests and startup light
 
                 options = ort.SessionOptions()
-                options.intra_op_num_threads = 1  # free tier = 0.1 vCPU; more threads only adds contention
+                options.intra_op_num_threads = 1  # free tier has a fraction of one vCPU
                 options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
                 session = ort.InferenceSession(str(self.model_path), options,
                                                providers=["CPUExecutionProvider"])
+                channels = session.get_outputs()[0].shape[1]
+                if channels != 4 + len(CLASS_NAMES):
+                    # Wrong model file for this class list: refuse instead of mislabelling.
+                    logger.error("Model %s has %s output channels, expected %s. Re-run "
+                                 "scripts/export_yolo_world_onnx.py.",
+                                 self.model_path, channels, 4 + len(CLASS_NAMES))
+                    raise AppError(ErrorCode.MODEL_UNAVAILABLE, 503)
                 self._input_name = session.get_inputs()[0].name
                 self._session = session
-                logger.info("YOLO model loaded from %s", self.model_path)
+                logger.info("Detector loaded from %s (%d classes)", self.model_path, len(CLASS_NAMES))
         return self._session
 
     @property
@@ -82,12 +94,12 @@ class FurnitureDetector:
         try:
             self.detect(Image.new("RGB", (INPUT_SIZE, INPUT_SIZE), (128, 128, 128)))
         except AppError:
-            logger.warning("YOLO warm-up skipped: model unavailable")
+            logger.warning("Detector warm-up skipped: model unavailable")
 
     def detect(self, image: Image.Image) -> list[Detection]:
         session = self._load()
         tensor, scale, pad_x, pad_y = letterbox(image)
-        output = session.run(None, {self._input_name: tensor})[0]  # (1, 84, 8400)
+        output = session.run(None, {self._input_name: tensor})[0]
         return postprocess(
             output, scale, pad_x, pad_y, image.width, image.height,
             self.confidence_threshold, self.iou_threshold,
@@ -106,20 +118,26 @@ def letterbox(image: Image.Image) -> tuple[np.ndarray, float, float, float]:
     return arr.transpose(2, 0, 1)[None, ...], scale, float(int(pad_x)), float(int(pad_y))
 
 
-def iou(box: np.ndarray, others: np.ndarray) -> np.ndarray:
-    """IoU between one [x1,y1,x2,y2] box and an (N,4) array."""
+def _intersection(box: np.ndarray, others: np.ndarray) -> np.ndarray:
     x1 = np.maximum(box[0], others[:, 0])
     y1 = np.maximum(box[1], others[:, 1])
     x2 = np.minimum(box[2], others[:, 2])
     y2 = np.minimum(box[3], others[:, 3])
-    inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
-    area = (box[2] - box[0]) * (box[3] - box[1])
-    areas = (others[:, 2] - others[:, 0]) * (others[:, 3] - others[:, 1])
-    return inter / np.maximum(area + areas - inter, 1e-9)
+    return np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
+
+
+def _area(boxes: np.ndarray) -> np.ndarray:
+    return (boxes[..., 2] - boxes[..., 0]) * (boxes[..., 3] - boxes[..., 1])
+
+
+def iou(box: np.ndarray, others: np.ndarray) -> np.ndarray:
+    """IoU between one [x1,y1,x2,y2] box and an (N,4) array."""
+    inter = _intersection(box, others)
+    return inter / np.maximum(_area(box) + _area(others) - inter, 1e-9)
 
 
 def nms(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> list[int]:
-    """Step 4: greedy Non-Maximum Suppression."""
+    """Greedy Non-Maximum Suppression. Returns kept indices, best first."""
     order = np.argsort(-scores)
     keep: list[int] = []
     while order.size:
@@ -132,23 +150,34 @@ def nms(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float) -> list[int
     return keep
 
 
+def _drop_contained(boxes: np.ndarray, scores: np.ndarray) -> list[int]:
+    """Step 5: within one class, drop a box that lies mostly inside a bigger one."""
+    areas = _area(boxes)
+    keep: list[int] = []
+    for i in np.argsort(-areas):
+        inside = [_intersection(boxes[i], boxes[j:j + 1])[0] / max(areas[i], 1e-9) for j in keep]
+        if not any(r >= CONTAINED_RATIO for r in inside):
+            keep.append(int(i))
+    return sorted(keep, key=lambda i: -scores[i])
+
+
 def postprocess(
     output: np.ndarray, scale: float, pad_x: float, pad_y: float,
     orig_w: int, orig_h: int, conf_threshold: float, iou_threshold: float,
+    class_names: list[str] = CLASS_NAMES,
 ) -> list[Detection]:
-    preds = output[0].T                      # (8400, 84): cx, cy, w, h, 80 class scores
+    preds = output[0].T                      # (8400, 4 + n): cx, cy, w, h, class scores
     class_scores = preds[:, 4:]
-    class_ids = np.argmax(class_scores, axis=1)
-    confidences = class_scores[np.arange(len(class_ids)), class_ids]
+    prompt_ids = np.argmax(class_scores, axis=1)
+    confidences = class_scores[np.arange(len(prompt_ids)), prompt_ids]
 
-    furniture_ids = np.array(list(FURNITURE_CLASSES))
-    mask = (confidences >= conf_threshold) & np.isin(class_ids, furniture_ids)  # step 5
+    mask = confidences >= conf_threshold     # step 3
     if not mask.any():
-        return []  # step 6: empty room
+        return []                            # empty room
 
     boxes_cxcywh = preds[mask, :4]
     confidences = confidences[mask]
-    class_ids = class_ids[mask]
+    names = np.array(class_names)[prompt_ids[mask]]
 
     # Back to original-image pixel coordinates.
     xy1 = (boxes_cxcywh[:, :2] - boxes_cxcywh[:, 2:] / 2 - [pad_x, pad_y]) / scale
@@ -156,21 +185,27 @@ def postprocess(
     boxes = np.concatenate([xy1, xy2], axis=1)
     boxes[:, [0, 2]] = boxes[:, [0, 2]].clip(0, orig_w)
     boxes[:, [1, 3]] = boxes[:, [1, 3]].clip(0, orig_h)
+    valid = (boxes[:, 2] - boxes[:, 0] >= 1) & (boxes[:, 3] - boxes[:, 1] >= 1)
+    boxes, confidences, names = boxes[valid], confidences[valid], names[valid]
 
-    detections: list[Detection] = []
-    for cid in np.unique(class_ids):          # class-aware NMS, like Ultralytics
-        idx = np.where(class_ids == cid)[0]
-        for k in nms(boxes[idx], confidences[idx], iou_threshold):
-            x1, y1, x2, y2 = boxes[idx[k]]
-            if x2 - x1 < 1 or y2 - y1 < 1:
-                continue
-            detections.append(Detection(
-                class_name=FURNITURE_CLASSES[int(cid)],
-                bbox_x=round(float(x1), 1),
-                bbox_y=round(float(y1), 1),
-                bbox_width=round(float(x2 - x1), 1),
-                bbox_height=round(float(y2 - y1), 1),
-                confidence_score=round(float(confidences[idx[k]]), 3),
-            ))
+    kept: list[int] = []
+    for name in np.unique(names):            # steps 4-5, per app class
+        idx = np.where(names == name)[0]
+        after_nms = idx[nms(boxes[idx], confidences[idx], iou_threshold)]
+        kept.extend(after_nms[_drop_contained(boxes[after_nms], confidences[after_nms])])
+    kept_arr = np.array(kept, dtype=int)
+    final = kept_arr[nms(boxes[kept_arr], confidences[kept_arr], CROSS_CLASS_IOU)]  # step 6
+
+    detections = [
+        Detection(
+            class_name=str(names[i]),
+            bbox_x=round(float(boxes[i, 0]), 1),
+            bbox_y=round(float(boxes[i, 1]), 1),
+            bbox_width=round(float(boxes[i, 2] - boxes[i, 0]), 1),
+            bbox_height=round(float(boxes[i, 3] - boxes[i, 1]), 1),
+            confidence_score=round(float(confidences[i]), 3),
+        )
+        for i in final
+    ]
     detections.sort(key=lambda d: d.confidence_score, reverse=True)
-    return detections
+    return detections[:MAX_DETECTIONS]

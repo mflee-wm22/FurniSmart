@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_exception.dart';
 import '../../features/analysis/current_analysis_controller.dart';
 import '../../features/history/history_controller.dart';
+import '../../l10n/l10n.dart';
 import 'feedback.dart';
 
 /// App-bar action: "Save" the current analysis to History (RSW3 UD4 steps 3-4).
@@ -14,12 +15,13 @@ class SaveAnalysisButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.l10n;
     final current = ref.watch(currentAnalysisProvider);
     if (current == null) return const SizedBox.shrink();
     final saved = current.analysis.isSaved;
 
     return IconButton(
-      tooltip: saved ? 'Saved' : 'Save to history',
+      tooltip: saved ? t.savedTooltip : t.saveTooltip,
       icon: Icon(saved ? Icons.bookmark : Icons.bookmark_add_outlined),
       onPressed: saved
           ? null
@@ -32,11 +34,9 @@ class SaveAnalysisButton extends ConsumerWidget {
               try {
                 await ref.read(currentAnalysisProvider.notifier).save(title: title);
                 ref.invalidate(historyProvider); // new item appears in the History tab
-                if (context.mounted) showSnack(context, 'Saved.');
+                if (context.mounted) showSnack(context, t.msgSaved);
               } on ApiException {
-                if (context.mounted) {
-                  showSnack(context, 'Failed to save record. Please check your connection and retry.', error: true);
-                }
+                if (context.mounted) showSnack(context, t.errSaveFailed, error: true);
               }
             },
     );
@@ -62,17 +62,18 @@ class _TitleDialogState extends State<_TitleDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.l10n;
     return AlertDialog(
-      title: const Text('Save analysis'),
+      title: Text(t.saveDialogTitle),
       content: TextField(
         controller: _controller,
         autofocus: true,
         maxLength: 100,
-        decoration: const InputDecoration(labelText: 'Name this room', hintText: 'e.g. Living room'),
+        decoration: InputDecoration(labelText: t.saveDialogLabel, hintText: t.saveDialogHint),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, _controller.text), child: const Text('Save')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.actionCancel)),
+        FilledButton(onPressed: () => Navigator.pop(context, _controller.text), child: Text(t.actionSave)),
       ],
     );
   }

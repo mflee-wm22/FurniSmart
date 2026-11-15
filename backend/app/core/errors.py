@@ -67,7 +67,8 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
         # Room dimensions get their own user-facing message (UD2 A1).
         fields = {str(loc) for err in exc.errors() for loc in err.get("loc", ())}
-        if fields & {"room_length_m", "room_width_m"}:
+        texts = " ".join(str(err.get("msg", "")) for err in exc.errors())
+        if fields & {"room_length_m", "room_width_m"} or "room_length_m" in texts:
             code = ErrorCode.INVALID_DIMENSIONS
         else:
             code = ErrorCode.VALIDATION_ERROR

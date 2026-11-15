@@ -1,12 +1,20 @@
 """Pydantic request/response models: the API contract with the Flutter app.
 
 Field names here match the Dart models in lib/data/models/ one-to-one.
+User-facing advice is sent as `Message` (code + params), never as a sentence,
+so the app can show it in the user's language.
 """
 
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+
+class Message(BaseModel):
+    code: str
+    params: dict[str, str | int | float] = {}
 
 
 class DominantColour(BaseModel):
@@ -18,12 +26,14 @@ class DominantColour(BaseModel):
 
 
 class DetectedFurniture(BaseModel):
+    id: str
     class_name: str
     bbox_x: float
     bbox_y: float
     bbox_width: float
     bbox_height: float
     confidence_score: float
+    recolorable: bool
 
 
 class ColourRecommendation(BaseModel):
@@ -35,7 +45,7 @@ class ColourRecommendation(BaseModel):
 
 class ArrangementSuggestion(BaseModel):
     scenario: Literal["empty", "furnished"]
-    message: str
+    message: Message
 
 
 class SizeSuggestion(BaseModel):
@@ -44,7 +54,7 @@ class SizeSuggestion(BaseModel):
     max_length_m: float | None
     max_width_m: float | None
     fits: bool
-    message: str
+    message: Message
 
 
 class SpaceSummary(BaseModel):
@@ -53,6 +63,21 @@ class SpaceSummary(BaseModel):
     remaining_area_m2: float
     occupancy_pct: float
     high_occupancy: bool
+
+
+class LayoutItem(BaseModel):
+    furniture_type: str
+    x_m: float
+    y_m: float
+    width_m: float
+    depth_m: float
+    status: Literal["existing", "suggested"]
+
+
+class LayoutPlan(BaseModel):
+    room_length_m: float
+    room_width_m: float
+    items: list[LayoutItem]
 
 
 # --- Room analysis (UD1) ----------------------------------------------------
@@ -66,28 +91,71 @@ class RoomAnalysisResponse(BaseModel):
     is_empty_room: bool
     is_saved: bool
     dominant_colours: list[DominantColour]
+    wall_colour: DominantColour | None
+    floor_colour: DominantColour | None
     detected_furniture: list[DetectedFurniture]
     created_at: datetime
+
+
+# --- Style presets ------------------------------------------------------------
+
+StyleKey = Literal["muji", "nordic", "modern", "industrial", "cream"]
+
+
+class StyleMatch(BaseModel):
+    style: StyleKey
+    score: float                      # 0-100: how close the room already is
+
+
+class StylePick(BaseModel):
+    furniture_type: str               # sofa | armchair | coffee table | tv stand | rug | curtain | decor
+    hex_code: str
+    role: str                         # base | wood | accent | dark
+    score: float                      # 0-100 compatibility with wall + floor
+
+
+class StyleRecommendation(BaseModel):
+    style: StyleKey
+    palette: list[str]
+    picks: list[StylePick]
+
+
+class StyleOverview(BaseModel):
+    matches: list[StyleMatch]          # best first
+    wall_colour: DominantColour | None
+    floor_colour: DominantColour | None
 
 
 # --- Recommendations (UD2) --------------------------------------------------
 
 class RecommendationRequest(BaseModel):
+    # Optional: leave both out and the room size is estimated from the photo.
     # 0.1-50 m; anything else is rejected with INVALID_DIMENSIONS (UD2 A1).
-    # The 0.1 m floor keeps values representable in numeric(5,2) and rejects
-    # typos such as 0.001; no real room is narrower than 10 cm.
-    room_length_m: float = Field(ge=0.1, le=50)
-    room_width_m: float = Field(ge=0.1, le=50)
+    room_length_m: float | None = Field(default=None, ge=0.1, le=50)
+    room_width_m: float | None = Field(default=None, ge=0.1, le=50)
+
+    @model_validator(mode="after")
+    def _both_or_neither(self) -> "RecommendationRequest":
+        if (self.room_length_m is None) != (self.room_width_m is None):
+            raise ValueError("room_length_m and room_width_m must be given together")
+        return self
 
 
 class RecommendationResponse(BaseModel):
     analysis_id: str
     room_length_m: float
     room_width_m: float
+    dimensions_estimated: bool
     space_summary: SpaceSummary
     colour_recommendations: list[ColourRecommendation]
     arrangement_suggestions: list[ArrangementSuggestion]
     size_suggestions: list[SizeSuggestion]
+    layout: LayoutPlan | None  # None only for records saved before v1.1
+
+
+class RecolourRequest(BaseModel):
+    furniture_id: UUID
+    target_hex: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
 # --- Compatibility (UD3) ----------------------------------------------------
@@ -130,6 +198,19 @@ class AnalysisDetail(BaseModel):
     analysis: RoomAnalysisResponse
     recommendations: RecommendationResponse | None
     compatibility_checks: list[CompatibilityResponse]
+
+
+# --- Profile ----------------------------------------------------------------
+
+class ProfileResponse(BaseModel):
+    email: str | None
+    display_name: str | None
+    avatar_url: str | None
+
+
+class ProfileUpdateRequest(BaseModel):
+    # Empty string clears the name.
+    display_name: str = Field(max_length=50)
 
 
 class HealthResponse(BaseModel):

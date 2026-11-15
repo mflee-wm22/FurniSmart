@@ -10,6 +10,7 @@ import '../features/auth/auth_screen.dart';
 import '../features/compatibility/compatibility_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/recommendations/recommendations_screen.dart';
+import '../features/settings/settings_screen.dart';
 import 'main_shell.dart';
 import 'routes.dart';
 
@@ -40,6 +41,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
               routes: [GoRoute(path: Routes.compatibility, builder: (_, _) => const CompatibilityScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: Routes.history, builder: (_, _) => const HistoryScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen())]),
         ],
       ),
     ],

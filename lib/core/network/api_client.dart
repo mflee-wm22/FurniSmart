@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -68,6 +69,29 @@ class ApiClient {
 
   Future<void> postEmpty(String path, Map<String, dynamic> body) async {
     await _send(() => _dio.post<void>(path, data: body));
+  }
+
+  Future<Map<String, dynamic>> patchJson(String path, Map<String, dynamic> body) =>
+      _send(() => _dio.patch<Map<String, dynamic>>(path, data: body));
+
+  /// POST JSON, receive raw bytes (e.g. a generated JPEG). Error bodies are
+  /// still JSON, so they are decoded before being mapped to ApiException.
+  Future<Uint8List> postForBytes(String path, Map<String, dynamic> body) async {
+    try {
+      final r = await _dio.post<List<int>>(path, data: body, options: Options(responseType: ResponseType.bytes));
+      return Uint8List.fromList(r.data ?? const []);
+    } on DioException catch (e) {
+      final raw = e.response?.data;
+      if (raw is List<int>) {
+        try {
+          final decoded = jsonDecode(utf8.decode(raw));
+          throw ApiException.fromResponse(e.response?.statusCode ?? 500, decoded);
+        } on FormatException {
+          // Not JSON: fall through to the generic mapping.
+        }
+      }
+      throw _map(e);
+    }
   }
 
   Future<void> delete(String path) async {
