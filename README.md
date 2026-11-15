@@ -250,7 +250,7 @@ A piece that does not fit anywhere is reported, never piled on top of another. T
 
 - The free Render instance sleeps after 15 minutes idle; the first request after that takes 30-60 s. The app calls `/health` at start-up to wake it early.
 - Occupied floor area uses standard footprints per furniture type, because a single photo has no depth (RSW3 Objective 4). Without a typed room size, the size is estimated from furniture of known width and labelled "estimated" in the app.
-- The 2D layout is approximate: left/right positions come from the photo, front/back positions follow interior rules.
+- The 2D layout is approximate. Pieces already in the room keep the arrangement of the photo: left/right from where the piece is across the picture, front/back from where it touches the floor (the lower in the photo, the nearer the camera; a piece within 40 cm of a wall is put against it). Only the added suggestions follow interior rules. "Arrange for me" re-plans every piece. A piece in the photo, or added by hand, is never dropped from the plan: if there is no free spot it stays where the photo puts it and the checker flags the overlap.
 - Colour preview cuts out the item with GrabCut; on busy backgrounds the edge can be rough.
 - The layout checker is guidance, not a building code. Thresholds are in `LayoutRules`.
 - Detection is not perfect: doors and windows are found inconsistently, and a low-resolution bed can be called a sofa. That is why every detection, door and window can be corrected by hand. See "Accuracy (measured)" for the numbers.

@@ -310,7 +310,7 @@
   "chkWindowBlocked": "{item} berada di depan tingkap dan menghalang cahaya.",
   "chkWindowOk": "Tiada perabot tinggi yang menghalang tingkap.",
   "layoutArrange": "Susun untuk saya",
-  "layoutArrangeHint": "Letakkan semua perabot ikut peraturan reka bentuk dalaman dan terangkan setiap pilihan. Anda boleh buat asal.",
+  "layoutArrangeHint": "Pelan mengikut kedudukan perabot dalam foto anda dan hanya menambah yang kurang. Mahu mula semula? Ini mengalihkan SEMUA perabot ikut peraturan reka bentuk dalaman dan menerangkan setiap pilihan. Anda boleh buat asal.",
   "layoutNotesTitle": "Kenapa disusun begini",
   "layoutNotesClose": "Sembunyi",
   "wallTop": "dinding dalam foto",

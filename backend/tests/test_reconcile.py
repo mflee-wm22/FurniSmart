@@ -63,6 +63,55 @@ def test_the_users_suggestions_and_openings_are_kept():
     assert (out.room_length_m, out.room_width_m) == (5.0, 4.0)
 
 
+def photo(name, cx, foot, width=0.2, height=0.3, image=1000):
+    """A detection whose centre is at `cx` across the photo and whose foot is at `foot` down it."""
+    from app.ai.furniture_detection import Detection
+    h = image
+    return Detection(name, (cx - width / 2) * image, (foot - height) * h, width * image, height * h, 0.9)
+
+
+def build(detections, length=5.0, width=4.0, openings=None):
+    from app.ai.space_planning import RoomSize, build_layout
+    return build_layout(RoomSize(length, width, False), detections, 1000, [], openings, image_height=1000)
+
+
+def test_pieces_nearer_the_camera_in_the_photo_are_nearer_the_front_of_the_plan():
+    out = build([photo("sofa", 0.3, 0.62), photo("armchair", 0.7, 0.95)])
+    sofa = next(i for i in out.items if i.furniture_type == "sofa")
+    chair = next(i for i in out.items if i.furniture_type == "armchair")
+    assert sofa.y_m == 0.0                         # its foot is at the back wall
+    assert chair.y_m > 2.0                         # its foot is low in the photo: close to the camera
+
+
+def test_left_and_right_follow_the_photo():
+    out = build([photo("armchair", 0.15, 0.8), photo("side table", 0.85, 0.8)])
+    left = next(i for i in out.items if i.furniture_type == "armchair")
+    right = next(i for i in out.items if i.furniture_type == "side table")
+    assert left.x_m < 1.0 and right.x_m >= 3.9
+
+
+def test_the_same_photo_without_its_height_still_puts_wall_pieces_on_the_back_wall():
+    from app.ai.space_planning import RoomSize, build_layout
+    out = build_layout(RoomSize(5, 4, False), [photo("sofa", 0.5, 0.95)], 1000, [])
+    assert out.items[0].y_m == 0.0
+
+
+def test_a_piece_the_user_added_is_never_dropped_even_in_a_crowded_room():
+    # Four big pieces filling the same row, then a hand-added cabinet at the same spot.
+    crowd = [photo("sofa", 0.25, 0.9, 0.4), photo("bed", 0.75, 0.9, 0.4), photo("wardrobe", 0.5, 0.9, 0.4),
+             photo("cabinet", 0.5, 0.9, 0.2)]
+    out = build(crowd)
+    assert sorted(i.furniture_type for i in out.items) == ["bed", "cabinet", "sofa", "wardrobe"]
+    assert all(0 <= i.x_m and i.x_m + i.width_m <= 5.0001 and 0 <= i.y_m and i.y_m + i.depth_m <= 4.0001
+               for i in out.items)
+
+
+def test_nothing_is_planned_in_a_door_swing_even_when_the_photo_says_so():
+    out = build([photo("sofa", 0.3, 0.62, 0.4)], openings=[Opening("door", "top", 1.0, 0.9)])
+    sofa = out.items[0]
+    assert not (sofa.x_m < 1.9 and 1.0 < sofa.x_m + sofa.width_m and sofa.y_m < 0.9)
+
+
 def test_a_room_with_no_space_left_just_skips_the_piece():
     mine = plan([item("bed", 0, 0, 2.0, 2.0)], length=2.0, width=2.0)
     out = reconcile_layout(mine, plan([item("bed", 0, 0, 2.0, 2.0), item("wardrobe", 0, 0, 1.5, 0.6)],

@@ -560,7 +560,7 @@
   },
   "chkWindowOk": "Nothing tall blocks the windows.",
   "layoutArrange": "Arrange for me",
-  "layoutArrangeHint": "Places every piece by interior-design rules and explains each choice. You can undo it.",
+  "layoutArrangeHint": "The plan follows where things are in your photo, and only adds what is missing. Want a fresh start? This moves EVERY piece by interior-design rules and explains each choice. You can undo it.",
   "layoutNotesTitle": "Why it is arranged this way",
   "layoutNotesClose": "Hide",
   "wallTop": "the wall in your photo",

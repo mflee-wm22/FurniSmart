@@ -439,11 +439,37 @@ def door_swing(o: Opening, length_m: float, width_m: float) -> tuple[float, floa
     return length_m - w, o.offset_m, w, w
 
 
+BACK_WALL_FOOT = 0.62      # where the foot of the back wall usually is in a photo (0 = top, 1 = bottom)
+WALL_SNAP_M = 0.4          # a piece this close to a wall is put against it
+
+
 def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
-                 sizes: list[SizeSuggestion], openings: list[Opening] | None = None) -> LayoutPlan:
-    """Place existing items where the photo shows them (left/centre/right along
-    the back wall) and add the suggested items with simple interior rules."""
+                 sizes: list[SizeSuggestion], openings: list[Opening] | None = None,
+                 image_height: int | None = None) -> LayoutPlan:
+    """Place existing items where the photo shows them and add the suggested items with simple rules.
+
+    Left and right come from where the piece is across the photo. With `image_height`, front and
+    back come from where the piece touches the floor: the lower that is in the photo, the closer
+    to the camera. The pieces already in the room therefore keep the arrangement the user sees;
+    only the ADDED suggestions follow interior rules. (Rearranging everything is "Arrange for me".)
+    Without `image_height` every wall piece goes on the back wall."""
     L, W = room.length_m, room.width_m
+    foot_of = {id(d): (d.bbox_y + d.bbox_height) / image_height for d in detections} if image_height else {}
+    # The farthest piece shows where the back wall's foot is in this particular photo.
+    feet = [foot_of[id(d)] for d in detections if d.class_name != "rug" and id(d) in foot_of]
+    back_foot = min(min(feet), BACK_WALL_FOOT) if feet else BACK_WALL_FOOT
+
+    def depth_y(d: Detection, dep: float) -> float | None:
+        """Where the piece's back edge is, from where its foot is in the photo (None: unknown)."""
+        if id(d) not in foot_of:
+            return None
+        t = min(max((foot_of[id(d)] - back_foot) / max(1 - back_foot, 0.05), 0.0), 1.0)
+        y = min(max(t * W - dep, 0.0), max(W - dep, 0.0))
+        if y < WALL_SNAP_M:
+            return 0.0
+        if y > W - dep - WALL_SNAP_M:
+            return max(W - dep, 0.0)
+        return y
     size_map = {s.furniture_type: s for s in sizes}
     placed: list[LayoutItem] = []
     openings = openings or []
@@ -465,7 +491,13 @@ def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
                     and not any(_overlaps(moved, sw, gap=0.0) for sw in swings)):
                 placed.append(moved)
                 return moved
-        return None
+        # No room along its row: the nearest free spot anywhere. A piece the user can see in the
+        # photo (or added by hand) is never dropped from the plan; if the room is really full it
+        # goes where it was and the layout check flags the overlap.
+        spot = _free_spot(item, placed, L, W, swings)
+        chosen = spot if spot is not None else item
+        placed.append(chosen)
+        return chosen
 
     corner_slots = [(0.0, 0.0), (L, 0.0), (0.0, W), (L, W)]
     corners_used = 0
@@ -482,11 +514,14 @@ def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
             corners_used += 1
             try_place(LayoutItem(d.class_name, cx - (w if cx else 0), cy - (dep if cy else 0), w, dep, "existing"))
         elif spec.placement == "wall":
-            try_place(LayoutItem(d.class_name, x, 0.0, w, dep, "existing"))
+            y = depth_y(d, dep)
+            try_place(LayoutItem(d.class_name, x, 0.0 if y is None else y, w, dep, "existing"))
         elif spec.placement == "under":
-            try_place(LayoutItem(d.class_name, x, W / 2 - dep / 2, w, dep, "existing"))
-        else:  # free-standing: middle band of the room
-            try_place(LayoutItem(d.class_name, x, W * 0.45, w, dep, "existing"))
+            y = depth_y(d, dep)
+            try_place(LayoutItem(d.class_name, x, W / 2 - dep / 2 if y is None else y, w, dep, "existing"))
+        else:  # free-standing: where the photo puts it, else the middle band of the room
+            y = depth_y(d, dep)
+            try_place(LayoutItem(d.class_name, x, W * 0.45 if y is None else y, w, dep, "existing"))
 
     anchor = next((p for p in placed if p.furniture_type in ("sofa", "armchair", "bed")), None)
     for s in sizes:

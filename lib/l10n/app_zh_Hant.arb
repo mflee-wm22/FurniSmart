@@ -310,7 +310,7 @@
   "chkWindowBlocked": "{item}放在窗前，擋住了光線。",
   "chkWindowOk": "沒有高大的家具擋住窗戶。",
   "layoutArrange": "幫我佈置",
-  "layoutArrangeHint": "依室內設計原則擺放所有家具，並解釋每個選擇。你可以隨時復原。",
+  "layoutArrangeHint": "平面圖依照照片裡家具的位置，只補上缺少的。想全部重來？這個按鈕會依室內設計原則重新擺放所有家具，並解釋每個選擇，可以隨時復原。",
   "layoutNotesTitle": "為什麼這樣佈置",
   "layoutNotesClose": "收起",
   "wallTop": "照片中的那面牆",

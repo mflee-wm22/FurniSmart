@@ -128,7 +128,8 @@ async def generate_recommendations(
     known_type = room_type if room_type != "other" else None  # "other": keep the generic advice
     sizes = space_planning.suggest_sizes(room.length_m, room.width_m, detections, summary, known_type)
     openings = space_planning.build_openings(opening_boxes, image_width, room)
-    layout = space_planning.build_layout(room, detections, image_width, sizes, openings)
+    layout = space_planning.build_layout(room, detections, image_width, sizes, openings,
+                                         image_height=row.get("image_height"))
     if saved_layout:
         # Keep the user's own plan; only add or remove what the corrected detections changed.
         room = space_planning.RoomSize(room.length_m, room.width_m, bool(row.get("dimensions_estimated")))
