@@ -1,6 +1,5 @@
 {
   "@@locale": "zh_Hant",
-
   "appName": "FurniSmart",
   "appTagline": "AI 房間配色與家具助手",
   "actionCancel": "取消",
@@ -10,7 +9,6 @@
   "actionClose": "關閉",
   "msgSaved": "已儲存。",
   "msgDeleted": "已刪除。",
-
   "authEmail": "電郵",
   "authPassword": "密碼",
   "authConfirmPassword": "確認密碼",
@@ -27,7 +25,6 @@
   "authErrWeakPassword": "密碼太弱。請使用至少 8 個字元，並包含字母和數字。",
   "authErrRateLimited": "嘗試次數過多。請稍等一分鐘再試。",
   "authErrNetwork": "無法連線至伺服器。請檢查網絡後重試。",
-
   "valEmailRequired": "請輸入電郵。",
   "valEmailInvalid": "請輸入有效的電郵地址。",
   "valPasswordLength": "密碼至少需要 8 個字元。",
@@ -36,13 +33,11 @@
   "valPasswordMismatch": "兩次輸入的密碼不一致。",
   "valDimension": "請輸入大於 0 米的有效房間尺寸。",
   "valDimensionPair": "請同時填寫長度和寬度，或兩者都留空。",
-
   "navAnalyse": "分析",
   "navRecommend": "推薦",
   "navCheck": "檢測",
   "navHistory": "記錄",
   "navMe": "我的",
-
   "errSession": "登入已逾時，請重新登入。",
   "errInvalidImage": "圖片格式無效。請選擇 JPG 或 PNG 檔案。",
   "errImageTooLarge": "圖片太大，請選擇較小的相片。",
@@ -53,7 +48,6 @@
   "errGeneric": "出了點問題，請重試。",
   "errPermission": "需要相機/相簿權限。請在系統設定中開啟權限。",
   "errPreviewFailed": "無法將此物品從背景中分離。請換一件試試。",
-
   "analysisTitle": "房間分析",
   "analysisIntro": "拍攝或上傳一張房間相片。我們會擷取主要顏色，並識別房間裡已有的家具。",
   "analysisTip": "小貼士：站在房間角落，利用自然光，盡量拍到更多地面。",
@@ -75,7 +69,6 @@
   "saveDialogTitle": "儲存分析",
   "saveDialogLabel": "為房間命名",
   "saveDialogHint": "例如：客廳",
-
   "recTitle": "推薦",
   "recNeedRoom": "請先分析一個房間，或從記錄中開啟。",
   "recAnalyseRoom": "分析房間",
@@ -90,7 +83,6 @@
   "tabStyle": "風格",
   "tabColours": "配色",
   "tabSize": "尺寸與建議",
-
   "layoutTitle": "2D 佈局圖",
   "layoutExisting": "房間現有",
   "layoutSuggested": "建議添加",
@@ -98,7 +90,6 @@
   "layoutCamera": "拍攝位置",
   "layoutNote": "位置僅供參考：單張相片無法判斷深度。",
   "layoutLegacy": "此記錄儲存於佈局圖功能推出之前。點擊「重新產生」即可建立。",
-
   "spaceTitle": "空間",
   "spaceSummary": "房間 {room} m² • 家具約 {used} m² • 空餘約 {free} m²",
   "spaceOccupied": "已佔用 {pct}%（根據標準家具尺寸估算）",
@@ -107,7 +98,6 @@
   "sizeTitle": "尺寸建議",
   "tipsTitle": "擺放建議",
   "tipsEmptyTitle": "空房間入門佈局",
-
   "coloursTitle": "配色推薦",
   "ruleComplementary": "互補色",
   "ruleComplementaryDesc": "色輪上的對立色：大膽的點綴。",
@@ -116,7 +106,6 @@
   "ruleNeutral": "中性色",
   "ruleNeutralDesc": "白、灰、米色：百搭不出錯。",
   "harmonyNote": "每個顏色上的數字 = 協調度評分 (0-100)。點擊顏色即可在家具上預覽。",
-
   "previewTitle": "顏色預覽",
   "previewChooseItem": "選擇家具",
   "previewChooseColour": "選擇顏色",
@@ -125,7 +114,6 @@
   "previewBusy": "正在為家具上色...",
   "previewNoItems": "此相片中沒有可以換色的家具。",
   "previewButton": "在我的家具上預覽",
-
   "styleIntro": "選擇一種風格。我們會根據你的牆面和地板，為每件家具推薦顏色。",
   "styleMatch": "匹配度 {score}%",
   "styleClosest": "你的房間最接近{style}",
@@ -141,7 +129,6 @@
   "styleModernDesc": "俐落線條、灰色調，加一個鮮明的點綴色。",
   "styleIndustrialDesc": "水泥灰、深色金屬、皮革與原木。",
   "styleCreamDesc": "暖米色、奶油色與焦糖色。柔和溫馨。",
-
   "compTitle": "配色檢測",
   "compNeedPalette": "需要先有房間色板。請分析一個房間，或從記錄中開啟。",
   "compAgainst": "對比房間：{title}",
@@ -156,7 +143,6 @@
   "compClosest": "最接近的房間顏色",
   "compEarlier": "此房間的過往檢測",
   "compPercent": "匹配度 {pct}%",
-
   "historyTitle": "記錄",
   "historyEmpty": "暫無分析記錄。",
   "historyLoadFailed": "無法載入記錄。",
@@ -166,7 +152,6 @@
   "historyFurniture": "{count, plural, =1{1 件家具} other{{count} 件家具}}",
   "historyRecs": "推薦",
   "historyChecks": "{count, plural, =1{1 次產品檢測} other{{count} 次產品檢測}}",
-
   "settingsTitle": "我的",
   "profileName": "顯示名稱",
   "profileNameHint": "我們該怎麼稱呼你？",
@@ -189,11 +174,9 @@
   "settingsDeleteTypeHint": "輸入 DELETE 以確認",
   "settingsAbout": "關於",
   "settingsVersion": "版本 {version}",
-
   "sideLeft": "左側",
   "sideCentre": "中間",
   "sideRight": "右側",
-
   "msgArrHighOccupancy": "空間佔用率偏高。建議選擇小巧或多功能家具，避免再添置大件家具。",
   "msgArrSofaCoffeeTable": "你的{furniture}位於相片{side}。在它前方 40-45 cm 處放一張茶几，伸手就能拿到東西。",
   "msgArrTvOppositeSofa": "電視最好正對沙發，距離約 2-3 m，觀看更舒適。",
@@ -218,7 +201,6 @@
   "msgArrEmptyRugZones": "用地毯在視覺上區分客廳區和餐廳區。",
   "msgSizeFits": "{size}（最大 {length} m × {width} m）可以輕鬆放下，還能留出 {walkway} cm 的通道。",
   "msgSizeNoSpace": "空餘空間不足以擺放標準尺寸的{furniture}。可以考慮小巧或多功能的款式，或先移走現有的家具。",
-
   "furnSofa": "沙發",
   "furnArmchair": "單人沙發",
   "furnChair": "椅子",
@@ -240,7 +222,6 @@
   "furnRefrigerator": "冰箱",
   "furnOttoman": "腳凳",
   "furnDecor": "裝飾品與抱枕",
-
   "sizeSofa3Seater": "三人沙發",
   "sizeSofa2Seater": "雙人沙發",
   "sizeSofaLoveseat": "小型雙人沙發",
@@ -367,5 +348,17 @@
   "analysisEmptySwitchHint": "跳過家具偵測，仍會偵測門和窗。",
   "detRemoveAll": "這個房間是空的",
   "detRemoveAllTitle": "移除所有家具？",
-  "detRemoveAllMessage": "所有已偵測到的家具都會被移除，門和窗會保留。"
+  "detRemoveAllMessage": "所有已偵測到的家具都會被移除，門和窗會保留。",
+  "roomTypeTitle": "房間類型",
+  "roomTypeAutoHint": "依家具自動判斷。不對？點選正確的類型。",
+  "roomTypeChosenHint": "這是你選的，建議會依它來給。",
+  "roomTypeAuto": "自動",
+  "roomTypeLivingRoom": "客廳",
+  "roomTypeBedroom": "臥室",
+  "roomTypeStudy": "書房",
+  "roomTypeDiningRoom": "餐廳",
+  "roomTypeKitchen": "廚房",
+  "roomTypeOther": "不確定",
+  "msgArrCheckBed": "這間臥室沒有辨識到床。如果照片裡有床（床常被誤認成沙發），請到「修正辨識結果」裡更正。",
+  "savedInfo": "已儲存。你可以繼續修改：改動會自動儲存，不需要重新分析。"
 }

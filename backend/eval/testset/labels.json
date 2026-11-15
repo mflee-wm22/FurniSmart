@@ -1,0 +1,2477 @@
+[
+ {
+  "file": "000000000632.jpg",
+  "width": 640,
+  "height": 483,
+  "room_type": "bedroom",
+  "caption": "bedroom scene with a bookcase, blue comforter and window.",
+  "source": "http://farm2.staticflickr.com/1241/1243324748_eea455da9f_z.jpg",
+  "furniture": [
+   {
+    "class": "bed",
+    "bbox": [
+     3.27,
+     266.85,
+     401.23,
+     208.25
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     183.36,
+     136.56,
+     60.78,
+     92.39
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     244.82,
+     230.45,
+     104.72,
+     87.69
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     347.35,
+     212.37,
+     82.51,
+     143.0
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000001993.jpg",
+  "width": 640,
+  "height": 419,
+  "room_type": "bedroom",
+  "caption": "a bedroom with a bed and small table near by.",
+  "source": "http://farm4.staticflickr.com/3413/3223600591_25cb6f12c6_z.jpg",
+  "furniture": [
+   {
+    "class": "bed",
+    "bbox": [
+     258.93,
+     194.91,
+     355.92,
+     219.38
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     109.22,
+     250.46,
+     118.64,
+     158.18
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     0.0,
+     298.68,
+     35.15,
+     109.32
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     0.04,
+     251.11,
+     154.39,
+     167.89
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000010092.jpg",
+  "width": 640,
+  "height": 426,
+  "room_type": "bedroom",
+  "caption": "a green netted bed in a light filled bedroom.",
+  "source": "http://farm9.staticflickr.com/8276/8710590452_08a7a8f59c_z.jpg",
+  "furniture": [
+   {
+    "class": "bed",
+    "bbox": [
+     93.61,
+     187.21,
+     345.76,
+     189.12
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     579.62,
+     389.47,
+     60.1,
+     36.53
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     546.22,
+     263.69,
+     93.57,
+     161.57
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     538.19,
+     204.74,
+     101.81,
+     202.02
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000039956.jpg",
+  "width": 640,
+  "height": 427,
+  "room_type": "bedroom",
+  "caption": "a messy room with door and bed and chair.",
+  "source": "http://farm3.staticflickr.com/2692/4164666887_536163f782_z.jpg",
+  "furniture": [
+   {
+    "class": "bed",
+    "bbox": [
+     0.96,
+     211.77,
+     360.79,
+     193.83
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     518.51,
+     184.87,
+     121.16,
+     134.57
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000041872.jpg",
+  "width": 640,
+  "height": 426,
+  "room_type": "bedroom",
+  "caption": "a bedroom with built in television and open fireplace",
+  "source": "http://farm1.staticflickr.com/47/141191598_6a910a99f2_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     523.64,
+     88.31,
+     78.5,
+     88.07
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     327.88,
+     255.44,
+     104.24,
+     113.2
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     252.81,
+     252.46,
+     70.58,
+     102.08
+    ]
+   },
+   {
+    "class": "bed",
+    "bbox": [
+     0.96,
+     215.23,
+     266.13,
+     142.64
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000050828.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "bedroom",
+  "caption": "two twin beds with no comforters on them.",
+  "source": "http://farm9.staticflickr.com/8346/8184960180_50d6e9cfbf_z.jpg",
+  "furniture": [
+   {
+    "class": "bed",
+    "bbox": [
+     147.06,
+     189.32,
+     458.51,
+     290.68
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     1.09,
+     274.75,
+     123.8,
+     196.56
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000106389.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "bedroom",
+  "caption": "a tabby cat siting on an orange chair",
+  "source": "http://farm5.staticflickr.com/4017/4278927665_f44d019d80_z.jpg",
+  "furniture": [
+   {
+    "class": "chair",
+    "bbox": [
+     1.03,
+     78.45,
+     316.91,
+     314.84
+    ]
+   },
+   {
+    "class": "bed",
+    "bbox": [
+     50.58,
+     23.62,
+     266.91,
+     179.73
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000116479.jpg",
+  "width": 411,
+  "height": 640,
+  "room_type": "bedroom",
+  "caption": "an old victorian style bed frame in a bedroom.",
+  "source": "http://farm9.staticflickr.com/8463/8142492504_fc66c0ba1f_z.jpg",
+  "furniture": [
+   {
+    "class": "chair",
+    "bbox": [
+     42.7,
+     341.42,
+     84.81,
+     117.17
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     41.89,
+     341.18,
+     78.83,
+     113.61
+    ]
+   },
+   {
+    "class": "bed",
+    "bbox": [
+     58.02,
+     80.25,
+     270.04,
+     552.03
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000159458.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "bedroom",
+  "caption": "a dog rests on a bed in a bedroom where one person is also sitting.",
+  "source": "http://farm8.staticflickr.com/7097/7336770394_729445d85e_z.jpg",
+  "furniture": [
+   {
+    "class": "bed",
+    "bbox": [
+     112.18,
+     162.95,
+     404.49,
+     300.94
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     525.05,
+     246.78,
+     114.95,
+     182.13
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000226592.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "bedroom",
+  "caption": "a zebra-print futon with red cushions in a student's room",
+  "source": "http://farm4.staticflickr.com/3130/2426165650_f025420248_z.jpg",
+  "furniture": [
+   {
+    "class": "bed",
+    "bbox": [
+     71.19,
+     24.81,
+     568.81,
+     419.59
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000231549.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "bedroom",
+  "caption": "a white bed sitting between two lamp under a picture.",
+  "source": "http://farm9.staticflickr.com/8220/8256493366_f50131fb10_z.jpg",
+  "furniture": [
+   {
+    "class": "bed",
+    "bbox": [
+     119.73,
+     350.23,
+     388.31,
+     129.77
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000332845.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "bedroom",
+  "caption": "the man is sitting next to his bed on the laptop. ",
+  "source": "http://farm6.staticflickr.com/5070/5687759830_5eb0305fa2_z.jpg",
+  "furniture": [
+   {
+    "class": "chair",
+    "bbox": [
+     391.23,
+     262.19,
+     88.77,
+     55.75
+    ]
+   },
+   {
+    "class": "bed",
+    "bbox": [
+     76.41,
+     293.81,
+     563.59,
+     175.43
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000333237.jpg",
+  "width": 640,
+  "height": 409,
+  "room_type": "bedroom",
+  "caption": "there is a room with rose wallpaper and a large bed.",
+  "source": "http://farm9.staticflickr.com/8343/8243863505_1a1b413d5c_z.jpg",
+  "furniture": [
+   {
+    "class": "bed",
+    "bbox": [
+     39.52,
+     172.64,
+     414.52,
+     216.91
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     285.72,
+     161.08,
+     48.33,
+     56.45
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     399.3,
+     181.53,
+     68.23,
+     85.75
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000370478.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "bedroom",
+  "caption": "some luggage and a back back sitting on teh ground next to a lap top",
+  "source": "http://farm3.staticflickr.com/2277/2181484720_d54e4d655e_z.jpg",
+  "furniture": [
+   {
+    "class": "bed",
+    "bbox": [
+     0.0,
+     169.61,
+     109.78,
+     310.39
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000000802.jpg",
+  "width": 424,
+  "height": 640,
+  "room_type": "kitchen",
+  "caption": "a kitchen with a refrigerator, stove and oven with cabinets.",
+  "source": "http://farm5.staticflickr.com/4031/4430589002_88e591d3e9_z.jpg",
+  "furniture": [
+   {
+    "class": "refrigerator",
+    "bbox": [
+     245.05,
+     185.23,
+     165.76,
+     356.03
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000007574.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "kitchen",
+  "caption": "a kitchen with a very messy counter space.",
+  "source": "http://farm8.staticflickr.com/7054/6924897347_7266fd119c_z.jpg",
+  "furniture": [
+   {
+    "class": "refrigerator",
+    "bbox": [
+     1.08,
+     168.54,
+     102.47,
+     277.21
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000030213.jpg",
+  "width": 640,
+  "height": 449,
+  "room_type": "kitchen",
+  "caption": "a kitchen filled with a stove top oven and a refrigerator.",
+  "source": "http://farm9.staticflickr.com/8376/8561578295_08827d4611_z.jpg",
+  "furniture": [
+   {
+    "class": "refrigerator",
+    "bbox": [
+     490.18,
+     111.59,
+     145.65,
+     241.08
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     305.4,
+     333.21,
+     264.95,
+     111.24
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     160.52,
+     218.1,
+     250.56,
+     230.9
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000034873.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "kitchen",
+  "caption": "a kitchen with a counter and a table with chairs.",
+  "source": "http://farm3.staticflickr.com/2563/3822818427_389d99073f_z.jpg",
+  "furniture": [
+   {
+    "class": "chair",
+    "bbox": [
+     545.43,
+     176.42,
+     59.33,
+     95.92
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     482.45,
+     169.57,
+     46.05,
+     49.45
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     346.85,
+     200.91,
+     171.81,
+     27.92
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     493.97,
+     209.88,
+     65.71,
+     53.2
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     394.48,
+     151.79,
+     44.4,
+     49.04
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000037777.jpg",
+  "width": 352,
+  "height": 230,
+  "room_type": "kitchen",
+  "caption": "the dining table near the kitchen has a bowl of fruit on it.",
+  "source": "http://farm9.staticflickr.com/8429/7839199426_f6d48aa585_z.jpg",
+  "furniture": [
+   {
+    "class": "potted plant",
+    "bbox": [
+     102.49,
+     118.47,
+     7.9,
+     17.31
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     26.5,
+     215.25,
+     61.5,
+     14.5
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     116.5,
+     189.57,
+     50.0,
+     25.5
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     79.55,
+     178.05,
+     208.36,
+     48.7
+    ]
+   },
+   {
+    "class": "refrigerator",
+    "bbox": [
+     301.84,
+     74.94,
+     49.62,
+     151.44
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     241.95,
+     180.42,
+     51.37,
+     45.4
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000040471.jpg",
+  "width": 427,
+  "height": 640,
+  "room_type": "kitchen",
+  "caption": "an older picture of a large kitchen with white appliances.",
+  "source": "http://farm9.staticflickr.com/8325/8439933802_ed67dcf228_z.jpg",
+  "furniture": [
+   {
+    "class": "refrigerator",
+    "bbox": [
+     335.92,
+     224.15,
+     51.95,
+     297.37
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000044279.jpg",
+  "width": 640,
+  "height": 425,
+  "room_type": "kitchen",
+  "caption": "two men work in the kitchen of a restaurant.",
+  "source": "http://farm8.staticflickr.com/7218/7349195240_70f103dd9c_z.jpg",
+  "furniture": []
+ },
+ {
+  "file": "000000045229.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "kitchen",
+  "caption": "a kitchen filled with a wooden cabinet and a large window.",
+  "source": "http://farm9.staticflickr.com/8260/8616368682_173cbed6ed_z.jpg",
+  "furniture": [
+   {
+    "class": "potted plant",
+    "bbox": [
+     348.72,
+     388.45,
+     31.46,
+     35.49
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     313.18,
+     387.44,
+     37.67,
+     36.6
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     280.11,
+     354.05,
+     24.72,
+     29.63
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     303.09,
+     357.35,
+     29.05,
+     26.73
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     360.04,
+     368.72,
+     8.99,
+     9.84
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     368.87,
+     365.16,
+     13.44,
+     16.19
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     384.37,
+     367.19,
+     12.2,
+     11.2
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     395.41,
+     367.84,
+     16.43,
+     9.82
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     257.28,
+     357.45,
+     23.86,
+     26.93
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000052996.jpg",
+  "width": 640,
+  "height": 426,
+  "room_type": "kitchen",
+  "caption": "a group of women in military outfits helping other women in a kitchen.",
+  "source": "http://farm6.staticflickr.com/5482/9358344788_7dd31c5a98_z.jpg",
+  "furniture": [
+   {
+    "class": "refrigerator",
+    "bbox": [
+     224.46,
+     114.24,
+     192.94,
+     212.04
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     0.0,
+     249.93,
+     217.08,
+     176.07
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000054654.jpg",
+  "width": 407,
+  "height": 640,
+  "room_type": "kitchen",
+  "caption": "the woman is dipping food out of the pot to eat.",
+  "source": "http://farm8.staticflickr.com/7266/6886950764_46c91c4651_z.jpg",
+  "furniture": []
+ },
+ {
+  "file": "000000056127.jpg",
+  "width": 580,
+  "height": 640,
+  "room_type": "kitchen",
+  "caption": "fish eye angle view of small kitchen with fire extinguisher at far end.",
+  "source": "http://farm8.staticflickr.com/7143/6733520559_6b2fda0df8_z.jpg",
+  "furniture": [
+   {
+    "class": "refrigerator",
+    "bbox": [
+     351.38,
+     242.61,
+     130.84,
+     80.76
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000057238.jpg",
+  "width": 375,
+  "height": 500,
+  "room_type": "kitchen",
+  "caption": "a white refrigerator freezer sitting inside of a kitchen.",
+  "source": "http://farm1.staticflickr.com/62/154800481_380c557e80_z.jpg",
+  "furniture": [
+   {
+    "class": "chair",
+    "bbox": [
+     32.83,
+     187.14,
+     83.99,
+     147.98
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     0.0,
+     217.38,
+     34.33,
+     154.51
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     0.29,
+     218.76,
+     57.6,
+     39.88
+    ]
+   },
+   {
+    "class": "refrigerator",
+    "bbox": [
+     168.16,
+     55.61,
+     206.84,
+     437.22
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000066231.jpg",
+  "width": 640,
+  "height": 427,
+  "room_type": "kitchen",
+  "caption": "a number of people in a kitchen preparing food ",
+  "source": "http://farm9.staticflickr.com/8352/8375313873_80051bc3e2_z.jpg",
+  "furniture": [
+   {
+    "class": "refrigerator",
+    "bbox": [
+     490.38,
+     207.38,
+     149.62,
+     213.5
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000066841.jpg",
+  "width": 336,
+  "height": 500,
+  "room_type": "kitchen",
+  "caption": " a whimsical artistic toaster has eyes, a mouth, a nose, spoon feet, spoon ears, and a mixing beater tail.",
+  "source": "http://farm4.staticflickr.com/3307/3226603405_726a0904ec_z.jpg",
+  "furniture": []
+ },
+ {
+  "file": "000000004495.jpg",
+  "width": 500,
+  "height": 375,
+  "room_type": "living_room",
+  "caption": "a living room with a couch and chair.",
+  "source": "http://farm3.staticflickr.com/2678/4420039562_721e7e2780_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     189.82,
+     111.18,
+     72.06,
+     67.41
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     201.58,
+     198.92,
+     296.3,
+     176.08
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     4.19,
+     148.57,
+     150.17,
+     178.69
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000010707.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "living_room",
+  "caption": "a man standing in a living room holding a nintendo wii game controller.",
+  "source": "http://farm1.staticflickr.com/147/434840964_a9c5bc3b58_z.jpg",
+  "furniture": [
+   {
+    "class": "sofa",
+    "bbox": [
+     532.58,
+     247.92,
+     107.42,
+     232.08
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     0.0,
+     201.56,
+     236.4,
+     226.12
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     100.52,
+     351.32,
+     207.81,
+     123.11
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000013729.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "living_room",
+  "caption": "a group of people that are playing some wii",
+  "source": "http://farm2.staticflickr.com/1009/559099100_98414a0e66_z.jpg",
+  "furniture": [
+   {
+    "class": "dining table",
+    "bbox": [
+     478.21,
+     368.51,
+     161.79,
+     110.33
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     312.54,
+     206.81,
+     88.96,
+     133.07
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000013923.jpg",
+  "width": 640,
+  "height": 427,
+  "room_type": "living_room",
+  "caption": "a room that has some furniture and a table in it",
+  "source": "http://farm9.staticflickr.com/8550/8973469217_ddac383dc5_z.jpg",
+  "furniture": [
+   {
+    "class": "potted plant",
+    "bbox": [
+     289.19,
+     140.48,
+     25.55,
+     60.17
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     260.68,
+     152.63,
+     18.33,
+     47.89
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     339.24,
+     143.4,
+     67.58,
+     68.07
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     213.5,
+     232.37,
+     122.39,
+     138.03
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     244.23,
+     286.67,
+     93.42,
+     123.76
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     444.65,
+     313.01,
+     126.16,
+     109.4
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     406.71,
+     244.16,
+     85.77,
+     94.07
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     14.72,
+     201.08,
+     164.73,
+     126.07
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     307.75,
+     324.58,
+     192.34,
+     98.09
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     428.71,
+     201.89,
+     28.98,
+     68.8
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     357.98,
+     280.41,
+     61.16,
+     88.54
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     240.48,
+     369.41,
+     98.82,
+     57.59
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000016958.jpg",
+  "width": 640,
+  "height": 428,
+  "room_type": "living_room",
+  "caption": "a room with a fireplace and a wooden table.",
+  "source": "http://farm8.staticflickr.com/7108/7435713066_78b44aae33_z.jpg",
+  "furniture": [
+   {
+    "class": "chair",
+    "bbox": [
+     565.81,
+     234.99,
+     62.3,
+     124.6
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     308.47,
+     227.01,
+     69.4,
+     132.07
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     437.99,
+     240.58,
+     130.94,
+     187.21
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000029596.jpg",
+  "width": 640,
+  "height": 428,
+  "room_type": "living_room",
+  "caption": "a room with a couch, table set with dinnerware and a television. ",
+  "source": "http://farm2.staticflickr.com/1174/4724268948_f93c2cb404_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     566.55,
+     63.54,
+     73.45,
+     204.73
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     264.16,
+     227.41,
+     48.79,
+     119.65
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     436.28,
+     235.73,
+     72.72,
+     113.22
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     0.92,
+     260.48,
+     254.04,
+     162.92
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     312.79,
+     253.84,
+     124.99,
+     23.29
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     31.87,
+     84.16,
+     52.99,
+     80.14
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000031248.jpg",
+  "width": 500,
+  "height": 333,
+  "room_type": "living_room",
+  "caption": "living room with white chairs and couches, fireplace and books on bookshelves.",
+  "source": "http://farm5.staticflickr.com/4036/4392751085_d62119e8ee_z.jpg",
+  "furniture": [
+   {
+    "class": "potted plant",
+    "bbox": [
+     19.46,
+     113.74,
+     88.3,
+     219.26
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     194.07,
+     234.89,
+     181.18,
+     95.25
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     415.72,
+     244.65,
+     83.42,
+     84.85
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     1.43,
+     284.58,
+     105.53,
+     44.92
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     0.06,
+     71.43,
+     94.29,
+     220.19
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     422.16,
+     138.19,
+     77.84,
+     111.88
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     0.0,
+     284.94,
+     107.93,
+     48.06
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000031735.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "living_room",
+  "caption": "a red living room filled with furniture and two windows.",
+  "source": "http://farm9.staticflickr.com/8153/7139420803_11fba8234f_z.jpg",
+  "furniture": [
+   {
+    "class": "potted plant",
+    "bbox": [
+     17.99,
+     99.67,
+     202.34,
+     191.1
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     544.72,
+     188.61,
+     56.61,
+     75.76
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     298.32,
+     233.58,
+     341.68,
+     224.0
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000036844.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "living_room",
+  "caption": "a spacious living room with three windows and a wooden floor.",
+  "source": "http://farm2.staticflickr.com/1148/1380513519_bf3118f57a_z.jpg",
+  "furniture": [
+   {
+    "class": "potted plant",
+    "bbox": [
+     215.28,
+     167.9,
+     78.28,
+     64.89
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     154.11,
+     205.99,
+     42.21,
+     44.19
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     202.73,
+     214.42,
+     33.25,
+     29.21
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     240.42,
+     204.55,
+     22.22,
+     34.91
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     373.1,
+     220.05,
+     50.49,
+     36.98
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     149.97,
+     251.86,
+     184.56,
+     130.07
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     412.34,
+     280.93,
+     194.93,
+     130.12
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     54.47,
+     223.06,
+     58.55,
+     45.49
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     436.74,
+     395.11,
+     142.03,
+     83.48
+    ]
+   },
+   {
+    "class": "refrigerator",
+    "bbox": [
+     514.41,
+     344.28,
+     125.59,
+     93.85
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     4.78,
+     248.82,
+     121.98,
+     161.08
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000039477.jpg",
+  "width": 640,
+  "height": 421,
+  "room_type": "living_room",
+  "caption": "someones living room with a sewing machine and plants. ",
+  "source": "http://farm5.staticflickr.com/4027/4534221786_2da1b4f3b5_z.jpg",
+  "furniture": [
+   {
+    "class": "potted plant",
+    "bbox": [
+     210.02,
+     219.57,
+     51.55,
+     81.14
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     0.0,
+     159.89,
+     103.12,
+     159.88
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     341.18,
+     237.2,
+     252.01,
+     183.8
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     310.2,
+     272.4,
+     20.15,
+     32.03
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     275.64,
+     270.08,
+     23.31,
+     39.31
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     448.38,
+     45.72,
+     90.18,
+     92.02
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     533.58,
+     58.37,
+     101.23,
+     96.5
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     259.18,
+     290.88,
+     16.09,
+     18.18
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000047769.jpg",
+  "width": 500,
+  "height": 375,
+  "room_type": "living_room",
+  "caption": "a black table and stools sitting next to two windows with shutters",
+  "source": "http://farm3.staticflickr.com/2260/3537315634_19113da15a_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     384.27,
+     235.96,
+     105.34,
+     132.3
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     0.81,
+     263.71,
+     196.77,
+     111.29
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     315.87,
+     273.56,
+     71.28,
+     95.57
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     200.89,
+     352.57,
+     112.03,
+     22.43
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     304.13,
+     277.34,
+     48.13,
+     67.18
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     220.77,
+     266.07,
+     67.1,
+     88.12
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000060899.jpg",
+  "width": 360,
+  "height": 640,
+  "room_type": "living_room",
+  "caption": "the young boy is playing in the living room of his house. ",
+  "source": "http://farm6.staticflickr.com/5004/5212692994_bcf4194494_z.jpg",
+  "furniture": [
+   {
+    "class": "chair",
+    "bbox": [
+     285.23,
+     141.14,
+     72.62,
+     141.53
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     329.58,
+     166.78,
+     29.29,
+     177.61
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     0.0,
+     120.34,
+     125.06,
+     216.28
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     142.1,
+     266.06,
+     155.89,
+     186.18
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     329.09,
+     138.69,
+     30.91,
+     61.82
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000084362.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "living_room",
+  "caption": "a young child and cat in a living room.",
+  "source": "http://farm4.staticflickr.com/3529/3286653136_27cd84dfd8_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     531.46,
+     0.99,
+     107.88,
+     151.42
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     0.0,
+     259.19,
+     640.0,
+     220.81
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     0.68,
+     109.72,
+     199.93,
+     278.96
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     0.0,
+     274.29,
+     640.0,
+     199.48
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000089045.jpg",
+  "width": 640,
+  "height": 425,
+  "room_type": "living_room",
+  "caption": "a living room with a couch and piano ",
+  "source": "http://farm3.staticflickr.com/2461/3804694245_4ee8f06931_z.jpg",
+  "furniture": [
+   {
+    "class": "potted plant",
+    "bbox": [
+     432.5,
+     122.93,
+     42.04,
+     45.71
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     65.81,
+     188.28,
+     57.58,
+     181.88
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     191.94,
+     132.63,
+     277.84,
+     96.88
+    ]
+   },
+   {
+    "class": "sofa",
+    "bbox": [
+     594.64,
+     215.24,
+     43.77,
+     61.1
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     591.69,
+     122.53,
+     19.87,
+     30.91
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     513.71,
+     148.13,
+     126.29,
+     18.43
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000013659.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "study",
+  "caption": "a man sitting in front of a laptop computer in an office.",
+  "source": "http://farm7.staticflickr.com/6144/5987177856_785814a990_z.jpg",
+  "furniture": [
+   {
+    "class": "chair",
+    "bbox": [
+     364.64,
+     290.06,
+     123.6,
+     166.87
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     305.75,
+     145.44,
+     93.0,
+     123.57
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     482.27,
+     173.3,
+     87.39,
+     149.13
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     188.62,
+     124.46,
+     89.19,
+     70.21
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     377.81,
+     416.0,
+     44.38,
+     57.81
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     384.06,
+     144.64,
+     189.57,
+     137.72
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     605.36,
+     216.66,
+     34.64,
+     135.53
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     194.92,
+     78.88,
+     40.06,
+     37.0
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     282.12,
+     217.81,
+     49.67,
+     92.83
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     567.44,
+     160.52,
+     43.32,
+     124.23
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000026564.jpg",
+  "width": 640,
+  "height": 426,
+  "room_type": "study",
+  "caption": "an office desk with a row of books and a desktop computer and laptop computer on the desk.",
+  "source": "http://farm1.staticflickr.com/51/149499288_0eb1172e1d_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     253.12,
+     90.1,
+     151.44,
+     176.45
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000121586.jpg",
+  "width": 640,
+  "height": 478,
+  "room_type": "study",
+  "caption": "office space with cat on the television and work.",
+  "source": "http://farm9.staticflickr.com/8383/8668832552_c79b561d5f_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     96.59,
+     57.41,
+     202.04,
+     136.99
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000163682.jpg",
+  "width": 427,
+  "height": 640,
+  "room_type": "study",
+  "caption": "a businessman is sitting in a chair and smiling for a photo.",
+  "source": "http://farm9.staticflickr.com/8030/8031034353_a034cae250_z.jpg",
+  "furniture": [
+   {
+    "class": "chair",
+    "bbox": [
+     13.76,
+     338.58,
+     181.68,
+     294.54
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000172595.jpg",
+  "width": 640,
+  "height": 360,
+  "room_type": "study",
+  "caption": "a desk with multiple computers inside a office ",
+  "source": "http://farm3.staticflickr.com/2090/2984548986_cc725122ed_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     348.84,
+     19.34,
+     116.78,
+     142.81
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     20.95,
+     34.14,
+     213.36,
+     325.86
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     0.0,
+     0.64,
+     43.62,
+     48.46
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     479.73,
+     2.29,
+     78.47,
+     71.19
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     573.14,
+     5.66,
+     66.79,
+     114.79
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000189820.jpg",
+  "width": 640,
+  "height": 427,
+  "room_type": "study",
+  "caption": "a blue office chair sitting next to a wooden desk.",
+  "source": "http://farm1.staticflickr.com/23/32908206_2fa869b5bf_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     190.52,
+     81.95,
+     84.25,
+     97.66
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     367.31,
+     134.99,
+     251.61,
+     277.32
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     0.0,
+     73.33,
+     46.04,
+     45.2
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000190236.jpg",
+  "width": 640,
+  "height": 393,
+  "room_type": "study",
+  "caption": "an office cubicle with four different types of computers.",
+  "source": "http://farm1.staticflickr.com/244/535469198_ee68a4b0c1_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     168.2,
+     78.44,
+     55.79,
+     63.88
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     349.15,
+     71.45,
+     54.41,
+     54.41
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     251.01,
+     159.74,
+     107.34,
+     134.38
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     296.92,
+     74.0,
+     49.68,
+     52.93
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     561.35,
+     95.79,
+     54.12,
+     62.61
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000195918.jpg",
+  "width": 640,
+  "height": 428,
+  "room_type": "study",
+  "caption": "a workspace inside an office with snowy trees outside the window.",
+  "source": "http://farm5.staticflickr.com/4030/4301032236_f1bb979618_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     300.57,
+     121.87,
+     183.68,
+     127.43
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     36.91,
+     118.35,
+     205.65,
+     158.19
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     0.0,
+     378.35,
+     186.0,
+     49.65
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000301421.jpg",
+  "width": 640,
+  "height": 427,
+  "room_type": "study",
+  "caption": "computer desk setup with monitor, wireless keyboard, and other electronic devices. ",
+  "source": "http://farm4.staticflickr.com/3222/2511994966_2a82bf9b43_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     281.15,
+     53.97,
+     150.65,
+     126.67
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     5.51,
+     287.42,
+     177.23,
+     133.15
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     560.98,
+     195.29,
+     79.02,
+     231.71
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000310862.jpg",
+  "width": 612,
+  "height": 612,
+  "room_type": "study",
+  "caption": "a man is frowning while standing in an empty room.",
+  "source": "http://farm9.staticflickr.com/8075/8286602723_ae686aef37_z.jpg",
+  "furniture": [
+   {
+    "class": "dining table",
+    "bbox": [
+     519.54,
+     379.56,
+     43.2,
+     56.64
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000363461.jpg",
+  "width": 640,
+  "height": 478,
+  "room_type": "study",
+  "caption": "a computer desk and chair looks like a home office.",
+  "source": "http://farm7.staticflickr.com/6140/5986801789_6f89757639_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     355.54,
+     142.21,
+     101.72,
+     123.46
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     438.58,
+     163.31,
+     47.3,
+     239.49
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     0.0,
+     185.03,
+     205.59,
+     239.52
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000367095.jpg",
+  "width": 640,
+  "height": 427,
+  "room_type": "study",
+  "caption": "a man that is sitting in front of a laptop.",
+  "source": "http://farm8.staticflickr.com/7045/6944447435_1103574846_z.jpg",
+  "furniture": [
+   {
+    "class": "chair",
+    "bbox": [
+     95.5,
+     279.16,
+     79.89,
+     147.84
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     69.75,
+     173.59,
+     81.97,
+     96.33
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     518.09,
+     133.38,
+     58.12,
+     67.31
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     435.04,
+     230.08,
+     204.96,
+     190.89
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     0.0,
+     155.8,
+     169.08,
+     130.87
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     297.15,
+     141.85,
+     59.4,
+     60.72
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     519.94,
+     233.66,
+     57.54,
+     30.8
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     460.57,
+     117.47,
+     55.39,
+     120.7
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     102.37,
+     141.53,
+     19.97,
+     25.64
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     227.82,
+     94.73,
+     12.35,
+     23.69
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     348.05,
+     175.14,
+     95.63,
+     112.31
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     182.41,
+     111.26,
+     58.42,
+     28.0
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     32.75,
+     106.97,
+     68.74,
+     62.53
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     585.17,
+     101.12,
+     34.76,
+     32.87
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     319.1,
+     124.9,
+     2.81,
+     3.39
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000472678.jpg",
+  "width": 640,
+  "height": 480,
+  "room_type": "study",
+  "caption": "an office cubicle with multiple computers in it",
+  "source": "http://farm3.staticflickr.com/2661/4104532194_15d0b0bebc_z.jpg",
+  "furniture": [
+   {
+    "class": "tv",
+    "bbox": [
+     140.59,
+     146.84,
+     179.08,
+     140.91
+    ]
+   },
+   {
+    "class": "tv",
+    "bbox": [
+     305.54,
+     153.43,
+     173.47,
+     137.0
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     594.58,
+     366.45,
+     44.39,
+     107.36
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000166918.jpg",
+  "width": 480,
+  "height": 640,
+  "room_type": "dining_room",
+  "caption": "a group of people sitting down at a dining room table next to dishes.",
+  "source": "http://farm5.staticflickr.com/4117/4745624149_369a63786e_z.jpg",
+  "furniture": [
+   {
+    "class": "dining table",
+    "bbox": [
+     2.19,
+     357.26,
+     379.18,
+     271.78
+    ]
+   }
+  ]
+ },
+ {
+  "file": "000000322352.jpg",
+  "width": 500,
+  "height": 375,
+  "room_type": "dining_room",
+  "caption": "a dining room with some plants are seen.",
+  "source": "http://farm1.staticflickr.com/105/257198604_7a11594cc3_z.jpg",
+  "furniture": [
+   {
+    "class": "chair",
+    "bbox": [
+     248.11,
+     136.99,
+     108.3,
+     182.65
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     210.48,
+     113.58,
+     58.87,
+     37.9
+    ]
+   },
+   {
+    "class": "dining table",
+    "bbox": [
+     103.59,
+     99.3,
+     201.84,
+     247.17
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     52.85,
+     60.48,
+     81.38,
+     162.76
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     148.88,
+     180.97,
+     100.51,
+     173.86
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     209.41,
+     123.73,
+     47.19,
+     27.45
+    ]
+   },
+   {
+    "class": "chair",
+    "bbox": [
+     102.06,
+     136.38,
+     32.41,
+     59.87
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     434.66,
+     126.45,
+     65.34,
+     87.44
+    ]
+   },
+   {
+    "class": "potted plant",
+    "bbox": [
+     377.29,
+     92.92,
+     61.0,
+     61.41
+    ]
+   }
+  ]
+ }
+]

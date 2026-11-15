@@ -24,7 +24,7 @@ class SaveAnalysisButton extends ConsumerWidget {
       tooltip: saved ? t.savedTooltip : t.saveTooltip,
       icon: Icon(saved ? Icons.bookmark : Icons.bookmark_add_outlined),
       onPressed: saved
-          ? null
+          ? () => showSnack(context, t.savedInfo) // not locked: edits go to the same record
           : () async {
               final title = await showDialog<String>(
                 context: context,

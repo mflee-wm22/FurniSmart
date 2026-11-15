@@ -80,6 +80,11 @@ async def set_style(*, analysis_id: UUID, style: str | None, db: SupabaseRest) -
         raise AppError(ErrorCode.NOT_FOUND, 404)
 
 
+async def set_room_type(*, analysis_id: UUID, room_type: str | None, db: SupabaseRest) -> None:
+    if not await repository.save_room_type(db, analysis_id, room_type):
+        raise AppError(ErrorCode.NOT_FOUND, 404)
+
+
 async def add_furniture(*, analysis_id: UUID, body: FurnitureAddRequest, db: SupabaseRest) -> DetectedFurniture:
     _check_class(body.class_name)
     row = await repository.get_analysis(db, analysis_id)

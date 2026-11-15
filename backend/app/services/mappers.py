@@ -3,8 +3,9 @@
 from typing import Any
 
 from app.ai.colour_extraction import ColourResult
-from app.ai.furniture_classes import CLASS_NAMES, RECOLORABLE
+from app.ai.furniture_classes import CLASS_NAMES, FURNITURE, RECOLORABLE
 from app.ai.furniture_detection import Detection
+from app.ai.room_type import infer_room_type
 from app.schemas import (
     ArrangementSuggestion, ColourRecommendation, CompatibilityResponse, DetectedFurniture,
     DominantColour, LayoutPlan, Message, RecommendationResponse, RoomAnalysisResponse,
@@ -63,8 +64,20 @@ def detection_schema(row: dict[str, Any]) -> DetectedFurniture:
     )
 
 
+def room_type_of(row: dict[str, Any]) -> tuple[str, bool, float]:
+    """(room type, chosen by the user?, confidence). Re-guessed every time, so fixing the
+    detections also fixes the guess."""
+    chosen = row.get("room_type")
+    if chosen:
+        return chosen, True, 1.0
+    names = [d["class_name"] for d in row.get("detected_furniture") or [] if d["class_name"] in FURNITURE]
+    guess = infer_room_type(names)
+    return guess.room_type, False, guess.confidence
+
+
 def analysis_schema(row: dict[str, Any], image_url: str) -> RoomAnalysisResponse:
     wall, floor = surfaces_from_row(row)
+    room_type, chosen, confidence = room_type_of(row)
     furniture = sorted(row.get("detected_furniture") or [], key=lambda d: -float(d["confidence_score"]))
     return RoomAnalysisResponse(
         id=row["id"],
@@ -75,6 +88,9 @@ def analysis_schema(row: dict[str, Any], image_url: str) -> RoomAnalysisResponse
         is_empty_room=row["is_empty_room"],
         is_saved=row["is_saved"],
         selected_style=row.get("selected_style"),
+        room_type=room_type,
+        room_type_chosen=chosen,
+        room_type_confidence=confidence,
         recommendations_stale=bool(row.get("recommendations_stale")),
         dominant_colours=[dominant_colour_schema(colour_from_row(c)) for c in row.get("dominant_colours") or []],
         wall_colour=dominant_colour_schema(wall) if wall else None,

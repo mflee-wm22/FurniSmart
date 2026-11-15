@@ -189,8 +189,20 @@ def _fits(length: float, width: float, room_long: float, room_short: float, free
             and width <= room_short - WALKWAY_M)
 
 
-def _types_to_suggest(detections: list[Detection], room_area: float) -> list[str]:
+# What a room of each type should have, most important first (only types with a size table).
+_STARTER_SET: dict[str, list[str]] = {
+    "living_room": ["sofa", "coffee table", "tv stand", "bookshelf"],
+    "bedroom": ["bed", "wardrobe", "desk", "bookshelf"],
+    "study": ["desk", "chair", "bookshelf"],
+    "dining_room": ["dining table", "chair"],
+    "kitchen": ["dining table", "chair"],
+}
+
+
+def _types_to_suggest(detections: list[Detection], room_area: float, room_type: str | None = None) -> list[str]:
     present = {d.class_name for d in detections}
+    if room_type in _STARTER_SET:
+        return [t for t in _STARTER_SET[room_type] if t not in present][:4]
     if not detections:
         if room_area < 9:
             return ["bed", "wardrobe", "desk"]
@@ -225,10 +237,10 @@ def _types_to_suggest(detections: list[Detection], room_area: float) -> list[str
 
 
 def suggest_sizes(length_m: float, width_m: float, detections: list[Detection],
-                  summary: SpaceSummary) -> list[SizeSuggestion]:
+                  summary: SpaceSummary, room_type: str | None = None) -> list[SizeSuggestion]:
     room_long, room_short = max(length_m, width_m), min(length_m, width_m)
     results: list[SizeSuggestion] = []
-    for ftype in _types_to_suggest(detections, summary.room_area_m2):
+    for ftype in _types_to_suggest(detections, summary.room_area_m2, room_type):
         chosen = next((o for o in SIZE_RANGES[ftype]
                        if _fits(o[1], o[2], room_long, room_short, summary.remaining_area_m2)), None)
         if chosen:
@@ -260,9 +272,10 @@ def _horizontal_position(d: Detection, image_width: int) -> str:
 
 
 def suggest_arrangement(detections: list[Detection], image_width: int,
-                        summary: SpaceSummary | None) -> list[ArrangementSuggestion]:
+                        summary: SpaceSummary | None,
+                        room_type: str | None = None) -> list[ArrangementSuggestion]:
     if not detections:
-        return _empty_room(summary)
+        return _empty_room(summary, room_type)
 
     counts: dict[str, int] = {}
     for d in detections:
@@ -276,6 +289,12 @@ def suggest_arrangement(detections: list[Detection], image_width: int,
         tips.append(Message("arr.high_occupancy"))
 
     seat = "sofa" if "sofa" in counts else ("armchair" if "armchair" in counts else None)
+    if room_type == "bedroom" and "bed" not in counts:
+        # The most common detector mistake is a bed called a sofa: say so instead of giving living-room advice.
+        tips.append(Message("arr.check_bed"))
+        seat = None
+    if room_type in ("study", "dining_room", "kitchen"):
+        seat = None  # no sofa and TV advice for a room that is not a lounge
     if seat:
         tips.append(Message("arr.sofa_coffee_table",
                             {"furniture": seat, "side": _horizontal_position(best[seat], image_width)}))
@@ -311,10 +330,14 @@ def suggest_arrangement(detections: list[Detection], image_width: int,
     return [ArrangementSuggestion("furnished", t) for t in tips]
 
 
-def _empty_room(summary: SpaceSummary | None) -> list[ArrangementSuggestion]:
+def _empty_room(summary: SpaceSummary | None, room_type: str | None = None) -> list[ArrangementSuggestion]:
     tips = [Message("arr.empty_start")]
     area = summary.room_area_m2 if summary else 15.0
-    if area < 9:
+    if room_type in ("bedroom", "study"):
+        tips += [Message("arr.empty_compact"), Message("arr.empty_storage")]
+    elif room_type in ("living_room", "dining_room", "kitchen"):
+        tips += [Message("arr.empty_living"), Message("arr.empty_walkway")]
+    elif area < 9:
         tips += [Message("arr.empty_compact"), Message("arr.empty_storage")]
     elif area <= 20:
         tips += [Message("arr.empty_living"), Message("arr.empty_walkway")]

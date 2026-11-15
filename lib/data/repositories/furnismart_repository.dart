@@ -66,6 +66,10 @@ class FurniSmartRepository {
   Future<void> saveStyle(String analysisId, String? style) =>
       _api.putEmpty('/v1/rooms/$analysisId/style', {'style': style});
 
+  /// Pass null to go back to the automatic guess.
+  Future<void> saveRoomType(String analysisId, String? roomType) =>
+      _api.putEmpty('/v1/rooms/$analysisId/room-type', {'room_type': roomType});
+
   Future<DetectedFurniture> addFurniture(
     String analysisId, {
     required String className,

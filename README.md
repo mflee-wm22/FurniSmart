@@ -26,6 +26,7 @@ Supabase, so the database itself blocks any access to another user's data.
 | Layout editor | Drag, rotate, resize (real size in cm), add, remove, flip left/right, undo. Live fit score and checklist (overlaps, walkways, TV distance, coffee table reach, door swing, windows, ...). Saved automatically |
 | Doors and windows | Detected in the photo and drawn on the plan (with the door's swing area); added, moved, resized or removed by hand. Nothing is drawn if there are none |
 | Empty-room switch | "The room is empty" at upload skips furniture detection; "This room is empty" in Fix detections clears false detections at once |
+| Room type | Living room, bedroom, study, dining room, kitchen: guessed from the furniture (shown as "Auto · type"), overruled with one tap. Advice and starter suggestions follow it, so a bedroom is not given living-room tips |
 | Fix detections | Change a wrong type, remove a wrong box, or draw a box around a missed item; recommendations can then be updated |
 | Photo zoom | Tap a photo to pinch-zoom it; boxes can be hidden |
 | Style presets | MUJI, Nordic, Modern, Industrial, Cream: match score + a colour for each furniture piece |
@@ -120,6 +121,7 @@ All endpoints except `/health` need `Authorization: Bearer <Supabase access toke
 | GET    | `/v1/rooms/{id}/styles/{style}`        | Colour per furniture for one style        |
 | PUT    | `/v1/rooms/{id}/layout`                | Save the layout (pieces, doors, windows; validated). Returns it with floor usage recomputed from the pieces' sizes |
 | PUT    | `/v1/rooms/{id}/style`                 | Remember the chosen style (null clears)   |
+| PUT    | `/v1/rooms/{id}/room-type`             | The user's room type (null = back to the automatic guess) |
 | POST   | `/v1/rooms/{id}/furniture`             | Add a missed item (box drawn by the user) |
 | PATCH / DELETE | `/v1/rooms/{id}/furniture/{fid}` | Change the type of / remove a detection   |
 | DELETE | `/v1/rooms/{id}/furniture`             | "Room is empty": remove all furniture (doors and windows stay) |
@@ -202,6 +204,21 @@ Only detection and K-Means are machine learning. Everything that decides *where 
 3. Ignored objects are discarded, so they cannot steal a furniture label.
 4. **Surface veto:** a furniture box with IoU of at least 0.6 against a floor, wall or ceiling box is that surface (this is what stopped an empty room's floor being reported as a "bed").
 5. The user can still correct anything (Fix detections), or say the room is empty.
+6. A few classes have a stricter bar (`CLASS_MIN_CONFIDENCE`: tv 0.40), chosen from the accuracy test below.
+
+## Room type
+
+`room_type.py` gives every piece of furniture evidence for a room type (bed 5 points for a bedroom, sofa 3 and TV 2 for a living room, desk 3 for a study, fridge 4 for a kitchen, ...); the highest total wins, and with under 2 points the answer is "other" and the user is asked. A screen next to a desk, or several screens, counts as a computer monitor (the detector's "tv" is also what a monitor looks like). The guess is recomputed every time the room is read, so fixing a detection fixes the guess; the user's choice is stored in `room_analyses.room_type` and always wins.
+
+## Accuracy (measured)
+
+`backend/eval/evaluate.py` builds a test set from COCO val2017 (people drew the boxes and wrote the captions, so the answers do not come from the model), runs the real detector and writes [backend/eval/REPORT.md](backend/eval/REPORT.md). `python eval/evaluate.py prepare` then `python eval/evaluate.py run`.
+
+On 57 photos (155 real objects of 7 classes COCO labels), as shipped: **precision 79%, recall 72%, F1 0.75**. Best classes: bed (F1 0.86), chair (0.79), tv (0.79). Weakest: sofa (0.62), dining table (0.64). Room type was right for 72% of the photos (bedroom 11/14, living room 14/14, study 9/13, kitchen 5/14); a kitchen is often "not sure" because the catalogue has no stove or sink.
+
+Fixes made from this test: the TV bar was raised (precision 59% to 76% for TV), and screens on a desk stopped counting as a living room (room type 60% to 72%; this second fix was designed after seeing the same photos, so the true figure on new photos may be a little lower).
+
+What it cannot measure: COCO has no label for wardrobe, desk, lamp, cabinet, door or window, and it has no empty rooms, so those were checked by hand on real photos only.
 
 ## Layout rules
 
@@ -230,7 +247,7 @@ A piece that does not fit anywhere is reported, never piled on top of another. T
 - The 2D layout is approximate: left/right positions come from the photo, front/back positions follow interior rules.
 - Colour preview cuts out the item with GrabCut; on busy backgrounds the edge can be rough.
 - The layout checker is guidance, not a building code. Thresholds are in `LayoutRules`.
-- Detection is not perfect: doors and windows are found inconsistently, and a low-resolution bed can be called a sofa. That is why every detection, door and window can be corrected by hand. A systematic accuracy measurement on a labelled set of real photos has not been done yet.
+- Detection is not perfect: doors and windows are found inconsistently, and a low-resolution bed can be called a sofa. That is why every detection, door and window can be corrected by hand. See "Accuracy (measured)" for the numbers.
 - Where a door or window sits on a side wall is a guess from where it appears in the photo (a photo mostly shows one wall); drag it to the right wall in the editor.
 - The estimated room size is only a starting point; entering the real size gives better results.
 - Everything the user edits (layout, style, corrected detections) is stored with the analysis. Regenerating recommendations replaces the layout (the app asks first) and recommendations are marked "out of date" after detections change.

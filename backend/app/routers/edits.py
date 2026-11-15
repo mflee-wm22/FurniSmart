@@ -6,7 +6,8 @@ from fastapi import APIRouter, Response
 
 from app.deps import DbDep, SettingsDep
 from app.schemas import (
-    DetectedFurniture, FurnitureAddRequest, FurnitureRelabelRequest, LayoutSaveRequest, LayoutSaveResponse, StyleChoiceRequest,
+    DetectedFurniture, FurnitureAddRequest, FurnitureRelabelRequest, LayoutSaveRequest, LayoutSaveResponse,
+    RoomTypeRequest, StyleChoiceRequest,
 )
 from app.services import editing_service
 
@@ -24,6 +25,13 @@ async def save_layout(analysis_id: UUID, body: LayoutSaveRequest, db: DbDep,
 async def choose_style(analysis_id: UUID, body: StyleChoiceRequest, db: DbDep) -> Response:
     """Remember the style the user picked (null clears it)."""
     await editing_service.set_style(analysis_id=analysis_id, style=body.style, db=db)
+    return Response(status_code=204)
+
+
+@router.put("/{analysis_id}/room-type", status_code=204)
+async def choose_room_type(analysis_id: UUID, body: RoomTypeRequest, db: DbDep) -> Response:
+    """The user says what kind of room this is (null goes back to the automatic guess)."""
+    await editing_service.set_room_type(analysis_id=analysis_id, room_type=body.room_type, db=db)
     return Response(status_code=204)
 
 

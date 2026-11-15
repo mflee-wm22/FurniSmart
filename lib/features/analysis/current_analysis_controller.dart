@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
@@ -102,10 +104,39 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
     }
   }
 
+  /// "This is a bedroom": the user's own answer beats the guess. null goes back to guessing.
+  Future<void> chooseRoomType(String? roomType) async {
+    final current = state;
+    if (current == null) return;
+    await _repo.saveRoomType(current.analysis.id, roomType);
+    if (roomType != null) {
+      state = state?.copyWith(
+          analysis: state!.analysis.withRoomType(roomType, chosen: true).copyWith(recommendationsStale: true));
+    } else {
+      await _syncRoomType(markStale: true);
+    }
+  }
+
+  /// The guess depends on the furniture, so ask the server again after the furniture changed.
+  /// Failure is harmless: the old guess just stays on screen.
+  Future<void> _syncRoomType({bool markStale = false}) async {
+    final current = state;
+    if (current == null) return;
+    try {
+      final fresh = (await _repo.analysisDetail(current.analysis.id)).analysis;
+      final now = state;
+      if (now == null || now.analysis.id != fresh.id) return;
+      var next = now.analysis.withRoomType(fresh.roomType, chosen: fresh.roomTypeChosen);
+      if (markStale) next = next.copyWith(recommendationsStale: true);
+      state = now.copyWith(analysis: next);
+    } catch (_) {}
+  }
+
   void _setFurniture(List<DetectedFurniture> furniture) {
     final current = state;
     if (current == null) return;
     state = current.copyWith(analysis: current.analysis.copyWith(detectedFurniture: furniture, recommendationsStale: true));
+    if (!current.analysis.roomTypeChosen) unawaited(_syncRoomType());
   }
 
   Future<void> addFurniture({

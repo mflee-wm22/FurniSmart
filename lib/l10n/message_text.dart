@@ -70,6 +70,15 @@ extension FurniSmartText on AppLocalizations {
         _ => sideCentre,
       };
 
+  String roomTypeName(String key) => switch (key) {
+        'living_room' => roomTypeLivingRoom,
+        'bedroom' => roomTypeBedroom,
+        'study' => roomTypeStudy,
+        'dining_room' => roomTypeDiningRoom,
+        'kitchen' => roomTypeKitchen,
+        _ => roomTypeOther,
+      };
+
   String styleName(String key) => switch (key) {
         'muji' => styleMuji,
         'nordic' => styleNordic,
@@ -101,6 +110,7 @@ extension FurniSmartText on AppLocalizations {
     return switch (code) {
       'legacy.text' => s('text'),
       'arr.high_occupancy' => msgArrHighOccupancy,
+      'arr.check_bed' => msgArrCheckBed,
       'arr.sofa_coffee_table' => msgArrSofaCoffeeTable(furniture(s('furniture')), side(s('side'))),
       'arr.tv_opposite_sofa' => msgArrTvOppositeSofa,
       'arr.add_tv_wall' => msgArrAddTvWall,

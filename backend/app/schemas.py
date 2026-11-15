@@ -101,6 +101,9 @@ class RoomAnalysisResponse(BaseModel):
     is_empty_room: bool
     is_saved: bool
     selected_style: str | None = None
+    room_type: str = "other"              # the user's choice, else guessed from the furniture
+    room_type_chosen: bool = False        # True when the user set it
+    room_type_confidence: float = 0.0     # only meaningful for a guess
     recommendations_stale: bool = False
     dominant_colours: list[DominantColour]
     wall_colour: DominantColour | None
@@ -178,6 +181,11 @@ class LayoutSaveResponse(BaseModel):
 
 class StyleChoiceRequest(BaseModel):
     style: Literal["muji", "nordic", "modern", "industrial", "cream"] | None
+
+
+class RoomTypeRequest(BaseModel):
+    """null goes back to the automatic guess."""
+    room_type: Literal["living_room", "bedroom", "study", "dining_room", "kitchen", "other"] | None
 
 
 class FurnitureAddRequest(BaseModel):

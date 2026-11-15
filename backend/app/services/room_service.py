@@ -99,8 +99,10 @@ async def generate_recommendations(
     room = space_planning.resolve_room_size(length_m, width_m, seen, image_width)
     summary = space_planning.summarise_space(room.length_m, room.width_m, detections,
                                              settings.high_occupancy_threshold)
-    sizes = space_planning.suggest_sizes(room.length_m, room.width_m, detections, summary)
-    arrangement = space_planning.suggest_arrangement(detections, image_width, summary)
+    room_type, _, _ = mappers.room_type_of(row)
+    known_type = room_type if room_type != "other" else None  # "other": keep the generic advice
+    sizes = space_planning.suggest_sizes(room.length_m, room.width_m, detections, summary, known_type)
+    arrangement = space_planning.suggest_arrangement(detections, image_width, summary, known_type)
     openings = space_planning.build_openings(opening_boxes, image_width, room)
     layout = space_planning.build_layout(room, detections, image_width, sizes, openings)
     recs = colour_harmony.recommend_colours(colours)

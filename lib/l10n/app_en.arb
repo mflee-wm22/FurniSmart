@@ -678,5 +678,17 @@
   "analysisEmptySwitchHint": "Skip furniture detection. Doors and windows are still looked for.",
   "detRemoveAll": "This room is empty",
   "detRemoveAllTitle": "Remove all furniture?",
-  "detRemoveAllMessage": "Every detected piece of furniture is removed. Doors and windows stay."
+  "detRemoveAllMessage": "Every detected piece of furniture is removed. Doors and windows stay.",
+  "roomTypeTitle": "Room type",
+  "roomTypeAutoHint": "Guessed from the furniture. Wrong? Tap the right one.",
+  "roomTypeChosenHint": "You chose this. The advice follows it.",
+  "roomTypeAuto": "Auto",
+  "roomTypeLivingRoom": "Living room",
+  "roomTypeBedroom": "Bedroom",
+  "roomTypeStudy": "Study",
+  "roomTypeDiningRoom": "Dining room",
+  "roomTypeKitchen": "Kitchen",
+  "roomTypeOther": "Not sure",
+  "msgArrCheckBed": "No bed was found in this bedroom. If the photo shows a bed (a bed is often mistaken for a sofa), correct it under “Fix detections”.",
+  "savedInfo": "Already saved. You can keep editing: changes are saved automatically and nothing is analysed again."
 }

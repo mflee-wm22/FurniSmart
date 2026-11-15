@@ -25,6 +25,14 @@ def test_filters_below_threshold():
     assert dets[0].bbox_x == 270 and dets[0].bbox_width == 100
 
 
+def test_a_class_can_have_a_stricter_bar_than_the_rest():
+    boxes = [(100, 320, 100, 100, 0, 0.35), (400, 320, 100, 100, 1, 0.35)]    # same score
+    strict = postprocess(fake_output(boxes), 1.0, 0, 0, 640, 640, 0.25, 0.45, class_names=NAMES,
+                         class_bars={"sofa": 0.40})
+    assert [d.class_name for d in strict] == ["chair"]
+    assert sorted(d.class_name for d in run(boxes)) == ["chair", "sofa"]       # without the extra bar
+
+
 def test_keeps_many_separate_items():
     boxes = [(80 + i * 110, 320, 80, 80, 1, 0.6) for i in range(5)]  # 5 chairs side by side
     assert [d.class_name for d in run(boxes)] == ["chair"] * 5

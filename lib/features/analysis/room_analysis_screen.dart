@@ -18,6 +18,7 @@ import '../../shared/widgets/photo_viewer.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import 'current_analysis_controller.dart';
 import 'detection_editor_screen.dart';
+import 'room_type_selector.dart';
 
 /// Room Analysis Module (RSW3 UD1): capture/upload -> analyse -> palette + boxes.
 class RoomAnalysisScreen extends ConsumerStatefulWidget {
@@ -140,6 +141,8 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
                 icon: const Icon(Icons.edit_note),
                 label: Text(t.analysisFixDetections),
               ),
+              const SizedBox(height: 16),
+              const RoomTypeSelector(),
               const SizedBox(height: 24),
               Text(t.analysisDominantColours, style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),

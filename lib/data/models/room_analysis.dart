@@ -102,6 +102,8 @@ class RoomAnalysis {
     required this.detectedFurniture,
     required this.createdAt,
     this.selectedStyle,
+    this.roomType = 'other',
+    this.roomTypeChosen = false,
     this.recommendationsStale = false,
   });
 
@@ -123,6 +125,8 @@ class RoomAnalysis {
             .toList(),
         createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
         selectedStyle: j['selected_style'] as String?,
+        roomType: j['room_type'] as String? ?? 'other',
+        roomTypeChosen: j['room_type_chosen'] as bool? ?? false,
         recommendationsStale: j['recommendations_stale'] as bool? ?? false,
       );
 
@@ -144,6 +148,11 @@ class RoomAnalysis {
   /// The style the user picked in the Style tab (kept with the analysis).
   final String? selectedStyle;
 
+  /// living_room | bedroom | study | dining_room | kitchen | other. The user's choice when
+  /// [roomTypeChosen], otherwise the server's guess from the furniture.
+  final String roomType;
+  final bool roomTypeChosen;
+
   /// True when furniture was added, changed or removed after the recommendations were made.
   final bool recommendationsStale;
 
@@ -164,12 +173,17 @@ class RoomAnalysis {
   /// Separate from copyWith because `null` is a valid value ("no style").
   RoomAnalysis withStyle(String? style) => _copy(selectedStyle: style);
 
+  RoomAnalysis withRoomType(String type, {required bool chosen}) =>
+      _copy(selectedStyle: selectedStyle, roomType: type, roomTypeChosen: chosen);
+
   RoomAnalysis _copy({
     String? title,
     bool? isSaved,
     List<DetectedFurniture>? detectedFurniture,
     bool? recommendationsStale,
     required String? selectedStyle,
+    String? roomType,
+    bool? roomTypeChosen,
   }) {
     final furniture = detectedFurniture ?? this.detectedFurniture;
     return RoomAnalysis(
@@ -187,6 +201,8 @@ class RoomAnalysis {
       detectedFurniture: furniture,
       createdAt: createdAt,
       selectedStyle: selectedStyle,
+      roomType: roomType ?? this.roomType,
+      roomTypeChosen: roomTypeChosen ?? this.roomTypeChosen,
       recommendationsStale: recommendationsStale ?? this.recommendationsStale,
     );
   }

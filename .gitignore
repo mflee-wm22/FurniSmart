@@ -85,3 +85,8 @@ lib/l10n/gen/
 
 # Personal editor settings
 .vscode/
+
+# Accuracy test set: photos and the 250 MB COCO archive are downloaded by backend/eval/evaluate.py prepare
+backend/eval/cache/
+backend/eval/testset/images/
+backend/eval/testset/predictions.json

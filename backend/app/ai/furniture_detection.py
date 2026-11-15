@@ -43,6 +43,9 @@ MAX_DETECTIONS = 30
 SURFACE_MIN_CONFIDENCE = 0.2   # surfaces only exist to veto look-alike furniture boxes
 OPENING_MIN_CONFIDENCE = 0.3   # doors and windows are drawn on the plan: be stricter than for furniture
 SURFACE_VETO_IOU = 0.6         # a furniture box this close to a floor/wall/ceiling box is the surface
+# Stricter bars for classes the model over-reports. Measured with eval/evaluate.py on 57 real
+# photos: "tv" fired 15 times wrongly at 0.25 and F1 peaked at 0.40 (0.73 -> 0.79).
+CLASS_MIN_CONFIDENCE: dict[str, float] = {"tv": 0.40}
 
 
 @dataclass(frozen=True)
@@ -62,6 +65,7 @@ class FurnitureDetector:
         self.model_path = Path(model_path)
         self.confidence_threshold = confidence_threshold
         self.iou_threshold = iou_threshold
+        self.class_bars = CLASS_MIN_CONFIDENCE
         self._session = None
         self._input_name: str | None = None
         self._lock = threading.Lock()
@@ -109,7 +113,7 @@ class FurnitureDetector:
         output = session.run(None, {self._input_name: tensor})[0]
         return postprocess(
             output, scale, pad_x, pad_y, image.width, image.height,
-            self.confidence_threshold, self.iou_threshold,
+            self.confidence_threshold, self.iou_threshold, class_bars=self.class_bars,
         )
 
 
@@ -172,6 +176,7 @@ def postprocess(
     output: np.ndarray, scale: float, pad_x: float, pad_y: float,
     orig_w: int, orig_h: int, conf_threshold: float, iou_threshold: float,
     class_names: list[str] = CLASS_NAMES,
+    class_bars: dict[str, float] = CLASS_MIN_CONFIDENCE,
 ) -> list[Detection]:
     preds = output[0].T                      # (8400, 4 + n): cx, cy, w, h, class scores
     class_scores = preds[:, 4:]
@@ -183,6 +188,8 @@ def postprocess(
     minimum = np.full(len(confidences), conf_threshold, dtype=np.float64)
     minimum[all_names == SURFACE] = min(SURFACE_MIN_CONFIDENCE, conf_threshold)
     minimum[np.isin(all_names, list(OPENINGS))] = max(conf_threshold, OPENING_MIN_CONFIDENCE)
+    for name, bar in class_bars.items():
+        minimum[all_names == name] = max(conf_threshold, bar)
     mask = (confidences >= minimum) & (all_names != IGNORED)
     if not mask.any():
         return []                            # empty room

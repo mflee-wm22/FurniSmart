@@ -15,7 +15,7 @@ from app.db.supabase_rest import SupabaseRest
 
 ANALYSIS_DETAIL_SELECT = (
     "id,title,image_path,image_width,image_height,is_empty_room,is_saved,created_at,"
-    "selected_style,layout_edited,recommendations_stale,"
+    "selected_style,room_type,layout_edited,recommendations_stale,"
     "wall_colour,floor_colour,room_length_m,room_width_m,dimensions_estimated,occupied_area_m2,occupancy_pct,high_occupancy,layout,"
     "dominant_colours(rank,hex_code,proportion_pct,hue,saturation_pct,value_pct),"
     "detected_furniture(id,class_name,bbox_x,bbox_y,bbox_width,bbox_height,confidence_score,user_added),"
@@ -192,6 +192,13 @@ async def save_layout(db: SupabaseRest, analysis_id: UUID, layout: dict[str, Any
 
 async def save_selected_style(db: SupabaseRest, analysis_id: UUID, style: str | None) -> bool:
     rows = await db.update("room_analyses", {"id": f"eq.{analysis_id}"}, {"selected_style": style})
+    return bool(rows)
+
+
+async def save_room_type(db: SupabaseRest, analysis_id: UUID, room_type: str | None) -> bool:
+    """The room type changes the advice, so the saved recommendations are now out of date."""
+    rows = await db.update("room_analyses", {"id": f"eq.{analysis_id}"},
+                           {"room_type": room_type, "recommendations_stale": True})
     return bool(rows)
 
 
