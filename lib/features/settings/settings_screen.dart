@@ -238,7 +238,8 @@ class _ProfileCardState extends ConsumerState<_ProfileCard> {
               IconButton(
                 tooltip: t.profileName,
                 icon: const Icon(Icons.edit_outlined),
-                onPressed: profile.isLoading ? null : () => _editName(name),
+                // Always available: a slow or failed profile load must not lock editing.
+                onPressed: () => _editName(name),
               ),
             ],
           ),

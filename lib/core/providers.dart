@@ -5,6 +5,9 @@ import '../data/repositories/auth_repository.dart';
 import '../data/repositories/furnismart_repository.dart';
 import 'network/api_client.dart';
 
+/// Pass to `ProviderScope(retry: ...)`: never retry a failed provider by itself.
+Duration? noAutomaticRetry(int retryCount, Object error) => null;
+
 /// Dependency wiring for the whole app. Tests override these providers.
 final supabaseAuthProvider = Provider<GoTrueClient>((ref) => Supabase.instance.client.auth);
 
