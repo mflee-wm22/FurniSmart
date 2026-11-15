@@ -9,6 +9,7 @@ from typing import Any
 from uuid import UUID
 
 from app.ai.colour_extraction import ColourResult
+from app.ai.furniture_classes import OPENINGS
 from app.ai.furniture_detection import Detection
 from app.db.supabase_rest import SupabaseRest
 
@@ -63,7 +64,7 @@ async def create_room_analysis(
         "image_path": image_path,
         "image_width": width,
         "image_height": height,
-        "is_empty_room": not detections,
+        "is_empty_room": all(d.class_name in OPENINGS for d in detections),  # doors/windows are not furniture
         "dominant_colours": [colour_payload(c) for c in colours],
         "detected_furniture": [detection_payload(d) for d in detections],
         "wall_colour": colour_payload(wall) if wall else None,
@@ -106,6 +107,7 @@ async def list_history(db: SupabaseRest, limit: int, offset: int) -> list[dict[s
         "is_saved": "eq.true",
         "order": "created_at.desc",
         "dominant_colours.order": "rank.asc",
+        "detected_furniture.class_name": f"not.in.({','.join(sorted(OPENINGS))})",  # count furniture only
         "limit": str(limit),
         "offset": str(offset),
     })
@@ -175,9 +177,16 @@ async def delete_stale_drafts(db: SupabaseRest, older_than: timedelta) -> list[s
 
 # --- Editing (v1.2) ---------------------------------------------------------
 
-async def save_layout(db: SupabaseRest, analysis_id: UUID, layout: dict[str, Any]) -> bool:
-    rows = await db.update("room_analyses", {"id": f"eq.{analysis_id}"},
-                           {"layout": layout, "layout_edited": True})
+async def save_layout(db: SupabaseRest, analysis_id: UUID, layout: dict[str, Any],
+                      summary: dict[str, Any]) -> bool:
+    rows = await db.update("room_analyses", {"id": f"eq.{analysis_id}"}, {
+        "layout": layout,
+        "layout_edited": True,
+        # Resizing a piece changes how much floor is used.
+        "occupied_area_m2": summary["occupied_area_m2"],
+        "occupancy_pct": summary["occupancy_pct"],
+        "high_occupancy": summary["high_occupancy"],
+    })
     return bool(rows)
 
 
@@ -204,8 +213,19 @@ async def delete_furniture(db: SupabaseRest, analysis_id: UUID, furniture_id: UU
     return bool(rows)
 
 
+async def delete_all_furniture(db: SupabaseRest, analysis_id: UUID) -> None:
+    """Remove every detected piece of furniture; doors and windows stay."""
+    await db.delete("detected_furniture", {
+        "analysis_id": f"eq.{analysis_id}",
+        "class_name": f"not.in.({','.join(sorted(OPENINGS))})",
+    })
+
+
 async def count_furniture(db: SupabaseRest, analysis_id: UUID) -> int:
-    rows = await db.select("detected_furniture", {"select": "id", "analysis_id": f"eq.{analysis_id}"})
+    rows = await db.select("detected_furniture", {
+        "select": "id", "analysis_id": f"eq.{analysis_id}",
+        "class_name": f"not.in.({','.join(sorted(OPENINGS))})",  # doors and windows are not furniture
+    })
     return len(rows)
 
 

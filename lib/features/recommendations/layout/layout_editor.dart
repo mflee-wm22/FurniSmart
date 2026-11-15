@@ -8,20 +8,33 @@ import '../../../core/theme/app_theme.dart';
 import '../../../data/models/recommendations.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/feedback.dart';
+import 'geometry.dart';
 import 'layout_check_text.dart';
 import 'layout_checker.dart';
+import 'layout_note_text.dart';
+import 'layout_planner.dart';
 import 'piece_catalog.dart';
 import 'piece_gesture.dart';
 import 'plan_pieces.dart';
+import 'size_dialog.dart';
 
 enum _SaveState { idle, saving, saved, failed }
 
+/// Everything an undo has to bring back.
+class _Snapshot {
+  const _Snapshot(this.items, this.openings);
+  final List<LayoutItem> items;
+  final List<LayoutOpening> openings;
+}
+
 /// Drag-and-drop 2D plan with live advice.
 ///
-/// * Drag a piece to move it (snaps to a 5 cm grid and magnets to walls).
-/// * Tap a piece to rotate or remove it; "Add a piece" puts a new one in a free spot.
-/// * After every change the layout is judged again ([checkLayout]) and shown as a
-///   fit score plus a checklist, so the user knows whether a position works.
+/// * "Arrange for me" places every piece by interior-design rules and says why.
+/// * Drag a piece (or a door or window) to move it; pieces snap to a 5 cm grid and magnet to walls.
+/// * Tap a piece to change its size, rotate or remove it. "Add a piece" asks for the real size.
+/// * Doors and windows can be added, moved along a wall, moved to another wall and resized.
+/// * After every change the layout is judged again ([checkLayout]) and shown as a fit score
+///   plus a checklist, so the user knows whether a position works.
 /// * Changes are saved automatically a moment after the last edit.
 class LayoutEditor extends StatefulWidget {
   const LayoutEditor({
@@ -53,25 +66,34 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
   static const _autosaveDelay = Duration(milliseconds: 1200);
   static const _minTouch = 44.0;
   static const _maxPieces = 40;
+  static const _maxOpenings = 12;
   static const _dragThreshold = 6.0; // logical px before a touch counts as a drag
+  static const _openingThickness = 0.14; // metres, the symbol on the wall
 
   late List<LayoutItem> _items = List.of(widget.plan.items);
-  final _undo = <List<LayoutItem>>[];
+  late List<LayoutOpening> _openings = List.of(widget.plan.openings);
+  final _undo = <_Snapshot>[];
   late LayoutReport _report = checkLayout(widget.plan);
   late bool _edited = widget.edited;
-  int? _selected;
+  List<PlanNote>? _notes; // why the planner put things where it did (until the next manual edit)
+  int? _selected; // a piece
+  int? _selectedOpening; // or a door/window
   bool _dirty = false;
   int _revision = 0;
   Timer? _timer;
   _SaveState _saveState = _SaveState.idle;
+
   Offset? _dragRaw; // un-snapped position (metres) of the piece being dragged
   Offset _travel = Offset.zero; // finger movement since touching, until it becomes a drag
   bool _dragging = false;
+  double? _openingRaw;
+  double _openingTravel = 0;
+  bool _openingDragging = false;
 
   @override
   bool get wantKeepAlive => true;
 
-  LayoutPlan get _plan => widget.plan.withItems(_items);
+  LayoutPlan get _plan => widget.plan.withItems(_items).withOpenings(_openings);
   double get _length => widget.plan.roomLengthM;
   double get _width => widget.plan.roomWidthM;
 
@@ -82,8 +104,11 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
     // unless the user has unsaved changes in flight.
     if (!identical(old.plan, widget.plan) && !_dirty && _saveState != _SaveState.saving) {
       _items = List.of(widget.plan.items);
+      _openings = List.of(widget.plan.openings);
       _undo.clear();
       _selected = null;
+      _selectedOpening = null;
+      _notes = null;
       _edited = widget.edited;
       _report = checkLayout(widget.plan);
     }
@@ -102,19 +127,25 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
   // --- changes ------------------------------------------------------------
 
   void _pushUndo() {
-    _undo.add(List.of(_items));
+    _undo.add(_Snapshot(List.of(_items), List.of(_openings)));
     if (_undo.length > 50) _undo.removeAt(0);
   }
 
-  void _commit(List<LayoutItem> items, {bool pushUndo = true}) {
+  void _commit({List<LayoutItem>? items, List<LayoutOpening>? openings, bool pushUndo = true, List<PlanNote>? notes}) {
     if (pushUndo) _pushUndo();
     setState(() {
-      _items = items;
+      _items = items ?? _items;
+      _openings = openings ?? _openings;
+      _notes = notes;
       _report = checkLayout(_plan);
       _dirty = true;
       _revision++;
       _saveState = _SaveState.idle;
     });
+    _scheduleSave();
+  }
+
+  void _scheduleSave() {
     _timer?.cancel();
     _timer = Timer(_autosaveDelay, _saveNow);
   }
@@ -138,12 +169,27 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
     }
   }
 
-  // --- dragging -----------------------------------------------------------
+  /// A change while dragging: no undo step per frame (one was pushed when the drag began).
+  void _liveUpdate({List<LayoutItem>? items, List<LayoutOpening>? openings}) {
+    setState(() {
+      _items = items ?? _items;
+      _openings = openings ?? _openings;
+      _notes = null;
+      _report = checkLayout(_plan);
+      _dirty = true;
+      _revision++;
+    });
+  }
+
+  // --- dragging a piece ------------------------------------------------------
 
   /// A finger landed on piece [i]: select it. It only becomes a drag after a few pixels of movement,
   /// so a plain tap changes nothing.
   void _touch(int i) {
-    setState(() => _selected = i);
+    setState(() {
+      _selected = i;
+      _selectedOpening = null;
+    });
     _travel = Offset.zero;
     _dragging = false;
     _dragRaw = null;
@@ -162,21 +208,14 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
     final raw = _dragRaw!;
     final item = _items[i];
     final moved = item.copyWith(xM: _snapAxis(raw.dx, item.widthM, _length), yM: _snapAxis(raw.dy, item.depthM, _width));
-    final next = List.of(_items)..[i] = moved;
-    setState(() {
-      _items = next;
-      _report = checkLayout(_plan);
-      _dirty = true;
-      _revision++;
-    });
+    _liveUpdate(items: List.of(_items)..[i] = moved);
   }
 
   void _release() {
     if (!_dragging) return;
     _dragging = false;
     _dragRaw = null;
-    _timer?.cancel();
-    _timer = Timer(_autosaveDelay, _saveNow);
+    _scheduleSave();
     setState(() => _saveState = _SaveState.idle);
   }
 
@@ -188,7 +227,54 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
     return math.max(0, math.min(v, room - size));
   }
 
+  // --- dragging a door or window ----------------------------------------------
+
+  void _openingTouch(int i) {
+    setState(() {
+      _selectedOpening = i;
+      _selected = null;
+    });
+    _openingTravel = 0;
+    _openingDragging = false;
+    _openingRaw = null;
+  }
+
+  void _openingMove(int i, Offset deltaPx, double pxPerMetre) {
+    final o = _openings[i];
+    final wall = Wall.parse(o.wall);
+    final along = wall.alongX ? deltaPx.dx : deltaPx.dy;
+    if (!_openingDragging) {
+      _openingTravel += along;
+      if (_openingTravel.abs() < _dragThreshold) return;
+      _openingDragging = true;
+      _pushUndo();
+      _openingRaw = o.offsetM + _openingTravel / pxPerMetre;
+    } else {
+      _openingRaw = _openingRaw! + along / pxPerMetre;
+    }
+    final run = wallLength(wall, _length, _width);
+    final snapped = ((_openingRaw! / _grid).round() * _grid).clamp(0.0, math.max(0.0, run - o.widthM)).toDouble();
+    _liveUpdate(openings: List.of(_openings)..[i] = o.copyWith(offsetM: snapped));
+  }
+
+  void _openingRelease() {
+    if (!_openingDragging) return;
+    _openingDragging = false;
+    _openingRaw = null;
+    _scheduleSave();
+    setState(() => _saveState = _SaveState.idle);
+  }
+
   // --- actions ----------------------------------------------------------------
+
+  void _arrange() {
+    final result = arrangeLayout(_plan);
+    setState(() {
+      _selected = null;
+      _selectedOpening = null;
+    });
+    _commit(items: result.items, notes: result.notes);
+  }
 
   void _rotate(int i) {
     final item = _items[i];
@@ -201,24 +287,65 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
       xM: math.max(0, math.min(cx - w / 2, _length - w)),
       yM: math.max(0, math.min(cy - d / 2, _width - d)),
     );
-    _commit(List.of(_items)..[i] = rotated);
+    _commit(items: List.of(_items)..[i] = rotated);
   }
 
   void _remove(int i) {
     setState(() => _selected = null);
-    _commit(List.of(_items)..removeAt(i));
+    _commit(items: List.of(_items)..removeAt(i));
   }
 
   void _mirror() {
-    _commit([for (final it in _items) it.copyWith(xM: math.max(0, _length - it.xM - it.widthM))]);
-    setState(() => _selected = null);
+    final mirrored = [for (final it in _items) it.copyWith(xM: math.max(0, _length - it.xM - it.widthM))];
+    // Doors and windows on the walls that run along x flip with the room; side walls swap.
+    final openings = [
+      for (final o in _openings)
+        switch (Wall.parse(o.wall)) {
+          Wall.top || Wall.bottom => o.copyWith(offsetM: math.max(0.0, _length - o.offsetM - o.widthM)),
+          Wall.left => o.copyWith(wall: 'right'),
+          Wall.right => o.copyWith(wall: 'left'),
+        },
+    ];
+    setState(() {
+      _selected = null;
+      _selectedOpening = null;
+    });
+    _commit(items: mirrored, openings: openings);
   }
 
   void _undoLast() {
     if (_undo.isEmpty) return;
     final previous = _undo.removeLast();
-    setState(() => _selected = null);
-    _commit(previous, pushUndo: false);
+    setState(() {
+      _selected = null;
+      _selectedOpening = null;
+    });
+    _commit(items: previous.items, openings: previous.openings, pushUndo: false);
+  }
+
+  /// Change the real size of the selected piece (the user measured their own furniture).
+  Future<void> _resize(int i) async {
+    final t = context.l10n;
+    final item = _items[i];
+    final result = await showSizeDialog(
+      context,
+      title: t.layoutSizeTitle(t.furniture(item.furnitureType)),
+      widthM: item.widthM,
+      depthM: item.depthM,
+      maxWidthM: _length,
+      maxDepthM: _width,
+    );
+    if (result == null || !mounted) return;
+    final (w, d) = (result.$1, result.$2!);
+    _commit(
+      items: List.of(_items)
+        ..[i] = item.copyWith(
+          widthM: w,
+          depthM: d,
+          xM: math.max(0, math.min(item.xM, _length - w)),
+          yM: math.max(0, math.min(item.yM, _width - d)),
+        ),
+    );
   }
 
   Future<void> _add() async {
@@ -247,25 +374,39 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
       ),
     );
     if (type == null || !mounted) return;
-    final (w, d) = pieceCatalog[type]!;
-    if (w > _length || d > _width) return;
+    final (defW, defD) = pieceCatalog[type]!;
+    // The user's piece is rarely the catalogue size: ask for the real one.
+    final size = await showSizeDialog(
+      context,
+      title: t.layoutSizeTitle(t.furniture(type)),
+      widthM: math.min(defW, _length),
+      depthM: math.min(defD, _width),
+      maxWidthM: _length,
+      maxDepthM: _width,
+    );
+    if (size == null || !mounted) return;
+    final (w, d) = (size.$1, size.$2!);
     final spot = _freeSpot(w, d, isRug: type == 'rug');
-    _commit([..._items, LayoutItem(furnitureType: type, xM: spot.dx, yM: spot.dy, widthM: w, depthM: d, suggested: true)]);
-    setState(() => _selected = _items.length - 1);
+    _commit(items: [..._items, LayoutItem(furnitureType: type, xM: spot.dx, yM: spot.dy, widthM: w, depthM: d, suggested: true)]);
+    setState(() {
+      _selected = _items.length - 1;
+      _selectedOpening = null;
+    });
   }
 
-  /// First position, nearest the room centre, where the new piece touches no other piece.
+  /// First position, nearest the room centre, where the new piece touches no other piece or door swing.
   Offset _freeSpot(double w, double d, {required bool isRug}) {
     final centre = Offset((_length - w) / 2, (_width - d) / 2);
     if (isRug) return centre;
+    final swings = [for (final o in _openings) if (o.isDoor) doorSwing(o, _length, _width)];
     Offset best = centre;
     var bestDistance = double.infinity;
     var found = false;
     for (var x = 0.0; x <= _length - w + 1e-6; x += 0.25) {
       for (var y = 0.0; y <= _width - d + 1e-6; y += 0.25) {
-        final free = _items.every((o) =>
-            o.furnitureType == 'rug' ||
-            x + w <= o.xM || o.xM + o.widthM <= x || y + d <= o.yM || o.yM + o.depthM <= y);
+        final box = Box(x, y, w, d);
+        final free = _items.every((o) => o.furnitureType == 'rug' || !box.overlaps(Box.of(o))) &&
+            swings.every((s) => !box.overlaps(s));
         if (!free) continue;
         final dist = (Offset(x, y) - centre).distance;
         if (dist < bestDistance) {
@@ -276,6 +417,61 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
       }
     }
     return found ? best : centre;
+  }
+
+  // --- doors and windows ---------------------------------------------------------
+
+  void _addOpening(String kind) {
+    if (_openings.length >= _maxOpenings) return;
+    final width = kind == 'door' ? 0.9 : 1.2;
+    // First wall with a free stretch, starting with the wall seen in the photo.
+    for (final wall in const [Wall.top, Wall.right, Wall.bottom, Wall.left]) {
+      final run = wallLength(wall, _length, _width);
+      if (width > run) continue;
+      final taken = [for (final o in _openings) if (o.wall == wall.name) (o.offsetM, o.offsetM + o.widthM)];
+      final centred = (run - width) / 2;
+      final candidates = [centred, for (var off = 0.0; off <= run - width + 1e-9; off += 0.1) off];
+      for (final off in candidates) {
+        final clash = taken.any((t) => off < t.$2 + 0.1 && t.$1 < off + width + 0.1);
+        if (clash) continue;
+        _commit(openings: [..._openings, LayoutOpening(kind: kind, wall: wall.name, offsetM: off, widthM: width)]);
+        setState(() {
+          _selectedOpening = _openings.length - 1;
+          _selected = null;
+        });
+        return;
+      }
+    }
+  }
+
+  void _nextWall(int i) {
+    final o = _openings[i];
+    final next = Wall.parse(o.wall).next;
+    final run = wallLength(next, _length, _width);
+    if (o.widthM > run) return;
+    _commit(openings: List.of(_openings)..[i] = o.copyWith(wall: next.name, offsetM: math.min(o.offsetM, run - o.widthM)));
+  }
+
+  Future<void> _resizeOpening(int i) async {
+    final t = context.l10n;
+    final o = _openings[i];
+    final run = wallLength(Wall.parse(o.wall), _length, _width);
+    final result = await showSizeDialog(
+      context,
+      title: t.layoutSizeTitle(o.isDoor ? t.furnDoor : t.furnWindow),
+      widthM: o.widthM,
+      maxWidthM: math.min(run, 4.0),
+      minM: 0.4,
+      widthLabel: t.layoutSizeLength,
+    );
+    if (result == null || !mounted) return;
+    final w = result.$1;
+    _commit(openings: List.of(_openings)..[i] = o.copyWith(widthM: w, offsetM: math.min(o.offsetM, run - w)));
+  }
+
+  void _removeOpening(int i) {
+    setState(() => _selectedOpening = null);
+    _commit(openings: List.of(_openings)..removeAt(i));
   }
 
   Future<void> _reset() async {
@@ -299,13 +495,22 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
     super.build(context); // keeps the editor alive in the TabBarView
     final t = context.l10n;
     final selected = _selected != null && _selected! < _items.length ? _selected : null;
+    final selectedOpening = _selectedOpening != null && _selectedOpening! < _openings.length ? _selectedOpening : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        FilledButton.icon(
+          onPressed: _items.isEmpty ? null : _arrange,
+          icon: const Icon(Icons.auto_fix_high),
+          label: Text(t.layoutArrange),
+        ),
+        const SizedBox(height: 4),
+        Text(t.layoutArrangeHint, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 12),
         Text(t.layoutEditHint, style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 8),
-        _toolbar(t, selected),
+        _toolbar(t, selected, selectedOpening),
         const SizedBox(height: 8),
         Text(t.layoutBackWall, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
         const SizedBox(height: 4),
@@ -313,24 +518,39 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
         const SizedBox(height: 4),
         Text(t.layoutCamera, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
         const SizedBox(height: 8),
-        const PlanLegend(),
+        PlanLegend(showOpenings: _openings.isNotEmpty),
         const SizedBox(height: 4),
         _statusLine(t),
+        if (_notes != null && _notes!.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _NotesCard(notes: _notes!, onHide: () => setState(() => _notes = null)),
+        ],
         const SizedBox(height: 12),
-        _Advice(report: _report, selected: selected, onSelect: (i) => setState(() => _selected = i), items: _items),
+        _Advice(
+          report: _report,
+          selected: selected,
+          onSelect: (i) => setState(() {
+            _selected = i;
+            _selectedOpening = null;
+          }),
+          items: _items,
+        ),
       ],
     );
   }
 
-  Widget _toolbar(AppLocalizations t, int? selected) {
+  Widget _toolbar(AppLocalizations t, int? selected, int? selectedOpening) {
     return Wrap(
       spacing: 8,
       runSpacing: 4,
       children: [
         _ToolButton(icon: Icons.undo, label: t.layoutUndo, onPressed: _undo.isEmpty ? null : _undoLast),
-        _ToolButton(icon: Icons.flip, label: t.layoutMirror, onPressed: _items.isEmpty ? null : _mirror),
+        _ToolButton(icon: Icons.flip, label: t.layoutMirror, onPressed: _items.isEmpty && _openings.isEmpty ? null : _mirror),
         _ToolButton(icon: Icons.add, label: t.layoutAddPiece, onPressed: _items.length >= _maxPieces ? null : _add),
+        _ToolButton(icon: Icons.door_front_door_outlined, label: t.layoutAddDoor, onPressed: () => _addOpening('door')),
+        _ToolButton(icon: Icons.window_outlined, label: t.layoutAddWindow, onPressed: () => _addOpening('window')),
         if (selected != null) ...[
+          _ToolButton(icon: Icons.straighten, label: t.layoutSize, onPressed: () => _resize(selected)),
           _ToolButton(icon: Icons.rotate_90_degrees_cw, label: t.layoutRotate, onPressed: () => _rotate(selected)),
           _ToolButton(
               icon: Icons.delete_outline,
@@ -338,7 +558,16 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
               onPressed: () => _remove(selected),
               colour: Theme.of(context).colorScheme.error),
         ],
-        if (_edited) _ToolButton(icon: Icons.auto_fix_high, label: t.layoutReset, onPressed: _reset),
+        if (selectedOpening != null) ...[
+          _ToolButton(icon: Icons.straighten, label: t.layoutSize, onPressed: () => _resizeOpening(selectedOpening)),
+          _ToolButton(icon: Icons.turn_right, label: t.layoutNextWall, onPressed: () => _nextWall(selectedOpening)),
+          _ToolButton(
+              icon: Icons.delete_outline,
+              label: t.layoutRemove,
+              onPressed: () => _removeOpening(selectedOpening),
+              colour: Theme.of(context).colorScheme.error),
+        ],
+        if (_edited) _ToolButton(icon: Icons.restart_alt, label: t.layoutReset, onPressed: _reset),
       ],
     );
   }
@@ -363,13 +592,36 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(
-                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => setState(() => _selected = null)),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() {
+                    _selected = null;
+                    _selectedOpening = null;
+                  }),
+                ),
               ),
+              for (final o in _openings)
+                if (o.isDoor) _swing(o, scale),
               for (final i in _paintOrder()) _piece(i, scale),
+              for (var i = 0; i < _openings.length; i++) _opening(i, scale),
             ],
           ),
         );
       }),
+    );
+  }
+
+  /// The floor a door needs to swing open, drawn under the furniture.
+  Widget _swing(LayoutOpening o, double scale) {
+    final box = doorSwing(o, _length, _width);
+    return Positioned(
+      left: box.x * scale,
+      top: box.y * scale,
+      width: box.w * scale,
+      height: box.d * scale,
+      child: IgnorePointer(
+        child: CustomPaint(painter: DoorSwingPainter(wall: o.wall, colour: StatusColours.warning)),
+      ),
     );
   }
 
@@ -410,6 +662,43 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
     );
   }
 
+  /// A door or window symbol just inside its wall, with a finger-sized touch area reaching into the room.
+  Widget _opening(int i, double scale) {
+    final o = _openings[i];
+    final wall = Wall.parse(o.wall);
+    final band = openingBand(o, _length, _width, thickness: _openingThickness);
+    final bandW = band.w * scale, bandH = band.d * scale;
+    // Grow the touch area along the wall to a finger width, and into the room only
+    // (outside the plan it could not be touched).
+    final alongX = wall.alongX;
+    final growAlong = math.max(0.0, ((alongX ? _minTouch - bandW : _minTouch - bandH)) / 2);
+    final growInto = math.max(0.0, (alongX ? _minTouch - bandH : _minTouch - bandW));
+    final left = band.x * scale - (alongX ? growAlong : (wall == Wall.right ? growInto : 0));
+    final top = band.y * scale - (alongX ? (wall == Wall.bottom ? growInto : 0) : growAlong);
+    final width = bandW + (alongX ? growAlong * 2 : growInto);
+    final height = bandH + (alongX ? growInto : growAlong * 2);
+    return Positioned(
+      left: left,
+      top: top,
+      width: width,
+      height: height,
+      child: PieceGesture(
+        onTouch: (_) => _openingTouch(i),
+        onMove: (d) => _openingMove(i, d, scale),
+        onRelease: _openingRelease,
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: alongX ? growAlong : (wall == Wall.right ? growInto : 0),
+            right: alongX ? growAlong : (wall == Wall.left ? growInto : 0),
+            top: alongX ? (wall == Wall.bottom ? growInto : 0) : growAlong,
+            bottom: alongX ? (wall == Wall.top ? growInto : 0) : growAlong,
+          ),
+          child: OpeningSymbol(isDoor: o.isDoor, selected: i == _selectedOpening),
+        ),
+      ),
+    );
+  }
+
   Widget _statusLine(AppLocalizations t) {
     final (IconData, String, Color?)? info = switch (_saveState) {
       _SaveState.saving => (Icons.sync, t.layoutSaving, null),
@@ -418,15 +707,18 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
       _SaveState.idle => _edited || _dirty ? (Icons.edit_outlined, t.layoutEdited, null) : null,
     };
     if (info == null) return const SizedBox(height: 20);
-    final row = Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(info.$1, size: 16, color: info.$3),
-        const SizedBox(width: 6),
-        Text(info.$2, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: info.$3)),
-      ],
+    final row = Padding(
+      padding: const EdgeInsets.all(4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(info.$1, size: 16, color: info.$3),
+          const SizedBox(width: 6),
+          Text(info.$2, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: info.$3)),
+        ],
+      ),
     );
-    return _saveState == _SaveState.failed ? InkWell(onTap: _saveNow, child: Padding(padding: const EdgeInsets.all(4), child: row)) : Padding(padding: const EdgeInsets.all(4), child: row);
+    return _saveState == _SaveState.failed ? InkWell(onTap: _saveNow, child: row) : row;
   }
 }
 
@@ -448,6 +740,55 @@ class _ToolButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
         ),
       );
+}
+
+/// "Why it is arranged this way": the planner's reasons, one per rule it applied.
+class _NotesCard extends StatelessWidget {
+  const _NotesCard({required this.notes, required this.onHide});
+
+  final List<PlanNote> notes;
+  final VoidCallback onHide;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final theme = Theme.of(context);
+    final rows = [for (final n in notes) (n, t.layoutNoteText(n))].where((r) => r.$2.isNotEmpty).toList();
+    return Card(
+      color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.5),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Icon(Icons.lightbulb_outline, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(child: Text(t.layoutNotesTitle, style: theme.textTheme.titleSmall)),
+              TextButton(onPressed: onHide, child: Text(t.layoutNotesClose)),
+            ]),
+            const SizedBox(height: 4),
+            for (final (note, text) in rows)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      note.code == 'unplaced' ? Icons.info_outline : Icons.check,
+                      size: 18,
+                      color: note.code == 'unplaced' ? StatusColours.warning : StatusColours.good,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(text)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Fit score and the checklist: problems first, then what is fine.
@@ -504,9 +845,10 @@ class _Advice extends StatelessWidget {
             if (!report.hasProblems)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(t.layoutAllGood, style: TextStyle(color: StatusColours.good, fontWeight: FontWeight.w600)),
+                child: Text(t.layoutAllGood, style: const TextStyle(color: StatusColours.good, fontWeight: FontWeight.w600)),
               ),
-            for (final c in ordered) _CheckRow(check: c, highlighted: mine.contains(c), onTap: c.items.isEmpty ? null : () => onSelect(c.items.first)),
+            for (final c in ordered)
+              _CheckRow(check: c, highlighted: mine.contains(c), onTap: c.items.isEmpty ? null : () => onSelect(c.items.first)),
           ],
         ),
       ),

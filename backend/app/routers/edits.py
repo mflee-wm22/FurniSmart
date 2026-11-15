@@ -4,20 +4,20 @@ from uuid import UUID
 
 from fastapi import APIRouter, Response
 
-from app.deps import DbDep
+from app.deps import DbDep, SettingsDep
 from app.schemas import (
-    DetectedFurniture, FurnitureAddRequest, FurnitureRelabelRequest, LayoutPlan,
-    LayoutSaveRequest, StyleChoiceRequest,
+    DetectedFurniture, FurnitureAddRequest, FurnitureRelabelRequest, LayoutSaveRequest, LayoutSaveResponse, StyleChoiceRequest,
 )
 from app.services import editing_service
 
 router = APIRouter(prefix="/v1/rooms", tags=["Editing"])
 
 
-@router.put("/{analysis_id}/layout", response_model=LayoutPlan)
-async def save_layout(analysis_id: UUID, body: LayoutSaveRequest, db: DbDep) -> LayoutPlan:
-    """Store the 2D layout as edited by the user."""
-    return await editing_service.save_layout(analysis_id=analysis_id, layout=body.layout, db=db)
+@router.put("/{analysis_id}/layout", response_model=LayoutSaveResponse)
+async def save_layout(analysis_id: UUID, body: LayoutSaveRequest, db: DbDep,
+                      settings: SettingsDep) -> LayoutSaveResponse:
+    """Store the 2D layout as edited by the user; returns it with the recomputed floor usage."""
+    return await editing_service.save_layout(analysis_id=analysis_id, layout=body.layout, db=db, settings=settings)
 
 
 @router.put("/{analysis_id}/style", status_code=204)
@@ -39,6 +39,13 @@ async def relabel_furniture(analysis_id: UUID, furniture_id: UUID, body: Furnitu
     """Correct the type of a detected item."""
     return await editing_service.relabel_furniture(
         analysis_id=analysis_id, furniture_id=furniture_id, class_name=body.class_name, db=db)
+
+
+@router.delete("/{analysis_id}/furniture", status_code=204)
+async def delete_all_furniture(analysis_id: UUID, db: DbDep) -> Response:
+    """The room is empty: remove every detected piece of furniture (doors and windows stay)."""
+    await editing_service.delete_all_furniture(analysis_id=analysis_id, db=db)
+    return Response(status_code=204)
 
 
 @router.delete("/{analysis_id}/furniture/{furniture_id}", status_code=204)

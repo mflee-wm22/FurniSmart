@@ -27,7 +27,9 @@ A new item fits when
 from dataclasses import dataclass, field
 from statistics import median
 
-from app.ai.furniture_classes import FURNITURE
+from app.ai.furniture_classes import (
+    FURNITURE, OPENING_SCALE_WIDTH_M, OPENING_WIDTH_RANGE_M, OPENINGS,
+)
 from app.ai.furniture_detection import Detection
 
 WALKWAY_M = 0.6
@@ -106,21 +108,40 @@ class LayoutItem:
 
 
 @dataclass(frozen=True)
+class Opening:
+    """A door or window on one of the four walls of the plan.
+    top/bottom run along x (top = the wall seen in the photo); left/right run along y.
+    offset_m is the distance from the wall's first corner (left for top/bottom, top for left/right)."""
+    kind: str                  # door | window
+    wall: str                  # top | bottom | left | right
+    offset_m: float
+    width_m: float
+
+
+@dataclass(frozen=True)
 class LayoutPlan:
     room_length_m: float       # along x
     room_width_m: float        # along y
     items: list[LayoutItem]
+    openings: list[Opening] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
 # Room size
 # ---------------------------------------------------------------------------
 
+def _reference_width_m(class_name: str) -> float | None:
+    """Real-world width of something whose width is fairly standard (a sofa, a door, ...)."""
+    if class_name in FURNITURE:
+        return FURNITURE[class_name].photo_width_m
+    return OPENING_SCALE_WIDTH_M.get(class_name)
+
+
 def estimate_room_size(detections: list[Detection], image_width: int) -> RoomSize:
     scales = [
-        FURNITURE[d.class_name].photo_width_m / d.bbox_width
+        ref / d.bbox_width
         for d in detections
-        if FURNITURE[d.class_name].photo_width_m and d.confidence_score >= SCALE_MIN_CONFIDENCE
+        if (ref := _reference_width_m(d.class_name)) and d.confidence_score >= SCALE_MIN_CONFIDENCE
         and d.bbox_width >= 20
     ]
     if not scales:
@@ -144,13 +165,19 @@ def resolve_room_size(length_m: float | None, width_m: float | None,
 
 def summarise_space(length_m: float, width_m: float, detections: list[Detection],
                     high_occupancy_threshold: float = 60.0) -> SpaceSummary:
+    occupied = sum(FURNITURE[d.class_name].area_m2 for d in detections if d.class_name in FURNITURE)
+    return summarise_area(occupied, length_m, width_m, high_occupancy_threshold)
+
+
+def summarise_area(occupied_m2: float, length_m: float, width_m: float,
+                   high_occupancy_threshold: float = 60.0) -> SpaceSummary:
+    """Floor usage for a given occupied area (also used when the user resizes pieces)."""
     area = length_m * width_m
-    occupied = sum(FURNITURE[d.class_name].area_m2 for d in detections)
-    occupancy = min(occupied / area * 100, 9999.99)  # capped to fit numeric(7,2)
+    occupancy = min(occupied_m2 / area * 100, 9999.99)  # capped to fit numeric(7,2)
     return SpaceSummary(
         room_area_m2=round(area, 2),
-        occupied_area_m2=round(occupied, 2),
-        remaining_area_m2=round(max(area - occupied, 0.0), 2),
+        occupied_area_m2=round(occupied_m2, 2),
+        remaining_area_m2=round(max(area - occupied_m2, 0.0), 2),
         occupancy_pct=round(occupancy, 2),
         high_occupancy=occupancy > high_occupancy_threshold,
     )
@@ -320,13 +347,58 @@ def _clamp_item(item: LayoutItem, length: float, width: float) -> LayoutItem:
     return LayoutItem(item.furniture_type, round(x, 2), round(y, 2), round(w, 2), round(d, 2), item.status)
 
 
+def build_openings(detections: list[Detection], image_width: int, room: RoomSize) -> list[Opening]:
+    """Doors and windows seen in the photo, placed on the walls of the plan.
+
+    The photo mostly shows the back wall, so a box in the middle of the picture goes on the
+    top wall at the same left-right position. A box cut off by the left or right picture edge
+    is on the left or right wall. Widths come from the box width relative to the picture,
+    clamped to realistic door and window sizes."""
+    L, W = room.length_m, room.width_m
+    found: list[Opening] = []
+    for d in sorted(detections, key=lambda d: -d.confidence_score):
+        if d.class_name not in OPENINGS:
+            continue
+        lo, hi = OPENING_WIDTH_RANGE_M[d.class_name]
+        cx = (d.bbox_x + d.bbox_width / 2) / max(image_width, 1)
+        if cx < 0.08 or cx > 0.92:
+            wall, run = ("left" if cx < 0.08 else "right"), W
+            centre = 0.4 * W
+        else:
+            wall, run = "top", L
+            centre = cx * L
+        width = min(max(d.bbox_width / max(image_width, 1) * L, lo), min(hi, run))
+        offset = min(max(centre - width / 2, 0.0), run - width)
+        candidate = Opening(d.class_name, wall, round(offset, 2), round(width, 2))
+        overlaps = any(o.wall == wall and o.offset_m < candidate.offset_m + candidate.width_m
+                       and candidate.offset_m < o.offset_m + o.width_m for o in found)
+        if not overlaps:
+            found.append(candidate)
+    return found
+
+
+def door_swing(o: Opening, length_m: float, width_m: float) -> tuple[float, float, float, float]:
+    """Floor area (x, y, w, d) that must stay clear in front of a door so it can open."""
+    w = o.width_m
+    if o.wall == "top":
+        return o.offset_m, 0.0, w, w
+    if o.wall == "bottom":
+        return o.offset_m, width_m - w, w, w
+    if o.wall == "left":
+        return 0.0, o.offset_m, w, w
+    return length_m - w, o.offset_m, w, w
+
+
 def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
-                 sizes: list[SizeSuggestion]) -> LayoutPlan:
+                 sizes: list[SizeSuggestion], openings: list[Opening] | None = None) -> LayoutPlan:
     """Place existing items where the photo shows them (left/centre/right along
     the back wall) and add the suggested items with simple interior rules."""
     L, W = room.length_m, room.width_m
     size_map = {s.furniture_type: s for s in sizes}
     placed: list[LayoutItem] = []
+    openings = openings or []
+    # The space in front of every door stays free, so nothing is planned where the door swings.
+    swings = [LayoutItem("door", *door_swing(o, L, W), "existing") for o in openings if o.kind == "door"]
 
     def try_place(item: LayoutItem) -> LayoutItem | None:
         item = _clamp_item(item, L, W)
@@ -339,7 +411,8 @@ def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
         for shift in [0.0] + [s * 0.1 * k for k in range(1, int(L * 10) + 1) for s in (1, -1)]:
             moved = _clamp_item(LayoutItem(item.furniture_type, item.x_m + shift, item.y_m,
                                            item.width_m, item.depth_m, item.status), L, W)
-            if not any(_overlaps(moved, p) for p in placed if p.furniture_type != "rug"):
+            if (not any(_overlaps(moved, p) for p in placed if p.furniture_type != "rug")
+                    and not any(_overlaps(moved, sw, gap=0.0) for sw in swings)):
                 placed.append(moved)
                 return moved
         return None
@@ -387,4 +460,4 @@ def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
         else:  # chairs, dining table, etc.
             try_place(LayoutItem(ftype, L / 2 - w / 2, W * 0.55, w, dep, "suggested"))
 
-    return LayoutPlan(round(L, 2), round(W, 2), placed)
+    return LayoutPlan(round(L, 2), round(W, 2), placed, list(openings))

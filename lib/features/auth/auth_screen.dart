@@ -76,7 +76,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(Icons.chair_outlined, size: 64, color: theme.colorScheme.primary),
+                      Center(
+                        child: Image.asset('assets/logo/logo.png', width: 96, height: 96, semanticLabel: t.appName),
+                      ),
                       const SizedBox(height: 8),
                       Text(t.appName, textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
                       Text(t.appTagline,

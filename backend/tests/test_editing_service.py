@@ -3,8 +3,9 @@ from uuid import uuid4
 
 import pytest
 
+from app.core.config import get_settings
 from app.core.errors import AppError, ErrorCode
-from app.schemas import FurnitureAddRequest, LayoutItem, LayoutPlan
+from app.schemas import FurnitureAddRequest, LayoutItem, LayoutOpening, LayoutPlan
 from app.services import editing_service
 
 
@@ -17,14 +18,16 @@ class FakeRepo:
             "detected_furniture": [{}] * furniture_count,
         }
         self.saved_layout = None
+        self.saved_summary = None
         self.inserted = None
         self.refreshed = 0
 
     async def get_analysis(self, db, analysis_id):
         return self.row
 
-    async def save_layout(self, db, analysis_id, layout):
+    async def save_layout(self, db, analysis_id, layout, summary):
         self.saved_layout = layout
+        self.saved_summary = summary
         return True
 
     async def insert_furniture(self, db, analysis_id, row):
@@ -47,12 +50,13 @@ def item(type_="sofa", x=1.0, y=0.0, w=2.1, d=0.9, status="existing"):
     return LayoutItem(furniture_type=type_, x_m=x, y_m=y, width_m=w, depth_m=d, status=status)
 
 
-def plan(items, length=5.0, width=4.0):
-    return LayoutPlan(room_length_m=length, room_width_m=width, items=items)
+def plan(items, length=5.0, width=4.0, openings=()):
+    return LayoutPlan(room_length_m=length, room_width_m=width, items=items, openings=list(openings))
 
 
 def save(layout):
-    return asyncio.run(editing_service.save_layout(analysis_id=uuid4(), layout=layout, db=None))
+    return asyncio.run(editing_service.save_layout(
+        analysis_id=uuid4(), layout=layout, db=None, settings=get_settings()))
 
 
 def code_of(exc: pytest.ExceptionInfo[AppError]) -> ErrorCode:
@@ -60,7 +64,7 @@ def code_of(exc: pytest.ExceptionInfo[AppError]) -> ErrorCode:
 
 
 def test_valid_layout_is_stored_as_given(repo):
-    result = save(plan([item(), item("coffee table", 1.5, 1.3, 1.1, 0.6, "suggested")]))
+    result = save(plan([item(), item("coffee table", 1.5, 1.3, 1.1, 0.6, "suggested")])).layout
     assert len(result.items) == 2
     assert repo.saved_layout["items"][1]["status"] == "suggested"
 
@@ -136,3 +140,55 @@ def test_photo_cannot_hold_unlimited_items(monkeypatch):
     monkeypatch.setattr(editing_service.repository, "get_analysis", fake.get_analysis)
     with pytest.raises(AppError):
         add()
+
+
+def test_floor_usage_is_recomputed_from_the_pieces_sizes(repo):
+    small = save(plan([item(w=2.0, d=1.0)]))      # 2 m2 in a 20 m2 room
+    assert small.space_summary.occupied_area_m2 == 2.0
+    assert small.space_summary.occupancy_pct == 10.0 and not small.space_summary.high_occupancy
+    big = save(plan([item(w=2.0, d=1.0), item("bed", 0, 1.5, 3.0, 2.5)]))  # a custom, larger bed
+    assert big.space_summary.occupied_area_m2 == 9.5
+    assert repo.saved_summary["occupied_area_m2"] == 9.5
+
+
+def test_rugs_do_not_use_floor_space(repo):
+    result = save(plan([item("rug", 0, 0, 2.0, 1.4)]))
+    assert result.space_summary.occupied_area_m2 == 0
+
+
+def test_tiny_pieces_are_refused(repo):
+    with pytest.raises(AppError):
+        save(plan([item(w=0.05, d=0.9)]))
+
+
+def opening(kind="door", wall="top", offset=1.0, width=0.9):
+    return LayoutOpening(kind=kind, wall=wall, offset_m=offset, width_m=width)
+
+
+def test_doors_and_windows_are_stored(repo):
+    save(plan([item()], openings=[opening(), opening("window", "left", 0.5, 1.5)]))
+    assert [o["kind"] for o in repo.saved_layout["openings"]] == ["door", "window"]
+
+
+@pytest.mark.parametrize("bad", [
+    opening(offset=4.5, width=0.9),               # sticks out past the end of a 5 m wall
+    opening(wall="left", offset=3.5, width=1.0),  # sticks out past the end of a 4 m wall
+    opening(width=0.2),                           # not a real door
+    opening(width=5.0),                           # wider than any window
+])
+def test_unrealistic_openings_are_refused(repo, bad):
+    with pytest.raises(AppError):
+        save(plan([item()], openings=[bad]))
+
+
+def test_too_many_openings_are_refused(repo):
+    with pytest.raises(AppError):
+        save(plan([item()], openings=[opening(offset=0.1 * i) for i in range(editing_service.MAX_OPENINGS + 1)]))
+
+
+def test_openings_can_be_added_but_surfaces_and_ignored_names_cannot(repo):
+    add(class_name="window")
+    with pytest.raises(AppError):
+        add(class_name="_surface")
+    with pytest.raises(AppError):
+        add(class_name="_ignore")

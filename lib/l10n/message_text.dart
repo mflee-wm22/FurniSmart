@@ -28,6 +28,8 @@ extension FurniSmartText on AppLocalizations {
         'refrigerator' => furnRefrigerator,
         'ottoman' => furnOttoman,
         'decor' => furnDecor,
+        'door' => furnDoor,
+        'window' => furnWindow,
         _ => className,
       };
 

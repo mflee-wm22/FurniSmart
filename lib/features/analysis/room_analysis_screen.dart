@@ -8,6 +8,7 @@ import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
 import '../../core/utils/colour_utils.dart';
 import '../../core/utils/image_pick.dart';
+import '../../data/furniture_types.dart';
 import '../../data/models/room_analysis.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/widgets/colour_palette.dart';
@@ -28,6 +29,7 @@ class RoomAnalysisScreen extends ConsumerStatefulWidget {
 
 class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
   PickedImage? _picked;
+  bool _emptyRoom = false;
   bool _busy = false;
 
   Future<void> _pick(ImageSource source) async {
@@ -44,9 +46,16 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
     if (img == null) return;
     setState(() => _busy = true);
     try {
-      final result = await ref.read(furniSmartRepositoryProvider).analyseRoom(img.bytes, filename: img.filename);
+      final result = await ref
+          .read(furniSmartRepositoryProvider)
+          .analyseRoom(img.bytes, filename: img.filename, emptyRoom: _emptyRoom);
       ref.read(currentAnalysisProvider.notifier).setAnalysis(result);
-      if (mounted) setState(() => _picked = null);
+      if (mounted) {
+        setState(() {
+          _picked = null;
+          _emptyRoom = false;
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
     } finally {
@@ -76,10 +85,24 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
                 borderRadius: BorderRadius.circular(12),
                 child: Image.memory(_picked!.bytes, fit: BoxFit.contain),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _emptyRoom,
+                onChanged: (v) => setState(() => _emptyRoom = v),
+                title: Text(t.analysisEmptySwitch),
+                subtitle: Text(t.analysisEmptySwitchHint),
+              ),
+              const SizedBox(height: 8),
               FilledButton.icon(onPressed: _analyse, icon: const Icon(Icons.auto_awesome), label: Text(t.analysisAnalyze)),
               const SizedBox(height: 8),
-              TextButton(onPressed: () => setState(() => _picked = null), child: Text(t.actionCancel)),
+              TextButton(
+                onPressed: () => setState(() {
+                  _picked = null;
+                  _emptyRoom = false;
+                }),
+                child: Text(t.actionCancel),
+              ),
             ] else if (current != null) ...[
               TapToZoom(
                 onOpen: () => showPhotoViewer(
@@ -95,7 +118,10 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
               if (current.analysis.isEmptyRoom)
                 WarningBanner(title: t.analysisEmptyTitle, message: t.analysisEmptyMessage)
               else ...[
-                Text(t.analysisDetected(current.analysis.detectedFurniture.length), style: theme.textTheme.titleSmall),
+                Text(
+                  t.analysisDetected(current.analysis.detectedFurniture.where((d) => !openingTypes.contains(d.className)).length),
+                  style: theme.textTheme.titleSmall,
+                ),
                 const SizedBox(height: 4),
                 Wrap(
                   spacing: 8,

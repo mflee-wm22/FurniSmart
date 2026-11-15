@@ -113,8 +113,72 @@ class DashedBorderPainter extends CustomPainter {
       old.colour != colour || old.dashed != dashed || old.width != width;
 }
 
+/// A door or window symbol on a wall: a door is a leaf, a window is a pane with two lines.
+class OpeningSymbol extends StatelessWidget {
+  const OpeningSymbol({super.key, required this.isDoor, required this.selected});
+
+  final bool isDoor;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final colour = isDoor ? const Color(0xFF8D6E63) : const Color(0xFF4FC3F7);
+    return Semantics(
+      label: isDoor ? t.furnDoor : t.furnWindow,
+      selected: selected,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: isDoor ? colour : colour.withValues(alpha: 0.55),
+          border: Border.all(color: selected ? scheme.primary : colour, width: selected ? 3 : 1.5),
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    );
+  }
+}
+
+/// The quarter circle a door sweeps when it opens. [hinge] is the corner of the swing box that
+/// the door turns around; the fill must stay free of furniture.
+class DoorSwingPainter extends CustomPainter {
+  DoorSwingPainter({required this.wall, required this.colour});
+
+  final String wall;
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.width;
+    // Hinge corner and the quadrant that opens into the room.
+    final (Offset hinge, double start) = switch (wall) {
+      'bottom' => (Offset(0, size.height), -math.pi / 2),
+      'right' => (Offset(size.width, 0), math.pi / 2),
+      _ => (Offset.zero, 0.0), // top and left
+    };
+    final path = Path()
+      ..moveTo(hinge.dx, hinge.dy)
+      ..arcTo(Rect.fromCircle(center: hinge, radius: r), start, math.pi / 2, false)
+      ..close();
+    canvas.drawPath(path, Paint()..color = colour.withValues(alpha: 0.14));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = colour.withValues(alpha: 0.55)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(DoorSwingPainter old) => old.wall != wall || old.colour != colour;
+}
+
 class PlanLegend extends StatelessWidget {
-  const PlanLegend({super.key});
+  const PlanLegend({super.key, this.showOpenings = false});
+
+  /// Add door and window to the legend (only when the plan has any).
+  final bool showOpenings;
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +191,10 @@ class PlanLegend extends StatelessWidget {
       children: [
         _swatch(context, scheme.primary, t.layoutExisting, dashed: false),
         _swatch(context, scheme.tertiary, t.layoutSuggested, dashed: true),
+        if (showOpenings) ...[
+          _swatch(context, const Color(0xFF8D6E63), t.furnDoor, dashed: false),
+          _swatch(context, const Color(0xFF4FC3F7), t.furnWindow, dashed: false),
+        ],
       ],
     );
   }

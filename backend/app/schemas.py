@@ -75,10 +75,19 @@ class LayoutItem(BaseModel):
     status: Literal["existing", "suggested"]
 
 
+class LayoutOpening(BaseModel):
+    """A door or window on a wall of the plan (see space_planning.Opening)."""
+    kind: Literal["door", "window"]
+    wall: Literal["top", "bottom", "left", "right"]
+    offset_m: float = Field(ge=0)
+    width_m: float = Field(gt=0, le=6)
+
+
 class LayoutPlan(BaseModel):
     room_length_m: float
     room_width_m: float
     items: list[LayoutItem]
+    openings: list[LayoutOpening] = []
 
 
 # --- Room analysis (UD1) ----------------------------------------------------
@@ -160,6 +169,11 @@ class RecommendationResponse(BaseModel):
 class LayoutSaveRequest(BaseModel):
     """The whole plan, as edited by the user (at most 40 pieces)."""
     layout: LayoutPlan
+
+
+class LayoutSaveResponse(BaseModel):
+    layout: LayoutPlan
+    space_summary: SpaceSummary  # recomputed from the pieces' (possibly resized) footprints
 
 
 class StyleChoiceRequest(BaseModel):

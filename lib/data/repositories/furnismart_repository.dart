@@ -18,12 +18,17 @@ class FurniSmartRepository {
   Future<void> wakeUpServer() => _api.wakeUp();
 
   // UD1 ----------------------------------------------------------------------
-  Future<RoomAnalysis> analyseRoom(Uint8List imageBytes, {required String filename, String? title}) async {
+  /// [emptyRoom]: the user says there is no furniture, so only doors and windows are looked for.
+  Future<RoomAnalysis> analyseRoom(Uint8List imageBytes,
+      {required String filename, String? title, bool emptyRoom = false}) async {
     final json = await _api.postImage(
       '/v1/rooms/analyze',
       bytes: imageBytes,
       filename: filename,
-      fields: {if (title != null && title.trim().isNotEmpty) 'title': title.trim()},
+      fields: {
+        if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+        if (emptyRoom) 'empty_room': 'true',
+      },
     );
     return RoomAnalysis.fromJson(json);
   }
@@ -48,9 +53,13 @@ class FurniSmartRepository {
       StyleRecommendation.fromJson(await _api.getJson('/v1/rooms/$analysisId/styles/$style'));
 
   // Editing (v1.2) -------------------------------------------------------------
-  Future<LayoutPlan> saveLayout(String analysisId, LayoutPlan plan) async {
+  /// Returns the stored plan and the floor usage recomputed from the pieces' sizes.
+  Future<(LayoutPlan, SpaceSummary)> saveLayout(String analysisId, LayoutPlan plan) async {
     final json = await _api.putJson('/v1/rooms/$analysisId/layout', {'layout': plan.toJson()});
-    return LayoutPlan.fromJson(json);
+    return (
+      LayoutPlan.fromJson(json['layout'] as Map<String, dynamic>),
+      SpaceSummary.fromJson(json['space_summary'] as Map<String, dynamic>),
+    );
   }
 
   /// `null` clears the choice.
@@ -79,6 +88,9 @@ class FurniSmartRepository {
 
   Future<void> deleteFurniture(String analysisId, String furnitureId) =>
       _api.delete('/v1/rooms/$analysisId/furniture/$furnitureId');
+
+  /// "This room is empty": removes every detected piece of furniture (doors and windows stay).
+  Future<void> deleteAllFurniture(String analysisId) => _api.delete('/v1/rooms/$analysisId/furniture');
 
   // UD3 ----------------------------------------------------------------------
   Future<CompatibilityResult> checkCompatibility(String analysisId, Uint8List imageBytes,

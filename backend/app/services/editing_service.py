@@ -7,17 +7,23 @@ to send sane numbers.
 
 from uuid import UUID
 
-from app.ai.furniture_classes import CLASS_NAMES, FURNITURE
+from app.ai.furniture_classes import FURNITURE, OPENINGS
+from app.ai.space_planning import summarise_area
+from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode
 from app.db import repository
 from app.db.supabase_rest import SupabaseRest
-from app.schemas import DetectedFurniture, FurnitureAddRequest, LayoutPlan
+from app.schemas import DetectedFurniture, FurnitureAddRequest, LayoutPlan, LayoutSaveResponse, SpaceSummary
 from app.services import mappers
 
 MAX_LAYOUT_ITEMS = 40
 MAX_FURNITURE_PER_PHOTO = 60
 TOLERANCE_M = 0.02          # rounding slack for coordinates sent by the app
 MIN_BOX_PX = 12
+MAX_OPENINGS = 12
+OPENING_WIDTH_LIMITS_M = (0.4, 4.0)
+MIN_PIECE_M = 0.1
+VALID_TYPES = frozenset(FURNITURE) | OPENINGS
 
 
 def _invalid(message: str) -> AppError:
@@ -25,11 +31,12 @@ def _invalid(message: str) -> AppError:
 
 
 def _check_class(name: str) -> None:
-    if name not in CLASS_NAMES:
+    if name not in VALID_TYPES:
         raise _invalid(f"Unknown furniture type: {name}")
 
 
-async def save_layout(*, analysis_id: UUID, layout: LayoutPlan, db: SupabaseRest) -> LayoutPlan:
+async def save_layout(*, analysis_id: UUID, layout: LayoutPlan, db: SupabaseRest,
+                      settings: Settings) -> LayoutSaveResponse:
     row = await repository.get_analysis(db, analysis_id)
     if row.get("room_length_m") is None:
         raise _invalid("Generate recommendations first.")
@@ -42,15 +49,30 @@ async def save_layout(*, analysis_id: UUID, layout: LayoutPlan, db: SupabaseRest
     for item in layout.items:
         if item.furniture_type not in FURNITURE:
             raise _invalid(f"Unknown furniture type: {item.furniture_type}")
+        if item.width_m < MIN_PIECE_M or item.depth_m < MIN_PIECE_M:
+            raise _invalid("A piece is too small.")
         if item.x_m < -TOLERANCE_M or item.y_m < -TOLERANCE_M:
             raise _invalid("A piece is outside the room.")
         if (item.x_m + item.width_m > layout.room_length_m + TOLERANCE_M
                 or item.y_m + item.depth_m > layout.room_width_m + TOLERANCE_M):
             raise _invalid("A piece is outside the room.")
 
-    if not await repository.save_layout(db, analysis_id, layout.model_dump(mode="json")):
+    if len(layout.openings) > MAX_OPENINGS:
+        raise _invalid("Too many doors and windows.")
+    for o in layout.openings:
+        wall_length = layout.room_length_m if o.wall in ("top", "bottom") else layout.room_width_m
+        if not OPENING_WIDTH_LIMITS_M[0] <= o.width_m <= OPENING_WIDTH_LIMITS_M[1]:
+            raise _invalid("A door or window has an unrealistic width.")
+        if o.offset_m + o.width_m > wall_length + TOLERANCE_M:
+            raise _invalid("A door or window is longer than its wall.")
+
+    # Resizing or removing pieces changes how full the room is, so keep that in step.
+    occupied = sum(i.width_m * i.depth_m for i in layout.items if i.furniture_type != "rug")
+    summary = summarise_area(occupied, layout.room_length_m, layout.room_width_m, settings.high_occupancy_threshold)
+    summary_payload = SpaceSummary(**summary.__dict__)
+    if not await repository.save_layout(db, analysis_id, layout.model_dump(mode="json"), summary_payload.model_dump()):
         raise AppError(ErrorCode.NOT_FOUND, 404)
-    return layout
+    return LayoutSaveResponse(layout=layout, space_summary=summary_payload)
 
 
 async def set_style(*, analysis_id: UUID, style: str | None, db: SupabaseRest) -> None:
@@ -88,6 +110,13 @@ async def relabel_furniture(*, analysis_id: UUID, furniture_id: UUID, class_name
         raise AppError(ErrorCode.NOT_FOUND, 404)
     await repository.refresh_after_furniture_change(db, analysis_id)
     return mappers.detection_schema(updated)
+
+
+async def delete_all_furniture(*, analysis_id: UUID, db: SupabaseRest) -> None:
+    """\"This room is empty\": the user clears every detection at once."""
+    await repository.get_analysis(db, analysis_id)  # NOT_FOUND if it is not theirs
+    await repository.delete_all_furniture(db, analysis_id)
+    await repository.refresh_after_furniture_change(db, analysis_id)
 
 
 async def delete_furniture(*, analysis_id: UUID, furniture_id: UUID, db: SupabaseRest) -> None:

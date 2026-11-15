@@ -2,7 +2,8 @@ import numpy as np
 
 from app.ai.furniture_detection import nms, postprocess
 
-NAMES = ["sofa", "chair", "bed", "lamp", "lamp", "rug"]  # two prompts share "lamp"
+NAMES = ["sofa", "chair", "bed", "lamp", "lamp", "rug", "window", "door", "_surface", "_surface", "_ignore"]
+SOFA, CHAIR, BED, LAMP_A, LAMP_B, RUG, WINDOW, DOOR, FLOOR, WALL, RADIATOR = range(11)  # two prompts share "lamp"
 
 
 def fake_output(boxes: list[tuple[float, float, float, float, int, float]], n: int = len(NAMES)) -> np.ndarray:
@@ -65,3 +66,42 @@ def test_maps_back_to_original_image_coordinates():
 
 def test_empty_room_returns_empty_list():
     assert run([(1, 1, 1, 1, 0, 0.1)]) == []
+
+
+# --- v1.3: surfaces, ignored objects, openings -------------------------------------
+
+def test_a_bed_that_is_really_the_floor_is_dropped():
+    # Empty room: the "bed" box has the same extent as the "floor" box (bed scores higher).
+    dets = run([(320, 480, 640, 320, BED, 0.5), (320, 480, 640, 318, FLOOR, 0.38)])
+    assert dets == []
+
+
+def test_furniture_standing_on_the_floor_is_kept():
+    # A sofa on the floor: the floor box is much bigger, so the IoU is small.
+    dets = run([(320, 400, 200, 100, SOFA, 0.8), (320, 480, 640, 320, FLOOR, 0.4)])
+    assert [d.class_name for d in dets] == ["sofa"]
+
+
+def test_ignored_objects_are_never_reported_and_cannot_steal_a_label():
+    # The radiator scores higher than "sofa" for the same box: it wins and is discarded.
+    boxes = [(320, 320, 100, 100, RADIATOR, 0.7)]
+    out = fake_output(boxes)
+    out[0, 4 + SOFA, 0] = 0.4
+    assert postprocess(out, 1.0, 0, 0, 640, 640, 0.25, 0.45, class_names=NAMES) == []
+
+
+def test_surfaces_are_never_reported():
+    assert run([(320, 480, 640, 320, FLOOR, 0.9), (320, 60, 640, 120, WALL, 0.9)]) == []
+
+
+def test_windows_and_doors_are_reported_as_openings_with_a_stricter_bar():
+    kept = run([(100, 200, 80, 200, WINDOW, 0.35), (500, 300, 90, 280, DOOR, 0.31)])
+    assert sorted(d.class_name for d in kept) == ["door", "window"]
+    # 0.27 is fine for furniture but not enough for an opening.
+    assert run([(100, 200, 80, 200, WINDOW, 0.27), (400, 400, 100, 100, CHAIR, 0.27)])[0].class_name == "chair"
+    assert [d.class_name for d in run([(100, 200, 80, 200, WINDOW, 0.27)])] == []
+
+
+def test_a_big_window_is_not_vetoed_by_the_wall_behind_it():
+    dets = run([(320, 200, 400, 300, WINDOW, 0.6), (320, 200, 402, 300, WALL, 0.4)])
+    assert [d.class_name for d in dets] == ["window"]

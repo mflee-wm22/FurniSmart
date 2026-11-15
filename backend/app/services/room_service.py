@@ -11,7 +11,7 @@ from fastapi import UploadFile
 from PIL import Image
 
 from app.ai import colour_extraction, colour_harmony, recolour, space_planning, styles
-from app.ai.furniture_classes import RECOLORABLE
+from app.ai.furniture_classes import FURNITURE, OPENINGS, RECOLORABLE
 from app.ai.furniture_detection import FurnitureDetector
 from app.ai.image_utils import decode_image
 from app.core.config import Settings
@@ -42,6 +42,7 @@ async def read_upload(file: UploadFile, max_bytes: int) -> bytes:
 async def analyse_room(
     *, file: UploadFile, title: str | None, user: CurrentUser, db: SupabaseRest,
     detector: FurnitureDetector, ai_slots: asyncio.Semaphore, settings: Settings,
+    empty_room: bool = False,
 ) -> RoomAnalysisResponse:
     data = await read_upload(file, settings.max_upload_bytes)
 
@@ -52,6 +53,9 @@ async def analyse_room(
             asyncio.to_thread(colour_extraction.extract_dominant_colours, decoded.image),
             asyncio.to_thread(detector.detect, decoded.image),
         )
+        if empty_room:
+            # The user says the room is empty: keep doors and windows, drop any furniture claim.
+            detections = [d for d in detections if d.class_name in OPENINGS]
         boxes = [(d.bbox_x, d.bbox_y, d.bbox_width, d.bbox_height) for d in detections]
         wall, floor = await asyncio.to_thread(colour_extraction.extract_surface_colours, decoded.image, boxes)
 
@@ -86,15 +90,19 @@ async def generate_recommendations(
 ) -> RecommendationResponse:
     row = await repository.get_analysis(db, analysis_id)
     colours = [mappers.colour_from_row(c) for c in row.get("dominant_colours") or []]
-    detections = [mappers.detection_from_row(d) for d in row.get("detected_furniture") or []]
+    seen = [mappers.detection_from_row(d) for d in row.get("detected_furniture") or []]
+    detections = [d for d in seen if d.class_name in FURNITURE]      # furniture only
+    opening_boxes = [d for d in seen if d.class_name in OPENINGS]    # doors and windows
     image_width = row["image_width"]
 
-    room = space_planning.resolve_room_size(length_m, width_m, detections, image_width)
+    # A door is a scale reference too, so the estimate looks at both.
+    room = space_planning.resolve_room_size(length_m, width_m, seen, image_width)
     summary = space_planning.summarise_space(room.length_m, room.width_m, detections,
                                              settings.high_occupancy_threshold)
     sizes = space_planning.suggest_sizes(room.length_m, room.width_m, detections, summary)
     arrangement = space_planning.suggest_arrangement(detections, image_width, summary)
-    layout = space_planning.build_layout(room, detections, image_width, sizes)
+    openings = space_planning.build_openings(opening_boxes, image_width, room)
+    layout = space_planning.build_layout(room, detections, image_width, sizes, openings)
     recs = colour_harmony.recommend_colours(colours)
 
     response = RecommendationResponse(

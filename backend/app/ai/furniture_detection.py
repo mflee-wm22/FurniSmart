@@ -14,8 +14,12 @@ Pipeline (same as the RSW3 pseudocode, plus two de-duplication steps):
     4. class-aware NMS (prompts that share an app name, e.g. "floor lamp" and
        "table lamp", count as one class)
     5. drop boxes mostly contained in a bigger box of the same class
-    6. class-agnostic NMS at a high IoU, so one object is not reported as two
+    6. surface veto: a furniture box matching a floor/wall/ceiling box is that surface
+       (this is what stops an empty room's floor being reported as a "bed")
+    7. class-agnostic NMS at a high IoU, so one object is not reported as two
        different furniture types
+Objects the model confuses with furniture (radiator, air conditioner, ...) have their
+own prompts and are discarded in step 3.
 """
 
 import logging
@@ -26,7 +30,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from app.ai.furniture_classes import CLASS_NAMES
+from app.ai.furniture_classes import CLASS_NAMES, IGNORED, OPENINGS, SURFACE
 from app.core.errors import AppError, ErrorCode
 
 logger = logging.getLogger(__name__)
@@ -36,6 +40,9 @@ LETTERBOX_FILL = 114
 CONTAINED_RATIO = 0.8    # step 5: share of the smaller box inside the bigger one
 CROSS_CLASS_IOU = 0.7    # step 6
 MAX_DETECTIONS = 30
+SURFACE_MIN_CONFIDENCE = 0.2   # surfaces only exist to veto look-alike furniture boxes
+OPENING_MIN_CONFIDENCE = 0.3   # doors and windows are drawn on the plan: be stricter than for furniture
+SURFACE_VETO_IOU = 0.6         # a furniture box this close to a floor/wall/ceiling box is the surface
 
 
 @dataclass(frozen=True)
@@ -170,14 +177,19 @@ def postprocess(
     class_scores = preds[:, 4:]
     prompt_ids = np.argmax(class_scores, axis=1)
     confidences = class_scores[np.arange(len(prompt_ids)), prompt_ids]
+    all_names = np.array(class_names)[prompt_ids]
 
-    mask = confidences >= conf_threshold     # step 3
+    # Step 3: confidence, with a stricter bar for openings and a lower one for surfaces.
+    minimum = np.full(len(confidences), conf_threshold, dtype=np.float64)
+    minimum[all_names == SURFACE] = min(SURFACE_MIN_CONFIDENCE, conf_threshold)
+    minimum[np.isin(all_names, list(OPENINGS))] = max(conf_threshold, OPENING_MIN_CONFIDENCE)
+    mask = (confidences >= minimum) & (all_names != IGNORED)
     if not mask.any():
         return []                            # empty room
 
     boxes_cxcywh = preds[mask, :4]
     confidences = confidences[mask]
-    names = np.array(class_names)[prompt_ids[mask]]
+    names = all_names[mask]
 
     # Back to original-image pixel coordinates.
     xy1 = (boxes_cxcywh[:, :2] - boxes_cxcywh[:, 2:] / 2 - [pad_x, pad_y]) / scale
@@ -187,6 +199,8 @@ def postprocess(
     boxes[:, [1, 3]] = boxes[:, [1, 3]].clip(0, orig_h)
     valid = (boxes[:, 2] - boxes[:, 0] >= 1) & (boxes[:, 3] - boxes[:, 1] >= 1)
     boxes, confidences, names = boxes[valid], confidences[valid], names[valid]
+    if not len(names):
+        return []
 
     kept: list[int] = []
     for name in np.unique(names):            # steps 4-5, per app class
@@ -194,7 +208,21 @@ def postprocess(
         after_nms = idx[nms(boxes[idx], confidences[idx], iou_threshold)]
         kept.extend(after_nms[_drop_contained(boxes[after_nms], confidences[after_nms])])
     kept_arr = np.array(kept, dtype=int)
-    final = kept_arr[nms(boxes[kept_arr], confidences[kept_arr], CROSS_CLASS_IOU)]  # step 6
+
+    # Step 6: surface veto (before the cross-class NMS, which would let the higher score win).
+    is_surface = names[kept_arr] == SURFACE
+    surfaces, candidates = kept_arr[is_surface], kept_arr[~is_surface]
+    if surfaces.size and candidates.size:
+        keep = np.ones(candidates.size, dtype=bool)
+        for k, c in enumerate(candidates):
+            if names[c] in OPENINGS:
+                continue                      # a window may be as big as a wall section
+            if iou(boxes[c], boxes[surfaces]).max() >= SURFACE_VETO_IOU:
+                keep[k] = False
+        candidates = candidates[keep]
+    if not candidates.size:
+        return []
+    final = candidates[nms(boxes[candidates], confidences[candidates], CROSS_CLASS_IOU)]  # step 7
 
     detections = [
         Detection(

@@ -535,5 +535,148 @@
   "zoomTooltip": "Tap to enlarge",
   "recRegenerateConfirmTitle": "Regenerate recommendations?",
   "recRegenerateConfirmMessage": "Regenerating replaces the changes you made to the layout.",
-  "historyLayoutEdited": "layout edited"
+  "historyLayoutEdited": "layout edited",
+  "furnDoor": "door",
+  "furnWindow": "window",
+  "chkDoorBlocked": "The {item} blocks the door. Keep the space in front of it clear so it can open.",
+  "@chkDoorBlocked": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "chkDoorOk": "The space in front of the door is clear.",
+  "chkWindowBlocked": "The {item} stands in front of the window and blocks the light.",
+  "@chkWindowBlocked": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "chkWindowOk": "Nothing tall blocks the windows.",
+  "layoutArrange": "Arrange for me",
+  "layoutArrangeHint": "Places every piece by interior-design rules and explains each choice. You can undo it.",
+  "layoutNotesTitle": "Why it is arranged this way",
+  "layoutNotesClose": "Hide",
+  "wallTop": "the wall in your photo",
+  "wallBottom": "the wall behind the camera",
+  "wallLeft": "the left wall",
+  "wallRight": "the right wall",
+  "noteBedWall": "The bed's head is against {wall}: a wall without a door, with room to walk round the foot.",
+  "@noteBedWall": {
+    "placeholders": {
+      "wall": {
+        "type": "String"
+      }
+    }
+  },
+  "noteSofaWall": "The sofa is against {wall}: the longest wall that has no door.",
+  "@noteSofaWall": {
+    "placeholders": {
+      "wall": {
+        "type": "String"
+      }
+    }
+  },
+  "noteTvOpposite": "The TV stand faces the sofa, {distance} m away: comfortable for watching.",
+  "@noteTvOpposite": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "noteStorageWall": "The {item} is against {wall}, away from the windows and the door.",
+  "@noteStorageWall": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "wall": {
+        "type": "String"
+      }
+    }
+  },
+  "noteDeskWindow": "The desk is by the window on {wall}, so daylight comes from the side.",
+  "@noteDeskWindow": {
+    "placeholders": {
+      "wall": {
+        "type": "String"
+      }
+    }
+  },
+  "noteDeskWall": "The desk is against {wall}.",
+  "@noteDeskWall": {
+    "placeholders": {
+      "wall": {
+        "type": "String"
+      }
+    }
+  },
+  "noteDeskChair": "The desk chair is right in front of the desk.",
+  "noteDiningSpace": "The dining table is in open floor with {clear} cm around it, so chairs can be pulled out.",
+  "@noteDiningSpace": {
+    "placeholders": {
+      "clear": {
+        "type": "String"
+      }
+    }
+  },
+  "noteCoffeeFront": "The coffee table is {gap} cm in front of the sofa, within easy reach.",
+  "@noteCoffeeFront": {
+    "placeholders": {
+      "gap": {
+        "type": "String"
+      }
+    }
+  },
+  "noteArmchairSide": "The armchair is beside the coffee table, so you can talk and still see the TV.",
+  "noteSideTableBeside": "The side table is at the end of the seat or bed, within arm's reach.",
+  "noteLampBeside": "The lamp is next to where you sit or sleep.",
+  "noteRugUnder": "The rug lies under the seating area to tie it together.",
+  "noteDoorClear": "The floor in front of every door is kept free so the door can open.",
+  "noteWindowFree": "Nothing tall stands in front of a window.",
+  "noteUnplaced": "There was no room for the {item}. Try a smaller size or leave it out.",
+  "@noteUnplaced": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "layoutAddDoor": "Add door",
+  "layoutAddWindow": "Add window",
+  "layoutNextWall": "Move to next wall",
+  "layoutSize": "Size",
+  "layoutSizeTitle": "Size of the {item}",
+  "@layoutSizeTitle": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "layoutSizeWidth": "Width (cm)",
+  "layoutSizeDepth": "Depth (cm)",
+  "layoutSizeLength": "Length (cm)",
+  "layoutSizeHint": "Measure your own piece and enter its real size.",
+  "layoutSizeError": "Enter a number between {min} and {max} cm.",
+  "@layoutSizeError": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "layoutSizeTooBig": "This does not fit in the room.",
+  "analysisEmptySwitch": "The room is empty",
+  "analysisEmptySwitchHint": "Skip furniture detection. Doors and windows are still looked for.",
+  "detRemoveAll": "This room is empty",
+  "detRemoveAllTitle": "Remove all furniture?",
+  "detRemoveAllMessage": "Every detected piece of furniture is removed. Doors and windows stay."
 }

@@ -167,6 +167,9 @@ void main() {
     await tester.tap(find.text('Add a piece'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('armchair'));
+    await tester.pumpAndSettle();
+    expect(find.text('Size of the armchair'), findsOneWidget, reason: 'the real size is asked for');
+    await tester.tap(find.text('Save')); // keep the catalogue size
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
 
@@ -238,5 +241,178 @@ void main() {
     await _pump(tester, _Harness(), edited: true);
     expect(find.text('Back to suggested layout'), findsOneWidget);
     expect(find.text('Edited by you'), findsOneWidget);
+  });
+
+  // --- v1.3: custom sizes, doors and windows, arrange for me ----------------------------
+
+  LayoutPlan messy() => LayoutPlan(roomLengthM: 5, roomWidthM: 4, items: [
+        _item('sofa', 1, 1, 2.1, 0.9),
+        _item('coffee table', 1.5, 1.2, 1.1, 0.6),
+        _item('tv stand', 1.2, 1.0, 1.6, 0.45),
+        _item('armchair', 1.8, 1.0, 0.85, 0.85),
+      ]);
+
+  Finder field(int index) => find.byType(TextFormField).at(index);
+
+  testWidgets('a custom size can be entered when adding a piece', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    await tester.tap(find.text('Add a piece'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('side table'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field(0), '70');
+    await tester.enterText(field(1), '45');
+    await tester.tap(find.text('Save'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    final added = h.saved.last.items.last;
+    expect((added.widthM, added.depthM), (0.7, 0.45));
+  });
+
+  testWidgets('sizes that make no sense are refused with the allowed range', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    await tester.tap(find.text('Add a piece'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('side table'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(field(0), '900'); // wider than the 5 m room
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a number between 10 and 500 cm.'), findsOneWidget);
+
+    await tester.enterText(field(0), 'abc');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Enter a number between'), findsOneWidget);
+    expect(h.saved, isEmpty);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    expect(h.saved, isEmpty, reason: 'cancel adds nothing');
+  });
+
+  testWidgets('resizing a selected piece keeps it inside the room', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h, plan: LayoutPlan(roomLengthM: 5, roomWidthM: 4, items: [_item('bookshelf', 4.0, 0, 0.9, 0.35)]));
+    await tester.tap(_piece('bookshelf'));
+    await tester.pump();
+    await tester.tap(find.text('Size'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field(0), '200'); // wider: 4.0 + 2.0 would leave the room
+    await tester.enterText(field(1), '40');
+    await tester.tap(find.text('Save'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    final shelf = h.saved.last.items.single;
+    expect((shelf.widthM, shelf.depthM), (2.0, 0.4));
+    expect(shelf.xM + shelf.widthM, lessThanOrEqualTo(5.0 + 1e-9));
+  });
+
+  testWidgets('"Arrange for me" removes the clutter, explains itself, and can be undone', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h, plan: messy());
+    expect(find.textContaining('overlap'), findsWidgets);
+
+    await tester.tap(find.text('Arrange for me'));
+    await tester.pump();
+    expect(find.text('Why it is arranged this way'), findsOneWidget);
+    expect(find.textContaining('The sofa is against'), findsOneWidget);
+    expect(find.textContaining('overlap'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(h.saved, isNotEmpty, reason: 'the arrangement is saved like any edit');
+
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(find.text('Why it is arranged this way'), findsNothing);
+    expect(find.textContaining('overlap'), findsWidgets, reason: 'back to the messy plan');
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a manual change hides the explanation, which no longer applies', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h, plan: messy());
+    await tester.tap(find.text('Arrange for me'));
+    await tester.pump();
+    expect(find.text('Why it is arranged this way'), findsOneWidget);
+    await tester.tap(find.text('Flip left ↔ right'));
+    await tester.pump();
+    expect(find.text('Why it is arranged this way'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('doors and windows can be added, are drawn, and are saved with the plan', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    expect(find.byType(OpeningSymbol), findsNothing, reason: 'no door or window: nothing is drawn');
+
+    await tester.tap(find.text('Add door'));
+    await tester.pump();
+    await tester.tap(find.text('Add window'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.byType(OpeningSymbol), findsNWidgets(2));
+    final openings = h.saved.last.openings;
+    expect(openings.map((o) => o.kind), ['door', 'window']);
+    expect(openings.every((o) => o.wall == 'top'), isTrue);
+    expect(openings[0].offsetM + openings[0].widthM <= openings[1].offsetM + 1e-9 ||
+        openings[1].offsetM + openings[1].widthM <= openings[0].offsetM + 1e-9, isTrue,
+        reason: 'the window must not sit on top of the door');
+  });
+
+  testWidgets('a door can be dragged along its wall and moved to the next wall', (tester) async {
+    final h = _Harness();
+    final plan = LayoutPlan(
+      roomLengthM: 5,
+      roomWidthM: 4,
+      items: [_item('sofa', 1.5, 3.0, 2.1, 0.9)],
+      openings: const [LayoutOpening(kind: 'door', wall: 'top', offsetM: 0.5, widthM: 0.9)],
+    );
+    await _pump(tester, h, plan: plan);
+    final symbol = find.byType(OpeningSymbol);
+    final pxPerMetre = _scale(tester, 'sofa', 2.1);
+
+    await tester.drag(symbol, Offset(1.5 * pxPerMetre, 0));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(h.saved.last.openings.single.offsetM, greaterThan(1.0));
+    expect(h.saved.last.openings.single.wall, 'top');
+
+    await tester.tap(symbol);
+    await tester.pump();
+    await tester.tap(find.text('Move to next wall'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(h.saved.last.openings.single.wall, 'right');
+  });
+
+  testWidgets('furniture in front of a door is called out', (tester) async {
+    final h = _Harness();
+    await _pump(
+      tester,
+      h,
+      plan: LayoutPlan(
+        roomLengthM: 5,
+        roomWidthM: 4,
+        items: [_item('sofa', 0.5, 0.1, 2.1, 0.9)],
+        openings: const [LayoutOpening(kind: 'door', wall: 'top', offsetM: 0.8, widthM: 0.9)],
+      ),
+    );
+    expect(find.textContaining('blocks the door'), findsOneWidget);
+    expect(find.textContaining('space in front of the door is clear'), findsNothing);
+  });
+
+  testWidgets('a door and window are listed in the legend only when there are some', (tester) async {
+    await _pump(tester, _Harness());
+    expect(find.text('door'), findsNothing);
+    await tester.tap(find.text('Add door'));
+    await tester.pump();
+    expect(find.text('door'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
   });
 }

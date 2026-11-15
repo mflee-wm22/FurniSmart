@@ -26,10 +26,12 @@ async def analyze_room(
     background: BackgroundTasks,
     image: Annotated[UploadFile, File(description="Room photo, JPG or PNG")],
     title: Annotated[str | None, Form(max_length=100)] = None,
+    empty_room: Annotated[bool, Form(description="The room has no furniture: skip furniture detection")] = False,
 ) -> RoomAnalysisResponse:
     """FR1, FR2, FR4: extract dominant colours and detect furniture (stored as a draft)."""
     result = await room_service.analyse_room(
         file=image, title=title, user=user, db=db, detector=detector, ai_slots=ai_slots, settings=settings,
+        empty_room=empty_room,
     )
     background.add_task(room_service.cleanup_stale_drafts, db)
     return result

@@ -23,4 +23,9 @@ const detectableFurniture = <String>[
   'mirror',
   'refrigerator',
   'ottoman',
+  'window',
+  'door',
 ];
+
+/// Doors and windows: drawn on the 2D plan, never counted as furniture.
+const openingTypes = <String>{'window', 'door'};

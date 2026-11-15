@@ -154,27 +154,82 @@ class LayoutItem {
   final bool suggested;
 }
 
+/// A door or window on a wall of the plan.
+class LayoutOpening {
+  const LayoutOpening({required this.kind, required this.wall, required this.offsetM, required this.widthM});
+
+  factory LayoutOpening.fromJson(Map<String, dynamic> j) => LayoutOpening(
+        kind: j['kind'] as String,
+        wall: j['wall'] as String,
+        offsetM: _d(j['offset_m']),
+        widthM: _d(j['width_m']),
+      );
+
+  /// "door" or "window".
+  final String kind;
+
+  /// "top" (the wall seen in the photo), "right", "bottom" or "left".
+  final String wall;
+
+  /// Distance from the wall's first corner (left for top/bottom, top for left/right).
+  final double offsetM;
+  final double widthM;
+
+  bool get isDoor => kind == 'door';
+
+  LayoutOpening copyWith({String? wall, double? offsetM, double? widthM}) => LayoutOpening(
+        kind: kind,
+        wall: wall ?? this.wall,
+        offsetM: offsetM ?? this.offsetM,
+        widthM: widthM ?? this.widthM,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'kind': kind,
+        'wall': wall,
+        'offset_m': double.parse(offsetM.toStringAsFixed(3)),
+        'width_m': double.parse(widthM.toStringAsFixed(3)),
+      };
+}
+
 class LayoutPlan {
-  const LayoutPlan({required this.roomLengthM, required this.roomWidthM, required this.items});
+  const LayoutPlan({
+    required this.roomLengthM,
+    required this.roomWidthM,
+    required this.items,
+    this.openings = const [],
+  });
 
   factory LayoutPlan.fromJson(Map<String, dynamic> j) => LayoutPlan(
         roomLengthM: _d(j['room_length_m']),
         roomWidthM: _d(j['room_width_m']),
         items: (j['items'] as List).map((e) => LayoutItem.fromJson(e as Map<String, dynamic>)).toList(),
+        openings: ((j['openings'] as List?) ?? const [])
+            .map((e) => LayoutOpening.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 
   Map<String, dynamic> toJson() => {
         'room_length_m': roomLengthM,
         'room_width_m': roomWidthM,
         'items': [for (final i in items) i.toJson()],
+        'openings': [for (final o in openings) o.toJson()],
       };
 
+  /// Same room and openings, other pieces.
   LayoutPlan withItems(List<LayoutItem> newItems) =>
-      LayoutPlan(roomLengthM: roomLengthM, roomWidthM: roomWidthM, items: newItems);
+      LayoutPlan(roomLengthM: roomLengthM, roomWidthM: roomWidthM, items: newItems, openings: openings);
+
+  /// Same room and pieces, other doors and windows.
+  LayoutPlan withOpenings(List<LayoutOpening> newOpenings) =>
+      LayoutPlan(roomLengthM: roomLengthM, roomWidthM: roomWidthM, items: items, openings: newOpenings);
 
   final double roomLengthM;
   final double roomWidthM;
   final List<LayoutItem> items;
+
+  /// Doors and windows seen in the photo or added by the user. Empty = none are drawn.
+  final List<LayoutOpening> openings;
 }
 
 class Recommendations {
@@ -191,12 +246,12 @@ class Recommendations {
     this.layoutEdited = false,
   });
 
-  Recommendations withLayout(LayoutPlan plan, {required bool edited}) => Recommendations(
+  Recommendations withLayout(LayoutPlan plan, {required bool edited, SpaceSummary? summary}) => Recommendations(
         analysisId: analysisId,
         roomLengthM: roomLengthM,
         roomWidthM: roomWidthM,
         dimensionsEstimated: dimensionsEstimated,
-        spaceSummary: spaceSummary,
+        spaceSummary: summary ?? spaceSummary,
         colourRecommendations: colourRecommendations,
         arrangementSuggestions: arrangementSuggestions,
         sizeSuggestions: sizeSuggestions,

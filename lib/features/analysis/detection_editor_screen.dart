@@ -80,6 +80,16 @@ class _DetectionEditorScreenState extends ConsumerState<DetectionEditorScreen> {
     await _run(() => ref.read(currentAnalysisProvider.notifier).relabelFurniture(item.id, type), done: t.detUpdated);
   }
 
+  /// "This room is empty": the detector hallucinated furniture, remove all of it at once.
+  Future<void> _removeAll() async {
+    final t = context.l10n;
+    final ok = await confirmDialog(context,
+        title: t.detRemoveAllTitle, message: t.detRemoveAllMessage, confirmLabel: t.detDelete);
+    if (!ok || !mounted) return;
+    setState(() => _selectedId = null);
+    await _run(ref.read(currentAnalysisProvider.notifier).deleteAllFurniture, done: t.detRemoved);
+  }
+
   Future<void> _delete(DetectedFurniture item) async {
     final t = context.l10n;
     if (_selectedId == item.id) setState(() => _selectedId = null);
@@ -167,6 +177,13 @@ class _DetectionEditorScreenState extends ConsumerState<DetectionEditorScreen> {
                         _selectedId = null;
                       }),
                     ),
+                    const SizedBox(width: 8),
+                    if (analysis.detectedFurniture.any((d) => !openingTypes.contains(d.className)))
+                      ActionChip(
+                        avatar: const Icon(Icons.layers_clear_outlined, size: 18),
+                        label: Text(t.detRemoveAll),
+                        onPressed: _busy ? null : _removeAll,
+                      ),
                     const Spacer(),
                     IconButton(
                       tooltip: t.zoomTooltip,

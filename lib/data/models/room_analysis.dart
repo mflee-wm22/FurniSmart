@@ -2,6 +2,8 @@
 /// Field names mirror backend/app/schemas.py exactly.
 library;
 
+import '../furniture_types.dart';
+
 double _d(Object? v) => (v as num).toDouble();
 
 DominantColour? _colourOrNull(Object? v) =>
@@ -176,7 +178,8 @@ class RoomAnalysis {
       imageUrl: imageUrl,
       imageWidth: imageWidth,
       imageHeight: imageHeight,
-      isEmptyRoom: detectedFurniture == null ? isEmptyRoom : furniture.isEmpty,
+      // Doors and windows are not furniture.
+      isEmptyRoom: detectedFurniture == null ? isEmptyRoom : furniture.every((f) => openingTypes.contains(f.className)),
       isSaved: isSaved ?? this.isSaved,
       dominantColours: dominantColours,
       wallColour: wallColour,

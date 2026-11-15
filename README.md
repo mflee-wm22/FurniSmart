@@ -22,7 +22,10 @@ Supabase, so the database itself blocks any access to another user's data.
 | Room analysis | 3-5 dominant colours, wall and floor colour, furniture detection (20 types) |
 | Recommendations | Colour harmony, size suggestions, arrangement tips. Room size optional (estimated from the photo) |
 | 2D layout plan | Top-down plan: furniture already in the room + suggested new pieces |
-| Layout editor | Drag, rotate, add, remove, flip left/right, undo. Live fit score and checklist (overlaps, walkways, TV distance, coffee table reach, ...). Saved automatically |
+| Arrange for me | Places every piece by interior-design rules (see "Layout rules" below) and explains each choice; can be undone |
+| Layout editor | Drag, rotate, resize (real size in cm), add, remove, flip left/right, undo. Live fit score and checklist (overlaps, walkways, TV distance, coffee table reach, door swing, windows, ...). Saved automatically |
+| Doors and windows | Detected in the photo and drawn on the plan (with the door's swing area); added, moved, resized or removed by hand. Nothing is drawn if there are none |
+| Empty-room switch | "The room is empty" at upload skips furniture detection; "This room is empty" in Fix detections clears false detections at once |
 | Fix detections | Change a wrong type, remove a wrong box, or draw a box around a missed item; recommendations can then be updated |
 | Photo zoom | Tap a photo to pinch-zoom it; boxes can be hidden |
 | Style presets | MUJI, Nordic, Modern, Industrial, Cream: match score + a colour for each furniture piece |
@@ -68,6 +71,8 @@ FurniSmart/
 │  │  ├─ services/                Business logic per module
 │  │  └─ routers/                 rooms.py, edits.py, compatibility.py, history.py, profile.py
 │  │     (services/editing_service.py validates layout, style and detection edits)
+├─ tool/make_logo.py              Draws the app icon (assets/logo/); then `dart run flutter_launcher_icons`
+├─ assets/logo/                   app_icon.png, app_icon_foreground.png, logo.png
 │  └─ tests/                      Unit tests for every algorithm
 ├─ lib/
 │  ├─ main.dart                   Loads .env + settings, initialises Supabase, runs app
@@ -76,7 +81,8 @@ FurniSmart/
 │  ├─ data/                       models/ (JSON), repositories/ (auth + backend)
 │  ├─ l10n/                       app_en/ms/zh/zh_Hant.arb, message_text.dart (codes → text)
 │  ├─ features/                   auth, analysis (+ detection editor), recommendations, compatibility, history, settings
-│  │  └─ recommendations/layout/  layout_checker.dart (the rules), layout_editor.dart (drag UI), piece_catalog.dart, ...
+│  │  └─ recommendations/layout/  layout_checker.dart (judges a plan), layout_planner.dart (Arrange for me),
+│  │                              layout_editor.dart (drag UI), geometry.dart (walls, doors), piece_catalog.dart, ...
 │  └─ shared/widgets/             palette, detection overlay, banners, save button
 └─ test/                          Validator, translation and JSON contract tests
 ```
@@ -93,6 +99,9 @@ FurniSmart/
 | Add a new advice message                     | Code in `backend/app/ai/space_planning.py`, text in `lib/l10n/message_text.dart` + `.arb` |
 | Add or change a style preset                 | `backend/app/ai/styles.py` + `styleXxx` keys in `.arb`   |
 | Add a furniture type                         | `backend/app/ai/furniture_classes.py`, re-export the model, add a `furnXxx` key |
+| Change how "Arrange for me" places pieces    | `layout/layout_planner.dart` (one handler per furniture type), its texts in `layout_note_text.dart` + `noteXxx` keys in `.arb`, test in `test/layout_planner_test.dart` |
+| Detect another object, or stop a false positive | `backend/app/ai/furniture_classes.py` (furniture / openings / surfaces / ignored prompt lists), re-export the model |
+| Change the app icon                          | `tool/make_logo.py`, then `dart run flutter_launcher_icons` |
 | Change a layout rule (e.g. TV distance)      | `LayoutRules` in `layout/layout_checker.dart`, its text in `layout_check_text.dart` + `chkXxx` keys in `.arb`, test in `test/layout_checker_test.dart` |
 | Change a furniture size                      | `backend/app/ai/furniture_classes.py` **and** `layout/piece_catalog.dart` (a test fails if they differ) |
 | Add a screen                                 | `lib/features/<name>/`, path in `lib/app/routes.dart`   |
@@ -104,15 +113,16 @@ All endpoints except `/health` need `Authorization: Bearer <Supabase access toke
 | Method | Path                                   | Purpose                                   |
 |--------|----------------------------------------|-------------------------------------------|
 | GET    | `/health`                              | Health check / wake up free instance      |
-| POST   | `/v1/rooms/analyze`                    | Room photo → colours, wall/floor, furniture (draft) |
+| POST   | `/v1/rooms/analyze`                    | Room photo → colours, wall/floor, furniture, doors, windows (draft). Optional form field `empty_room=true` |
 | POST   | `/v1/rooms/{id}/recommendations`       | Optional room size → colours, sizes, tips, 2D layout |
 | POST   | `/v1/rooms/{id}/recolour`              | Repaint one detected item (returns JPEG)  |
 | GET    | `/v1/rooms/{id}/styles`                | Style match scores + wall/floor colours   |
 | GET    | `/v1/rooms/{id}/styles/{style}`        | Colour per furniture for one style        |
-| PUT    | `/v1/rooms/{id}/layout`                | Save the layout as edited by the user (validated) |
+| PUT    | `/v1/rooms/{id}/layout`                | Save the layout (pieces, doors, windows; validated). Returns it with floor usage recomputed from the pieces' sizes |
 | PUT    | `/v1/rooms/{id}/style`                 | Remember the chosen style (null clears)   |
 | POST   | `/v1/rooms/{id}/furniture`             | Add a missed item (box drawn by the user) |
 | PATCH / DELETE | `/v1/rooms/{id}/furniture/{fid}` | Change the type of / remove a detection   |
+| DELETE | `/v1/rooms/{id}/furniture`             | "Room is empty": remove all furniture (doors and windows stay) |
 | POST   | `/v1/compatibility`                    | Product photo vs room palette → score     |
 | POST   | `/v1/history/{id}/save`                | Keep the analysis in History              |
 | GET    | `/v1/history?limit=&offset=`           | Saved analyses, newest first              |
@@ -172,13 +182,57 @@ flutter run
 - APK: bump `version:` in `pubspec.yaml` and `lib/app/app_info.dart`, then
   `git tag -a v1.2.0 -m "FurniSmart v1.2.0" && git push origin v1.2.0`. The APK appears on GitHub Releases.
 
+## What is AI and what is rules
+
+| Part | Technique | Trained? |
+|------|-----------|----------|
+| Dominant colours, wall/floor colour, product colour | K-Means clustering (scikit-learn) | No (fitted per photo) |
+| Furniture, door and window detection | YOLO-World v2 (open-vocabulary object detector, pre-trained) | Pre-trained, not trained by us |
+| Colour preview cut-out | GrabCut (classic computer vision, OpenCV) | No |
+| Colour harmony, compatibility score, style match | HSV colour-theory rules | No |
+| Room size estimate, arrangement tips, 2D plan | Rules (standard furniture sizes, a door as a 0.9 m scale reference) | No |
+| Layout checker and "Arrange for me" | Interior-design rules, deterministic and explainable | No |
+
+Only detection and K-Means are machine learning. Everything that decides *where furniture goes* is a rule with a stated reason.
+
+## Detection pipeline
+
+1. YOLO-World runs with four groups of prompts (`furniture_classes.py`): **furniture**, **openings** (door, window), **surfaces** (wall, floor, ceiling) and **ignored** (radiator, air conditioner, ceiling fan, picture frame, light fixture).
+2. Confidence bars: furniture 0.25, doors and windows 0.30, surfaces 0.20 (used only to veto).
+3. Ignored objects are discarded, so they cannot steal a furniture label.
+4. **Surface veto:** a furniture box with IoU of at least 0.6 against a floor, wall or ceiling box is that surface (this is what stopped an empty room's floor being reported as a "bed").
+5. The user can still correct anything (Fix detections), or say the room is empty.
+
+## Layout rules
+
+`layout_checker.dart` judges any plan (score 100 minus 30 per error, 8 per warning). `layout_planner.dart` builds one:
+
+| Rule | Value |
+|------|-------|
+| Nothing inside a door's swing (a square as wide as the door) | error if blocked |
+| Tall pieces (wardrobe, bookshelf, cabinet, fridge) not within 30 cm in front of a window | warning |
+| Sofa on the longest wall without a door; TV stand opposite it, centred | TV distance 1.8-3.5 m |
+| Coffee table in front of the sofa | gap 25-80 cm, planned at 40 cm |
+| Bed head on a wall without a door, then without a window; walking room at the foot | at least 60 cm |
+| Wardrobe, shelf, cabinet in a corner, against a wall, not in front of a window | |
+| Desk against a wall, preferably beside a window, with space kept for its chair | |
+| Dining table where the clearance to walls and pieces is largest (target 90 cm); chairs touching it | |
+| Gap between two big pieces that people pass through | at least 45 cm |
+| Whole room walkable (a person is 50 cm wide); cut-off area | under 1 m² |
+| Floor used | warn above 60% |
+
+A piece that does not fit anywhere is reported, never piled on top of another. The planner is tested on 250 random rooms for four invariants: nothing overlaps, nothing blocks a door, nothing leaves the room, no piece is lost.
+
 ## Notes and limitations
 
 - The free Render instance sleeps after 15 minutes idle; the first request after that takes 30-60 s. The app calls `/health` at start-up to wake it early.
 - Occupied floor area uses standard footprints per furniture type, because a single photo has no depth (RSW3 Objective 4). Without a typed room size, the size is estimated from furniture of known width and labelled "estimated" in the app.
 - The 2D layout is approximate: left/right positions come from the photo, front/back positions follow interior rules.
 - Colour preview cuts out the item with GrabCut; on busy backgrounds the edge can be rough.
-- The layout checker is guidance, not a building code: door and window positions are not known, so it cannot warn about blocking them. Thresholds are in `LayoutRules`.
+- The layout checker is guidance, not a building code. Thresholds are in `LayoutRules`.
+- Detection is not perfect: doors and windows are found inconsistently, and a low-resolution bed can be called a sofa. That is why every detection, door and window can be corrected by hand. A systematic accuracy measurement on a labelled set of real photos has not been done yet.
+- Where a door or window sits on a side wall is a guess from where it appears in the photo (a photo mostly shows one wall); drag it to the right wall in the editor.
+- The estimated room size is only a starting point; entering the real size gives better results.
 - Everything the user edits (layout, style, corrected detections) is stored with the analysis. Regenerating recommendations replaces the layout (the app asks first) and recommendations are marked "out of date" after detections change.
 - Colour preview images are generated on demand and not stored.
 - Records saved before v1.1 keep their original English advice text.

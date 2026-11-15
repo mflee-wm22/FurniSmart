@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
+import '../../data/furniture_types.dart';
 import '../../data/models/compatibility_result.dart';
 import '../../data/models/history.dart';
 import '../../data/models/recommendations.dart';
@@ -84,8 +85,8 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
     final current = state;
     final recs = current?.recommendations;
     if (current == null || recs == null) return;
-    final saved = await _repo.saveLayout(current.analysis.id, plan);
-    state = current.copyWith(recommendations: recs.withLayout(saved, edited: true));
+    final (saved, summary) = await _repo.saveLayout(current.analysis.id, plan);
+    state = current.copyWith(recommendations: recs.withLayout(saved, edited: true, summary: summary));
   }
 
   /// Remember the chosen style. Updates the screen first; undone if the server refuses.
@@ -128,6 +129,14 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
     _setFurniture([
       for (final f in state!.analysis.detectedFurniture) f.id == furnitureId ? updated : f,
     ]);
+  }
+
+  /// "This room is empty": drop every piece of furniture, keep doors and windows.
+  Future<void> deleteAllFurniture() async {
+    final current = state;
+    if (current == null) return;
+    await _repo.deleteAllFurniture(current.analysis.id);
+    _setFurniture([for (final f in state!.analysis.detectedFurniture) if (openingTypes.contains(f.className)) f]);
   }
 
   Future<void> deleteFurniture(String furnitureId) async {

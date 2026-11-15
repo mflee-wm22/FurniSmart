@@ -9,6 +9,7 @@ library;
 import 'dart:math' as math;
 
 import '../../../data/models/recommendations.dart';
+import 'geometry.dart';
 
 enum CheckStatus { pass, warning, error }
 
@@ -72,6 +73,9 @@ class LayoutRules {
 
   /// Pieces that are normally pushed against a wall.
   static const wallPieces = {'wardrobe', 'bookshelf', 'cabinet', 'tv stand', 'desk'};
+
+  /// Tall pieces that cut off the light when they stand in front of a window.
+  static const windowBlockers = {'wardrobe', 'bookshelf', 'cabinet', 'refrigerator'};
 
   /// Pieces that do not take floor space people have to walk around.
   static const flatPieces = {'rug'};
@@ -210,6 +214,32 @@ LayoutReport checkLayout(LayoutPlan plan) {
           items: [i, j], params: {'a': types[i], 'b': types[j], 'gap': (g * 100).round()}));
     }
   }
+
+  // 6b. Doors must be able to open, windows should not be walled in ----------------------
+  final doors = [for (final o in plan.openings) if (o.isDoor) o];
+  final windows = [for (final o in plan.openings) if (!o.isDoor) o];
+  var doorBlocked = false;
+  for (final o in doors) {
+    final swing = doorSwing(o, plan.roomLengthM, plan.roomWidthM);
+    for (final i in solid) {
+      if (swing.overlapArea(Box.of(items[i])) < LayoutRules.overlapMinAreaM2) continue;
+      doorBlocked = true;
+      checks.add(LayoutCheck('door_blocked', CheckStatus.error, items: [i], params: {'item': types[i]}));
+    }
+  }
+  if (doors.isNotEmpty && !doorBlocked) checks.add(const LayoutCheck('door_ok', CheckStatus.pass));
+
+  var windowBlocked = false;
+  for (final o in windows) {
+    final zone = windowZone(o, plan.roomLengthM, plan.roomWidthM);
+    for (final i in solid) {
+      if (!LayoutRules.windowBlockers.contains(types[i])) continue;
+      if (zone.overlapArea(Box.of(items[i])) < LayoutRules.overlapMinAreaM2) continue;
+      windowBlocked = true;
+      checks.add(LayoutCheck('window_blocked', CheckStatus.warning, items: [i], params: {'item': types[i]}));
+    }
+  }
+  if (windows.isNotEmpty && !windowBlocked) checks.add(const LayoutCheck('window_ok', CheckStatus.pass));
 
   // 7. Can you walk everywhere? ------------------------------------------------------
   final cutOff = _cutOffArea(plan, [for (final i in solid) rects[i]]);

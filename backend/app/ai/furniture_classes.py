@@ -1,18 +1,31 @@
-"""Single source of truth for furniture classes.
+"""Single source of truth for everything the detector can see.
 
-WORLD_PROMPTS is the text YOLO-World is exported with (index = model class id).
-CLASS_NAMES maps each prompt to the name used everywhere else (database, API,
-Flutter translations). Changing the prompt list requires re-running
-scripts/export_yolo_world_onnx.py.
+The model (YOLO-World) is open-vocabulary: it is exported with a list of text
+prompts (WORLD_PROMPTS, index = model class id) and CLASS_NAMES maps each
+prompt to what the app does with it. Changing the prompt lists requires
+re-running scripts/export_yolo_world_onnx.py.
 
-FURNITURE holds the typical real-world size of each class, used for space
-estimation, size suggestions and the 2D layout plan.
+Four groups of prompts:
+  furniture   reported to the user, used for space and layout
+  openings    doors and windows: reported and drawn on the 2D plan
+  surfaces    wall / floor / ceiling: NEVER reported. A "furniture" box that
+              matches one of these almost exactly is the surface itself
+              (e.g. an empty room's floor labelled "bed"), so it is dropped
+  ignored     things that look like furniture to the model but are not
+              (radiator, air conditioner, ...): detected so they cannot steal
+              a furniture label, then discarded
+
+FURNITURE holds the typical real-world size of each furniture class, used for
+space estimation, size suggestions and the 2D layout plan.
 """
 
 from dataclasses import dataclass
 
+SURFACE = "_surface"   # CLASS_NAMES marker for surface prompts
+IGNORED = "_ignore"    # CLASS_NAMES marker for ignored prompts
+
 # (prompt given to YOLO-World, app class name). Two prompts may share a name.
-_PROMPTS: list[tuple[str, str]] = [
+_FURNITURE_PROMPTS: list[tuple[str, str]] = [
     ("sofa", "sofa"),
     ("armchair", "armchair"),
     ("chair", "chair"),
@@ -36,8 +49,31 @@ _PROMPTS: list[tuple[str, str]] = [
     ("ottoman", "ottoman"),
 ]
 
-WORLD_PROMPTS: list[str] = [prompt for prompt, _ in _PROMPTS]
-CLASS_NAMES: list[str] = [name for _, name in _PROMPTS]
+_OPENING_PROMPTS: list[tuple[str, str]] = [
+    ("window", "window"),
+    ("door", "door"),
+    ("doorway", "door"),
+    ("sliding glass door", "door"),
+]
+
+_SURFACE_PROMPTS: list[str] = ["wall", "floor", "ceiling"]
+
+_IGNORED_PROMPTS: list[str] = ["radiator", "air conditioner", "ceiling fan", "picture frame", "light fixture"]
+
+WORLD_PROMPTS: list[str] = (
+    [p for p, _ in _FURNITURE_PROMPTS]
+    + [p for p, _ in _OPENING_PROMPTS]
+    + _SURFACE_PROMPTS
+    + _IGNORED_PROMPTS
+)
+CLASS_NAMES: list[str] = (
+    [n for _, n in _FURNITURE_PROMPTS]
+    + [n for _, n in _OPENING_PROMPTS]
+    + [SURFACE] * len(_SURFACE_PROMPTS)
+    + [IGNORED] * len(_IGNORED_PROMPTS)
+)
+
+OPENINGS: frozenset[str] = frozenset(n for _, n in _OPENING_PROMPTS)
 
 
 @dataclass(frozen=True)
@@ -77,7 +113,16 @@ FURNITURE: dict[str, FurnitureSpec] = {
     "ottoman":      FurnitureSpec(0.60, 0.60, True,  "free"),
 }
 
-assert set(CLASS_NAMES) == set(FURNITURE), "every detectable class needs a FurnitureSpec"
+assert set(CLASS_NAMES) - {SURFACE, IGNORED} - OPENINGS == set(FURNITURE), (
+    "every furniture class needs a FurnitureSpec, and every FurnitureSpec needs a prompt"
+)
+
+# Door and window sizes (metres): default, and the range a detected box is clamped to.
+# A standard interior door is about 0.9 m wide, which also makes it a scale reference
+# for estimating the room size from a photo.
+OPENING_DEFAULT_WIDTH_M = {"door": 0.9, "window": 1.2}
+OPENING_WIDTH_RANGE_M = {"door": (0.7, 1.1), "window": (0.6, 2.4)}
+OPENING_SCALE_WIDTH_M = {"door": 0.9}
 
 # Items with a large coloured surface that the colour preview can repaint.
 RECOLORABLE: frozenset[str] = frozenset({

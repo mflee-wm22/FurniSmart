@@ -1,8 +1,8 @@
 from app.ai.furniture_classes import FURNITURE
 from app.ai.furniture_detection import Detection
 from app.ai.space_planning import (
-    RoomSize, build_layout, estimate_room_size, resolve_room_size, suggest_arrangement,
-    suggest_sizes, summarise_space,
+    Opening, RoomSize, build_layout, build_openings, door_swing, estimate_room_size, resolve_room_size,
+    suggest_arrangement, suggest_sizes, summarise_area, summarise_space,
 )
 
 
@@ -108,3 +108,61 @@ def test_coffee_table_goes_in_front_of_sofa():
     sofa = next(i for i in layout.items if i.furniture_type == "sofa")
     table = next(i for i in layout.items if i.furniture_type == "coffee table")
     assert table.y_m >= sofa.y_m + sofa.depth_m
+
+
+# --- v1.3: doors and windows ----------------------------------------------------------
+
+def test_a_door_is_a_scale_reference_for_the_room_size():
+    # A 0.9 m door that is 150 px wide in a 1000 px photo -> about 6 m of wall visible.
+    room = estimate_room_size([Detection("door", 400, 50, 150, 400, 0.8)], 1000)
+    assert room.is_estimated and 5.5 <= room.length_m <= 6.5
+
+
+def test_openings_are_placed_on_the_wall_seen_in_the_photo():
+    room = RoomSize(5, 4, False)
+    found = build_openings([Detection("window", 600, 100, 200, 300, 0.8),
+                           Detection("door", 100, 80, 90, 350, 0.7)], 1000, room)
+    window = next(o for o in found if o.kind == "window")
+    door = next(o for o in found if o.kind == "door")
+    assert window.wall == "top" and 3.0 <= window.offset_m and window.offset_m + window.width_m <= 5.0
+    assert 0.7 <= door.width_m <= 1.1 and door.wall == "top"
+
+
+def test_a_box_cut_off_by_the_photo_edge_is_on_a_side_wall():
+    found = build_openings([Detection("door", 0, 80, 40, 350, 0.8)], 1000, RoomSize(5, 4, False))
+    assert found[0].wall == "left" and found[0].offset_m + found[0].width_m <= 4.0
+
+
+def test_no_openings_means_none_are_drawn():
+    assert build_openings([], 1000, RoomSize(5, 4, False)) == []
+    assert build_layout(RoomSize(5, 4, False), [], 1000, []).openings == []
+
+
+def test_overlapping_openings_on_one_wall_are_merged():
+    room = RoomSize(5, 4, False)
+    found = build_openings([Detection("window", 400, 50, 200, 200, 0.9), Detection("window", 420, 50, 200, 200, 0.5)], 1000, room)
+    assert len(found) == 1
+
+
+def test_door_swing_is_the_square_in_front_of_the_door():
+    assert door_swing(Opening("door", "top", 1.0, 0.9), 5, 4) == (1.0, 0.0, 0.9, 0.9)
+    assert door_swing(Opening("door", "bottom", 1.0, 0.9), 5, 4) == (1.0, 3.1, 0.9, 0.9)
+    assert door_swing(Opening("door", "left", 2.0, 0.9), 5, 4) == (0.0, 2.0, 0.9, 0.9)
+    assert door_swing(Opening("door", "right", 2.0, 0.9), 5, 4) == (4.1, 2.0, 0.9, 0.9)
+
+
+def test_nothing_is_planned_where_a_door_swings():
+    room = RoomSize(5, 4, False)
+    door = Opening("door", "top", 1.0, 0.9)
+    layout = build_layout(room, [det("sofa", x=250, width=300)], 1000, [], [door])  # photo position: over the door
+    sx, sy, sw, sd = door_swing(door, 5, 4)
+    for item in layout.items:
+        apart = (item.x_m + item.width_m <= sx or sx + sw <= item.x_m
+                 or item.y_m + item.depth_m <= sy or sy + sd <= item.y_m)
+        assert apart, f"{item.furniture_type} blocks the door"
+
+
+def test_floor_usage_can_be_recomputed_for_custom_sizes():
+    s = summarise_area(6.0, 4, 3)
+    assert (s.occupied_area_m2, s.occupancy_pct, s.high_occupancy) == (6.0, 50.0, False)
+    assert summarise_area(8.0, 4, 3).high_occupancy is True

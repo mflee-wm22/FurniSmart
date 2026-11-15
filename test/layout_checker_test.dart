@@ -139,4 +139,75 @@ void main() {
       expect(r.statusOf(1), isNull);
     });
   });
+
+  group('doors and windows', () {
+    LayoutOpening door(String wall, double offset, [double w = 0.9]) =>
+        LayoutOpening(kind: 'door', wall: wall, offsetM: offset, widthM: w);
+    LayoutOpening win(String wall, double offset, [double w = 1.5]) =>
+        LayoutOpening(kind: 'window', wall: wall, offsetM: offset, widthM: w);
+    LayoutPlan withOpenings(List<LayoutItem> items, List<LayoutOpening> openings) =>
+        LayoutPlan(roomLengthM: 5, roomWidthM: 4, items: items, openings: openings);
+
+    test('furniture in the swing of a door is an error that names the piece', () {
+      final r = checkLayout(withOpenings([item('sofa', 0.5, 0.1, 2.1, 0.9)], [door('top', 1.0)]));
+      final blocked = r.checks.firstWhere((c) => c.code == 'door_blocked');
+      expect(blocked.status, CheckStatus.error);
+      expect(blocked.params['item'], 'sofa');
+      expect(r.statusOf(0), CheckStatus.error);
+    });
+
+    test('a clear door passes', () {
+      final r = checkLayout(withOpenings([item('sofa', 1.5, 3.0, 2.1, 0.9)], [door('top', 1.0)]));
+      expect(codes(r), contains('door_ok'));
+      expect(codes(r), isNot(contains('door_blocked')));
+    });
+
+    test('the swing is on the right side for every wall', () {
+      for (final (wall, x, y) in [('top', 1.0, 0.1), ('bottom', 1.0, 3.2), ('left', 0.1, 1.0), ('right', 4.2, 1.0)]) {
+        final r = checkLayout(withOpenings([item('armchair', x, y, 0.85, 0.85)], [door(wall, 1.0)]));
+        expect(codes(r), contains('door_blocked'), reason: wall);
+      }
+    });
+
+    test('a piece beside the door, outside its swing, is fine', () {
+      final r = checkLayout(withOpenings([item('armchair', 2.5, 0.1, 0.85, 0.85)], [door('top', 1.0)]));
+      expect(codes(r), isNot(contains('door_blocked')));
+    });
+
+    test('a rug under a door swing is fine (you can walk on it)', () {
+      final r = checkLayout(withOpenings([item('rug', 0.5, 0.1, 2.0, 1.4)], [door('top', 1.0)]));
+      expect(codes(r), isNot(contains('door_blocked')));
+    });
+
+    test('a wardrobe in front of a window is a warning, a sofa or bed is not', () {
+      final blocked = checkLayout(withOpenings([item('wardrobe', 1.0, 0, 1.5, 0.6)], [win('top', 1.0)]));
+      expect(codes(blocked), contains('window_blocked'));
+      expect(blocked.checks.firstWhere((c) => c.code == 'window_blocked').status, CheckStatus.warning);
+      final fine = checkLayout(withOpenings([item('sofa', 1.0, 0, 2.1, 0.9)], [win('top', 1.0)]));
+      expect(codes(fine), contains('window_ok'));
+      expect(codes(fine), isNot(contains('window_blocked')));
+    });
+
+    test('a wardrobe beside the window, not in front of it, is fine', () {
+      final r = checkLayout(withOpenings([item('wardrobe', 3.0, 0, 1.5, 0.6)], [win('top', 1.0)]));
+      expect(codes(r), isNot(contains('window_blocked')));
+    });
+
+    test('no doors or windows means no door or window checks at all', () {
+      final r = checkLayout(plan([item('sofa', 1, 0, 2.1, 0.9)]));
+      expect(codes(r).where((c) => c.startsWith('door_') || c.startsWith('window_')), isEmpty);
+    });
+
+    test('plans from older records (no openings key) still load', () {
+      final p = LayoutPlan.fromJson({'room_length_m': 5, 'room_width_m': 4, 'items': []});
+      expect(p.openings, isEmpty);
+    });
+
+    test('openings survive a round trip through JSON', () {
+      final original = withOpenings([], [door('left', 1.25), win('top', 0.5, 2.0)]);
+      final back = LayoutPlan.fromJson(original.toJson());
+      expect([for (final o in back.openings) (o.kind, o.wall, o.offsetM, o.widthM)],
+          [('door', 'left', 1.25, 0.9), ('window', 'top', 0.5, 2.0)]);
+    });
+  });
 }
