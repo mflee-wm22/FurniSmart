@@ -9,6 +9,7 @@ import '../../../data/models/style.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/colour_palette.dart';
 import '../../../shared/widgets/feedback.dart';
+import '../../analysis/current_analysis_controller.dart';
 import 'colour_preview_sheet.dart';
 
 final _styleOverviewProvider = FutureProvider.autoDispose.family<StyleOverview, String>(
@@ -30,6 +31,16 @@ class StyleTab extends ConsumerStatefulWidget {
 class _StyleTabState extends ConsumerState<StyleTab> {
   String? _selected;
 
+  /// Show the choice at once, remember it on the server (so History shows it too).
+  Future<void> _choose(String key) async {
+    setState(() => _selected = key);
+    try {
+      await ref.read(currentAnalysisProvider.notifier).chooseStyle(key);
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.l10n;
@@ -44,7 +55,7 @@ class _StyleTabState extends ConsumerState<StyleTab> {
         onAction: () => ref.invalidate(_styleOverviewProvider(widget.analysis.id)),
       ),
       data: (o) {
-        final style = _selected ?? o.matches.first.style;
+        final style = _selected ?? widget.analysis.selectedStyle ?? o.matches.first.style;
         final scores = {for (final m in o.matches) m.style: m.score};
         return ListView(
           padding: const EdgeInsets.all(16),
@@ -67,7 +78,7 @@ class _StyleTabState extends ConsumerState<StyleTab> {
                         styleKey: key,
                         score: scores[key] ?? 0,
                         selected: key == style,
-                        onTap: () => setState(() => _selected = key),
+                        onTap: () => _choose(key),
                       ),
                     ),
                 ],

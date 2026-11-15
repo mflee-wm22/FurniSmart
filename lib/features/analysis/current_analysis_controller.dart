@@ -54,8 +54,87 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
   void setRecommendations(Recommendations recs) {
     final current = state;
     if (current != null && current.analysis.id == recs.analysisId) {
-      state = current.copyWith(recommendations: recs);
+      // Fresh recommendations are never out of date.
+      state = current.copyWith(
+        recommendations: recs,
+        analysis: current.analysis.copyWith(recommendationsStale: false),
+      );
     }
+  }
+
+  /// Regenerate the recommendations (after detections were corrected, or to get a fresh
+  /// layout). Keeps the room size the user typed; if it was estimated, it is estimated again.
+  Future<void> refreshRecommendations() async {
+    final current = state;
+    if (current == null) return;
+    final recs = current.recommendations;
+    final typed = recs != null && !recs.dimensionsEstimated;
+    final fresh = await _repo.generateRecommendations(
+      current.analysis.id,
+      lengthM: typed ? recs.roomLengthM : null,
+      widthM: typed ? recs.roomWidthM : null,
+    );
+    setRecommendations(fresh);
+  }
+
+  // Editing (v1.2): every call talks to the server first, then updates local state. -----
+
+  /// Store the 2D layout as the user arranged it. Throws ApiException on failure.
+  Future<void> saveLayout(LayoutPlan plan) async {
+    final current = state;
+    final recs = current?.recommendations;
+    if (current == null || recs == null) return;
+    final saved = await _repo.saveLayout(current.analysis.id, plan);
+    state = current.copyWith(recommendations: recs.withLayout(saved, edited: true));
+  }
+
+  /// Remember the chosen style. Updates the screen first; undone if the server refuses.
+  Future<void> chooseStyle(String? style) async {
+    final current = state;
+    if (current == null) return;
+    state = current.copyWith(analysis: current.analysis.withStyle(style));
+    try {
+      await _repo.saveStyle(current.analysis.id, style);
+    } catch (_) {
+      state = state?.copyWith(analysis: state!.analysis.withStyle(current.analysis.selectedStyle));
+      rethrow;
+    }
+  }
+
+  void _setFurniture(List<DetectedFurniture> furniture) {
+    final current = state;
+    if (current == null) return;
+    state = current.copyWith(analysis: current.analysis.copyWith(detectedFurniture: furniture, recommendationsStale: true));
+  }
+
+  Future<void> addFurniture({
+    required String className,
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+  }) async {
+    final current = state;
+    if (current == null) return;
+    final created = await _repo.addFurniture(current.analysis.id,
+        className: className, x: x, y: y, width: width, height: height);
+    _setFurniture([...state!.analysis.detectedFurniture, created]);
+  }
+
+  Future<void> relabelFurniture(String furnitureId, String className) async {
+    final current = state;
+    if (current == null) return;
+    final updated = await _repo.relabelFurniture(current.analysis.id, furnitureId, className);
+    _setFurniture([
+      for (final f in state!.analysis.detectedFurniture) f.id == furnitureId ? updated : f,
+    ]);
+  }
+
+  Future<void> deleteFurniture(String furnitureId) async {
+    final current = state;
+    if (current == null) return;
+    await _repo.deleteFurniture(current.analysis.id, furnitureId);
+    _setFurniture([for (final f in state!.analysis.detectedFurniture) if (f.id != furnitureId) f]);
   }
 
   void addCheck(CompatibilityResult result) {

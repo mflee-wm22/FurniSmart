@@ -59,6 +59,7 @@ def detection_schema(row: dict[str, Any]) -> DetectedFurniture:
         bbox_height=float(row["bbox_height"]),
         confidence_score=float(row["confidence_score"]),
         recolorable=row["class_name"] in RECOLORABLE,
+        user_added=bool(row.get("user_added")),
     )
 
 
@@ -73,6 +74,8 @@ def analysis_schema(row: dict[str, Any], image_url: str) -> RoomAnalysisResponse
         image_height=row["image_height"],
         is_empty_room=row["is_empty_room"],
         is_saved=row["is_saved"],
+        selected_style=row.get("selected_style"),
+        recommendations_stale=bool(row.get("recommendations_stale")),
         dominant_colours=[dominant_colour_schema(colour_from_row(c)) for c in row.get("dominant_colours") or []],
         wall_colour=dominant_colour_schema(wall) if wall else None,
         floor_colour=dominant_colour_schema(floor) if floor else None,
@@ -125,6 +128,7 @@ def recommendations_schema(row: dict[str, Any]) -> RecommendationResponse | None
             for s in suggestions if s["kind"] == "size"
         ],
         layout=LayoutPlan.model_validate(layout) if layout else None,
+        layout_edited=bool(row.get("layout_edited")),
     )
 
 

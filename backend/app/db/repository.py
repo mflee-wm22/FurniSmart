@@ -14,9 +14,10 @@ from app.db.supabase_rest import SupabaseRest
 
 ANALYSIS_DETAIL_SELECT = (
     "id,title,image_path,image_width,image_height,is_empty_room,is_saved,created_at,"
+    "selected_style,layout_edited,recommendations_stale,"
     "wall_colour,floor_colour,room_length_m,room_width_m,dimensions_estimated,occupied_area_m2,occupancy_pct,high_occupancy,layout,"
     "dominant_colours(rank,hex_code,proportion_pct,hue,saturation_pct,value_pct),"
-    "detected_furniture(id,class_name,bbox_x,bbox_y,bbox_width,bbox_height,confidence_score),"
+    "detected_furniture(id,class_name,bbox_x,bbox_y,bbox_width,bbox_height,confidence_score,user_added),"
     "colour_recommendations(rule_type,recommended_hex,source_hex,harmony_score,sort_order),"
     "suggestions(kind,scenario,message_code,message_params,furniture_type,size_label,"
     "max_length_m,max_width_m,fits,sort_order),"
@@ -26,7 +27,7 @@ ANALYSIS_DETAIL_SELECT = (
 )
 
 HISTORY_SELECT = (
-    "id,title,image_path,is_empty_room,created_at,room_length_m,"
+    "id,title,image_path,is_empty_room,created_at,room_length_m,selected_style,layout_edited,"
     "dominant_colours(rank,hex_code),detected_furniture(count),compatibility_checks(count)"
 )
 
@@ -170,3 +171,46 @@ async def delete_stale_drafts(db: SupabaseRest, older_than: timedelta) -> list[s
         paths.append(d["image_path"])
         paths.extend(c["product_image_path"] for c in d.get("compatibility_checks") or [])
     return paths
+
+
+# --- Editing (v1.2) ---------------------------------------------------------
+
+async def save_layout(db: SupabaseRest, analysis_id: UUID, layout: dict[str, Any]) -> bool:
+    rows = await db.update("room_analyses", {"id": f"eq.{analysis_id}"},
+                           {"layout": layout, "layout_edited": True})
+    return bool(rows)
+
+
+async def save_selected_style(db: SupabaseRest, analysis_id: UUID, style: str | None) -> bool:
+    rows = await db.update("room_analyses", {"id": f"eq.{analysis_id}"}, {"selected_style": style})
+    return bool(rows)
+
+
+async def insert_furniture(db: SupabaseRest, analysis_id: UUID, row: dict[str, Any]) -> dict[str, Any]:
+    return await db.insert("detected_furniture", {**row, "analysis_id": str(analysis_id), "user_added": True})
+
+
+async def relabel_furniture(db: SupabaseRest, analysis_id: UUID, furniture_id: UUID,
+                            class_name: str) -> dict[str, Any] | None:
+    rows = await db.update("detected_furniture",
+                           {"id": f"eq.{furniture_id}", "analysis_id": f"eq.{analysis_id}"},
+                           {"class_name": class_name})
+    return rows[0] if rows else None
+
+
+async def delete_furniture(db: SupabaseRest, analysis_id: UUID, furniture_id: UUID) -> bool:
+    rows = await db.delete("detected_furniture",
+                           {"id": f"eq.{furniture_id}", "analysis_id": f"eq.{analysis_id}"})
+    return bool(rows)
+
+
+async def count_furniture(db: SupabaseRest, analysis_id: UUID) -> int:
+    rows = await db.select("detected_furniture", {"select": "id", "analysis_id": f"eq.{analysis_id}"})
+    return len(rows)
+
+
+async def refresh_after_furniture_change(db: SupabaseRest, analysis_id: UUID) -> None:
+    """Keep is_empty_room correct and flag the recommendations as out of date."""
+    empty = await count_furniture(db, analysis_id) == 0
+    await db.update("room_analyses", {"id": f"eq.{analysis_id}"},
+                    {"is_empty_room": empty, "recommendations_stale": True})

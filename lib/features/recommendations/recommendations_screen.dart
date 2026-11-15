@@ -14,8 +14,8 @@ import '../../shared/widgets/colour_palette.dart';
 import '../../shared/widgets/feedback.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import '../analysis/current_analysis_controller.dart';
+import 'layout/layout_editor.dart';
 import 'widgets/colour_preview_sheet.dart';
-import 'widgets/layout_plan_view.dart';
 import 'widgets/style_tab.dart';
 
 /// Recommendations Module (RSW3 UD2) plus v1.1 extras: optional room size,
@@ -57,7 +57,8 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
 
   static String _fmt(double v) => v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
-  Future<void> _generate(String analysisId) async {
+  /// "Generate" / "Regenerate" button: uses the sizes typed in the form.
+  Future<void> _generate(CurrentAnalysis current) async {
     final t = context.l10n;
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
@@ -67,6 +68,35 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
       showSnack(context, t.valDimensionPair, error: true);
       return;
     }
+    if (!await _confirmReplacingEdits(current.recommendations)) return;
+    await _run(current.analysis.id, length, width);
+  }
+
+  /// "Update recommendations" after detections were corrected, and "back to the
+  /// suggested layout": keeps the sizes the user typed (or lets the server estimate them again).
+  Future<void> _regenerateSameSize(CurrentAnalysis current, {bool confirm = true}) async {
+    final recs = current.recommendations;
+    if (confirm && !await _confirmReplacingEdits(recs)) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(currentAnalysisProvider.notifier).refreshRecommendations();
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Regenerating throws the hand-made layout away, so ask first.
+  Future<bool> _confirmReplacingEdits(Recommendations? recs) async {
+    if (recs == null || !recs.layoutEdited) return true;
+    final t = context.l10n;
+    return confirmDialog(context,
+        title: t.recRegenerateConfirmTitle, message: t.recRegenerateConfirmMessage, confirmLabel: t.recRegenerate);
+  }
+
+  Future<void> _run(String analysisId, double? length, double? width) async {
+    final t = context.l10n;
     setState(() => _busy = true);
     try {
       final recs = await ref
@@ -124,10 +154,24 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
               ? ListView(padding: const EdgeInsets.all(16), children: [_form(current, null)])
               : TabBarView(
                   children: [
-                    _scroll([_form(current, recs), const SizedBox(height: 16), _LayoutCard(recs: recs)]),
+                    _scroll([
+                      ..._staleBanner(current),
+                      _form(current, recs),
+                      const SizedBox(height: 16),
+                      _LayoutCard(
+                        recs: recs,
+                        onSave: ref.read(currentAnalysisProvider.notifier).saveLayout,
+                        onReset: () => _regenerateSameSize(current, confirm: false),
+                      ),
+                    ]),
                     StyleTab(analysis: current.analysis),
                     _scroll([_ColourSection(recs: recs, analysis: current.analysis)]),
-                    _scroll([_SpaceSection(recs: recs), const SizedBox(height: 16), _ArrangementSection(recs: recs)]),
+                    _scroll([
+                      ..._staleBanner(current),
+                      _SpaceSection(recs: recs),
+                      const SizedBox(height: 16),
+                      _ArrangementSection(recs: recs),
+                    ]),
                   ],
                 ),
         ),
@@ -135,8 +179,23 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
     );
   }
 
-  Widget _scroll(List<Widget> children) =>
-      ListView(padding: const EdgeInsets.all(16), children: children);
+  Widget _scroll(List<Widget> children) => ListView(padding: const EdgeInsets.all(16), children: children);
+
+  /// Shown when furniture was corrected after the recommendations were made.
+  List<Widget> _staleBanner(CurrentAnalysis current) {
+    if (!current.analysis.recommendationsStale) return const [];
+    final t = context.l10n;
+    return [
+      WarningBanner(title: t.detStaleTitle, message: t.detStaleMessage),
+      const SizedBox(height: 8),
+      FilledButton.icon(
+        onPressed: () => _regenerateSameSize(current),
+        icon: const Icon(Icons.refresh),
+        label: Text(t.detUpdateRecs),
+      ),
+      const SizedBox(height: 16),
+    ];
+  }
 
   Widget _form(CurrentAnalysis current, Recommendations? recs) {
     final t = context.l10n;
@@ -165,7 +224,7 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
         ],
         const SizedBox(height: 12),
         FilledButton.icon(
-          onPressed: () => _generate(current.analysis.id),
+          onPressed: () => _generate(current),
           icon: const Icon(Icons.auto_awesome),
           label: Text(recs == null ? t.recGenerate : t.recRegenerate),
         ),
@@ -217,8 +276,15 @@ class _Section extends StatelessWidget {
 }
 
 class _LayoutCard extends StatelessWidget {
-  const _LayoutCard({required this.recs});
+  const _LayoutCard({
+    required this.recs,
+    required this.onSave,
+    required this.onReset,
+  });
+
   final Recommendations recs;
+  final Future<void> Function(LayoutPlan plan) onSave;
+  final Future<void> Function() onReset;
 
   @override
   Widget build(BuildContext context) {
@@ -227,7 +293,16 @@ class _LayoutCard extends StatelessWidget {
     return _Section(
       title: t.layoutTitle,
       icon: Icons.grid_view,
-      children: [plan == null ? Text(t.layoutLegacy) : LayoutPlanView(plan: plan)],
+      children: [
+        plan == null
+            ? Text(t.layoutLegacy)
+            : LayoutEditor(
+                plan: plan,
+                edited: recs.layoutEdited,
+                onSave: onSave,
+                onReset: onReset,
+              ),
+      ],
     );
   }
 }

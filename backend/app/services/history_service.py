@@ -35,6 +35,8 @@ async def list_page(db: SupabaseRest, settings: Settings, limit: int, offset: in
             is_empty_room=r["is_empty_room"],
             created_at=r["created_at"],
             palette=[c["hex_code"] for c in r.get("dominant_colours") or []],
+            selected_style=r.get("selected_style"),
+            layout_edited=bool(r.get("layout_edited")),
             furniture_count=_count(r.get("detected_furniture")),
             has_recommendations=r.get("room_length_m") is not None,
             compatibility_check_count=_count(r.get("compatibility_checks")),

@@ -74,6 +74,14 @@ class ApiClient {
   Future<Map<String, dynamic>> patchJson(String path, Map<String, dynamic> body) =>
       _send(() => _dio.patch<Map<String, dynamic>>(path, data: body));
 
+  Future<Map<String, dynamic>> putJson(String path, Map<String, dynamic> body) =>
+      _send(() => _dio.put<Map<String, dynamic>>(path, data: body));
+
+  /// PUT that answers 204 No Content.
+  Future<void> putEmpty(String path, Map<String, dynamic> body) async {
+    await _send(() => _dio.put<void>(path, data: body));
+  }
+
   /// POST JSON, receive raw bytes (e.g. a generated JPEG). Error bodies are
   /// still JSON, so they are decoded before being mapped to ApiException.
   Future<Uint8List> postForBytes(String path, Map<String, dynamic> body) async {

@@ -16,7 +16,7 @@ from app.ai.furniture_detection import FurnitureDetector
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.db.supabase_rest import create_http_client
-from app.routers import compatibility, history, profile, rooms
+from app.routers import compatibility, edits, history, profile, rooms
 from app.schemas import HealthResponse
 
 settings = get_settings()
@@ -60,6 +60,7 @@ if settings.cors_origins:
 
 register_exception_handlers(app)
 app.include_router(rooms.router)
+app.include_router(edits.router)
 app.include_router(compatibility.router)
 app.include_router(history.router)
 app.include_router(profile.router)

@@ -16,9 +16,13 @@ class HistoryItem {
     required this.furnitureCount,
     required this.hasRecommendations,
     required this.compatibilityCheckCount,
+    this.selectedStyle,
+    this.layoutEdited = false,
   });
 
   factory HistoryItem.fromJson(Map<String, dynamic> j) => HistoryItem(
+        selectedStyle: j['selected_style'] as String?,
+        layoutEdited: j['layout_edited'] as bool? ?? false,
         id: j['id'] as String,
         title: j['title'] as String,
         imageUrl: j['image_url'] as String,
@@ -39,6 +43,10 @@ class HistoryItem {
   final int furnitureCount;
   final bool hasRecommendations;
   final int compatibilityCheckCount;
+
+  /// Style the user picked, and whether they moved pieces in the 2D plan.
+  final String? selectedStyle;
+  final bool layoutEdited;
 }
 
 class HistoryPage {

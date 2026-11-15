@@ -117,6 +117,24 @@ class LayoutItem {
     required this.suggested,
   });
 
+  Map<String, dynamic> toJson() => {
+        'furniture_type': furnitureType,
+        'x_m': double.parse(xM.toStringAsFixed(3)),
+        'y_m': double.parse(yM.toStringAsFixed(3)),
+        'width_m': double.parse(widthM.toStringAsFixed(3)),
+        'depth_m': double.parse(depthM.toStringAsFixed(3)),
+        'status': suggested ? 'suggested' : 'existing',
+      };
+
+  LayoutItem copyWith({double? xM, double? yM, double? widthM, double? depthM}) => LayoutItem(
+        furnitureType: furnitureType,
+        xM: xM ?? this.xM,
+        yM: yM ?? this.yM,
+        widthM: widthM ?? this.widthM,
+        depthM: depthM ?? this.depthM,
+        suggested: suggested,
+      );
+
   factory LayoutItem.fromJson(Map<String, dynamic> j) => LayoutItem(
         furnitureType: j['furniture_type'] as String,
         xM: _d(j['x_m']),
@@ -145,6 +163,15 @@ class LayoutPlan {
         items: (j['items'] as List).map((e) => LayoutItem.fromJson(e as Map<String, dynamic>)).toList(),
       );
 
+  Map<String, dynamic> toJson() => {
+        'room_length_m': roomLengthM,
+        'room_width_m': roomWidthM,
+        'items': [for (final i in items) i.toJson()],
+      };
+
+  LayoutPlan withItems(List<LayoutItem> newItems) =>
+      LayoutPlan(roomLengthM: roomLengthM, roomWidthM: roomWidthM, items: newItems);
+
   final double roomLengthM;
   final double roomWidthM;
   final List<LayoutItem> items;
@@ -161,7 +188,21 @@ class Recommendations {
     required this.arrangementSuggestions,
     required this.sizeSuggestions,
     required this.layout,
+    this.layoutEdited = false,
   });
+
+  Recommendations withLayout(LayoutPlan plan, {required bool edited}) => Recommendations(
+        analysisId: analysisId,
+        roomLengthM: roomLengthM,
+        roomWidthM: roomWidthM,
+        dimensionsEstimated: dimensionsEstimated,
+        spaceSummary: spaceSummary,
+        colourRecommendations: colourRecommendations,
+        arrangementSuggestions: arrangementSuggestions,
+        sizeSuggestions: sizeSuggestions,
+        layout: plan,
+        layoutEdited: edited,
+      );
 
   factory Recommendations.fromJson(Map<String, dynamic> j) => Recommendations(
         analysisId: j['analysis_id'] as String,
@@ -179,6 +220,7 @@ class Recommendations {
             .map((e) => SizeSuggestion.fromJson(e as Map<String, dynamic>))
             .toList(),
         layout: j['layout'] == null ? null : LayoutPlan.fromJson(j['layout'] as Map<String, dynamic>),
+        layoutEdited: j['layout_edited'] as bool? ?? false,
       );
 
   final String analysisId;
@@ -194,4 +236,7 @@ class Recommendations {
 
   /// Null for records saved before layout plans existed.
   final LayoutPlan? layout;
+
+  /// True when the user moved pieces by hand (regenerating replaces their edits).
+  final bool layoutEdited;
 }

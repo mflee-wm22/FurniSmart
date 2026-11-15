@@ -13,8 +13,10 @@ import '../../l10n/l10n.dart';
 import '../../shared/widgets/colour_palette.dart';
 import '../../shared/widgets/detection_overlay.dart';
 import '../../shared/widgets/feedback.dart';
+import '../../shared/widgets/photo_viewer.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import 'current_analysis_controller.dart';
+import 'detection_editor_screen.dart';
 
 /// Room Analysis Module (RSW3 UD1): capture/upload -> analyse -> palette + boxes.
 class RoomAnalysisScreen extends ConsumerStatefulWidget {
@@ -79,7 +81,16 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
               const SizedBox(height: 8),
               TextButton(onPressed: () => setState(() => _picked = null), child: Text(t.actionCancel)),
             ] else if (current != null) ...[
-              DetectionOverlay(analysis: current.analysis),
+              TapToZoom(
+                onOpen: () => showPhotoViewer(
+                  context,
+                  title: current.analysis.title,
+                  hasBoxes: true,
+                  builder: (_, show) =>
+                      DetectionOverlay(analysis: current.analysis, showBoxes: show, rounded: false),
+                ),
+                child: DetectionOverlay(analysis: current.analysis),
+              ),
               const SizedBox(height: 12),
               if (current.analysis.isEmptyRoom)
                 WarningBanner(title: t.analysisEmptyTitle, message: t.analysisEmptyMessage)
@@ -95,6 +106,14 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
                   ],
                 ),
               ],
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const DetectionEditorScreen()),
+                ),
+                icon: const Icon(Icons.edit_note),
+                label: Text(t.analysisFixDetections),
+              ),
               const SizedBox(height: 24),
               Text(t.analysisDominantColours, style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),

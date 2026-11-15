@@ -34,6 +34,7 @@ class DetectedFurniture(BaseModel):
     bbox_height: float
     confidence_score: float
     recolorable: bool
+    user_added: bool = False
 
 
 class ColourRecommendation(BaseModel):
@@ -90,6 +91,8 @@ class RoomAnalysisResponse(BaseModel):
     image_height: int
     is_empty_room: bool
     is_saved: bool
+    selected_style: str | None = None
+    recommendations_stale: bool = False
     dominant_colours: list[DominantColour]
     wall_colour: DominantColour | None
     floor_colour: DominantColour | None
@@ -151,6 +154,28 @@ class RecommendationResponse(BaseModel):
     arrangement_suggestions: list[ArrangementSuggestion]
     size_suggestions: list[SizeSuggestion]
     layout: LayoutPlan | None  # None only for records saved before v1.1
+    layout_edited: bool = False
+
+
+class LayoutSaveRequest(BaseModel):
+    """The whole plan, as edited by the user (at most 40 pieces)."""
+    layout: LayoutPlan
+
+
+class StyleChoiceRequest(BaseModel):
+    style: Literal["muji", "nordic", "modern", "industrial", "cream"] | None
+
+
+class FurnitureAddRequest(BaseModel):
+    class_name: str = Field(min_length=1, max_length=40)
+    bbox_x: float = Field(ge=0)
+    bbox_y: float = Field(ge=0)
+    bbox_width: float = Field(gt=0)
+    bbox_height: float = Field(gt=0)
+
+
+class FurnitureRelabelRequest(BaseModel):
+    class_name: str = Field(min_length=1, max_length=40)
 
 
 class RecolourRequest(BaseModel):
@@ -184,6 +209,8 @@ class HistoryItem(BaseModel):
     is_empty_room: bool
     created_at: datetime
     palette: list[str]                 # hex codes, for the list thumbnail
+    selected_style: str | None = None
+    layout_edited: bool = False
     furniture_count: int
     has_recommendations: bool
     compatibility_check_count: int

@@ -41,7 +41,20 @@ class DetectedFurniture {
     required this.bboxHeight,
     required this.confidenceScore,
     required this.recolorable,
+    this.userAdded = false,
   });
+
+  DetectedFurniture withClass(String name, {required bool recolorable}) => DetectedFurniture(
+        id: id,
+        className: name,
+        bboxX: bboxX,
+        bboxY: bboxY,
+        bboxWidth: bboxWidth,
+        bboxHeight: bboxHeight,
+        confidenceScore: confidenceScore,
+        recolorable: recolorable,
+        userAdded: userAdded,
+      );
 
   factory DetectedFurniture.fromJson(Map<String, dynamic> j) => DetectedFurniture(
         id: j['id'] as String,
@@ -52,10 +65,14 @@ class DetectedFurniture {
         bboxHeight: _d(j['bbox_height']),
         confidenceScore: _d(j['confidence_score']),
         recolorable: j['recolorable'] as bool? ?? false,
+        userAdded: j['user_added'] as bool? ?? false,
       );
 
   final String id;
   final String className;
+
+  /// True for items the user drew by hand because the detector missed them.
+  final bool userAdded;
 
   /// Bounding box in pixels of the original image (top-left origin).
   final double bboxX;
@@ -82,6 +99,8 @@ class RoomAnalysis {
     required this.floorColour,
     required this.detectedFurniture,
     required this.createdAt,
+    this.selectedStyle,
+    this.recommendationsStale = false,
   });
 
   factory RoomAnalysis.fromJson(Map<String, dynamic> j) => RoomAnalysis(
@@ -101,6 +120,8 @@ class RoomAnalysis {
             .map((e) => DetectedFurniture.fromJson(e as Map<String, dynamic>))
             .toList(),
         createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
+        selectedStyle: j['selected_style'] as String?,
+        recommendationsStale: j['recommendations_stale'] as bool? ?? false,
       );
 
   final String id;
@@ -118,18 +139,52 @@ class RoomAnalysis {
   final List<DetectedFurniture> detectedFurniture;
   final DateTime createdAt;
 
-  RoomAnalysis copyWith({String? title, bool? isSaved}) => RoomAnalysis(
-        id: id,
-        title: title ?? this.title,
-        imageUrl: imageUrl,
-        imageWidth: imageWidth,
-        imageHeight: imageHeight,
-        isEmptyRoom: isEmptyRoom,
-        isSaved: isSaved ?? this.isSaved,
-        dominantColours: dominantColours,
-        wallColour: wallColour,
-        floorColour: floorColour,
+  /// The style the user picked in the Style tab (kept with the analysis).
+  final String? selectedStyle;
+
+  /// True when furniture was added, changed or removed after the recommendations were made.
+  final bool recommendationsStale;
+
+  RoomAnalysis copyWith({
+    String? title,
+    bool? isSaved,
+    List<DetectedFurniture>? detectedFurniture,
+    bool? recommendationsStale,
+  }) =>
+      _copy(
+        title: title,
+        isSaved: isSaved,
         detectedFurniture: detectedFurniture,
-        createdAt: createdAt,
+        recommendationsStale: recommendationsStale,
+        selectedStyle: selectedStyle,
       );
+
+  /// Separate from copyWith because `null` is a valid value ("no style").
+  RoomAnalysis withStyle(String? style) => _copy(selectedStyle: style);
+
+  RoomAnalysis _copy({
+    String? title,
+    bool? isSaved,
+    List<DetectedFurniture>? detectedFurniture,
+    bool? recommendationsStale,
+    required String? selectedStyle,
+  }) {
+    final furniture = detectedFurniture ?? this.detectedFurniture;
+    return RoomAnalysis(
+      id: id,
+      title: title ?? this.title,
+      imageUrl: imageUrl,
+      imageWidth: imageWidth,
+      imageHeight: imageHeight,
+      isEmptyRoom: detectedFurniture == null ? isEmptyRoom : furniture.isEmpty,
+      isSaved: isSaved ?? this.isSaved,
+      dominantColours: dominantColours,
+      wallColour: wallColour,
+      floorColour: floorColour,
+      detectedFurniture: furniture,
+      createdAt: createdAt,
+      selectedStyle: selectedStyle,
+      recommendationsStale: recommendationsStale ?? this.recommendationsStale,
+    );
+  }
 }

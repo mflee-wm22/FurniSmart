@@ -22,6 +22,9 @@ Supabase, so the database itself blocks any access to another user's data.
 | Room analysis | 3-5 dominant colours, wall and floor colour, furniture detection (20 types) |
 | Recommendations | Colour harmony, size suggestions, arrangement tips. Room size optional (estimated from the photo) |
 | 2D layout plan | Top-down plan: furniture already in the room + suggested new pieces |
+| Layout editor | Drag, rotate, add, remove, flip left/right, undo. Live fit score and checklist (overlaps, walkways, TV distance, coffee table reach, ...). Saved automatically |
+| Fix detections | Change a wrong type, remove a wrong box, or draw a box around a missed item; recommendations can then be updated |
+| Photo zoom | Tap a photo to pinch-zoom it; boxes can be hidden |
 | Style presets | MUJI, Nordic, Modern, Industrial, Cream: match score + a colour for each furniture piece |
 | Colour preview | Repaints a detected item (e.g. the sofa) in a chosen colour on the user's own photo |
 | Compatibility check | Product screenshot vs room palette → score + clash warning |
@@ -63,7 +66,8 @@ FurniSmart/
 │  │  │  └─ image_utils.py        Decode/validate JPG/PNG, strip EXIF
 │  │  ├─ db/                      supabase_rest.py (HTTP), repository.py (all queries)
 │  │  ├─ services/                Business logic per module
-│  │  └─ routers/                 rooms.py, compatibility.py, history.py, profile.py
+│  │  └─ routers/                 rooms.py, edits.py, compatibility.py, history.py, profile.py
+│  │     (services/editing_service.py validates layout, style and detection edits)
 │  └─ tests/                      Unit tests for every algorithm
 ├─ lib/
 │  ├─ main.dart                   Loads .env + settings, initialises Supabase, runs app
@@ -71,7 +75,8 @@ FurniSmart/
 │  ├─ core/                       config, network, settings (language/theme), storage, theme, utils
 │  ├─ data/                       models/ (JSON), repositories/ (auth + backend)
 │  ├─ l10n/                       app_en/ms/zh/zh_Hant.arb, message_text.dart (codes → text)
-│  ├─ features/                   auth, analysis, recommendations (+ widgets/), compatibility, history, settings
+│  ├─ features/                   auth, analysis (+ detection editor), recommendations, compatibility, history, settings
+│  │  └─ recommendations/layout/  layout_checker.dart (the rules), layout_editor.dart (drag UI), piece_catalog.dart, ...
 │  └─ shared/widgets/             palette, detection overlay, banners, save button
 └─ test/                          Validator, translation and JSON contract tests
 ```
@@ -88,6 +93,8 @@ FurniSmart/
 | Add a new advice message                     | Code in `backend/app/ai/space_planning.py`, text in `lib/l10n/message_text.dart` + `.arb` |
 | Add or change a style preset                 | `backend/app/ai/styles.py` + `styleXxx` keys in `.arb`   |
 | Add a furniture type                         | `backend/app/ai/furniture_classes.py`, re-export the model, add a `furnXxx` key |
+| Change a layout rule (e.g. TV distance)      | `LayoutRules` in `layout/layout_checker.dart`, its text in `layout_check_text.dart` + `chkXxx` keys in `.arb`, test in `test/layout_checker_test.dart` |
+| Change a furniture size                      | `backend/app/ai/furniture_classes.py` **and** `layout/piece_catalog.dart` (a test fails if they differ) |
 | Add a screen                                 | `lib/features/<name>/`, path in `lib/app/routes.dart`   |
 
 ## API
@@ -102,6 +109,10 @@ All endpoints except `/health` need `Authorization: Bearer <Supabase access toke
 | POST   | `/v1/rooms/{id}/recolour`              | Repaint one detected item (returns JPEG)  |
 | GET    | `/v1/rooms/{id}/styles`                | Style match scores + wall/floor colours   |
 | GET    | `/v1/rooms/{id}/styles/{style}`        | Colour per furniture for one style        |
+| PUT    | `/v1/rooms/{id}/layout`                | Save the layout as edited by the user (validated) |
+| PUT    | `/v1/rooms/{id}/style`                 | Remember the chosen style (null clears)   |
+| POST   | `/v1/rooms/{id}/furniture`             | Add a missed item (box drawn by the user) |
+| PATCH / DELETE | `/v1/rooms/{id}/furniture/{fid}` | Change the type of / remove a detection   |
 | POST   | `/v1/compatibility`                    | Product photo vs room palette → score     |
 | POST   | `/v1/history/{id}/save`                | Keep the analysis in History              |
 | GET    | `/v1/history?limit=&offset=`           | Saved analyses, newest first              |
@@ -167,5 +178,8 @@ flutter run
 - Occupied floor area uses standard footprints per furniture type, because a single photo has no depth (RSW3 Objective 4). Without a typed room size, the size is estimated from furniture of known width and labelled "estimated" in the app.
 - The 2D layout is approximate: left/right positions come from the photo, front/back positions follow interior rules.
 - Colour preview cuts out the item with GrabCut; on busy backgrounds the edge can be rough.
+- The layout checker is guidance, not a building code: door and window positions are not known, so it cannot warn about blocking them. Thresholds are in `LayoutRules`.
+- Everything the user edits (layout, style, corrected detections) is stored with the analysis. Regenerating recommendations replaces the layout (the app asks first) and recommendations are marked "out of date" after detections change.
+- Colour preview images are generated on demand and not stored.
 - Records saved before v1.1 keep their original English advice text.
 - YOLO-World (Ultralytics) is AGPL-3.0. Fine for this academic project; commercial use needs an Ultralytics licence.

@@ -1,0 +1,242 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:furnismart/core/network/api_exception.dart';
+import 'package:furnismart/data/models/recommendations.dart';
+import 'package:furnismart/features/recommendations/layout/layout_editor.dart';
+import 'package:furnismart/features/recommendations/layout/plan_pieces.dart';
+import 'package:furnismart/l10n/l10n.dart';
+
+LayoutItem _item(String type, double x, double y, double w, double d, {bool suggested = false}) =>
+    LayoutItem(furnitureType: type, xM: x, yM: y, widthM: w, depthM: d, suggested: suggested);
+
+/// A tidy living room: sofa on the back wall, coffee table in front, TV stand opposite.
+LayoutPlan _goodPlan() => LayoutPlan(roomLengthM: 5, roomWidthM: 4, items: [
+      _item('sofa', 1.5, 0, 2.1, 0.9),
+      _item('coffee table', 1.95, 1.3, 1.1, 0.6, suggested: true),
+      _item('tv stand', 1.7, 3.4, 1.6, 0.45, suggested: true),
+    ]);
+
+class _Harness {
+  _Harness({this.failSave = false});
+
+  final bool failSave;
+  final saved = <LayoutPlan>[];
+  int resets = 0;
+
+  Future<void> onSave(LayoutPlan plan) async {
+    if (failSave) throw ApiException.serviceUnavailable;
+    saved.add(plan);
+  }
+
+  Future<void> onReset() async => resets++;
+}
+
+Future<void> _pump(WidgetTester tester, _Harness h, {LayoutPlan? plan, bool edited = false}) async {
+  tester.view.physicalSize = const Size(800, 1800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(
+    locale: const Locale('en'),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    home: Scaffold(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: LayoutEditor(
+          plan: plan ?? _goodPlan(),
+          edited: edited,
+          onSave: h.onSave,
+          onReset: h.onReset,
+        ),
+      ),
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
+Finder _piece(String name) =>
+    find.descendant(of: find.byType(PlanPiece), matching: find.text(name));
+
+/// Pixels per metre of the plan, measured from a piece of known width.
+double _scale(WidgetTester tester, String name, double widthM) =>
+    tester.getSize(find.ancestor(of: _piece(name), matching: find.byType(PlanPiece))).width / widthM;
+
+LayoutItem _savedItem(_Harness h, String type) => h.saved.last.items.firstWhere((i) => i.furnitureType == type);
+
+void main() {
+  testWidgets('a tidy layout scores 100 and says so', (tester) async {
+    await _pump(tester, _Harness());
+    expect(find.text('100'), findsOneWidget);
+    expect(find.text('Looks good! No problems found.'), findsOneWidget);
+    expect(find.textContaining('comfortable for watching'), findsOneWidget);
+  });
+
+  testWidgets('dragging a piece onto another gives instant feedback, undo takes it back', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    final pxPerMetre = _scale(tester, 'coffee table', 1.1);
+
+    // Pull the coffee table up onto the sofa.
+    await tester.drag(_piece('coffee table'), Offset(0, -1.0 * pxPerMetre));
+    await tester.pump();
+    expect(find.textContaining('overlap'), findsWidgets);
+    expect(find.text('100'), findsNothing);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(find.textContaining('overlap'), findsNothing);
+    expect(find.text('100'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2)); // let any autosave timer finish
+  });
+
+  testWidgets('a move is saved automatically after a short pause, with the new position', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    final pxPerMetre = _scale(tester, 'coffee table', 1.1);
+
+    await tester.drag(_piece('coffee table'), Offset(0.5 * pxPerMetre, 0));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(h.saved, isEmpty, reason: 'must wait for the pause before saving');
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(h.saved, hasLength(1));
+    expect(_savedItem(h, 'coffee table').xM, greaterThan(1.95));
+    expect(find.text('All changes saved'), findsOneWidget);
+  });
+
+  testWidgets('pieces snap to the wall and stay inside the room', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    final pxPerMetre = _scale(tester, 'TV stand', 1.6);
+
+    await tester.drag(_piece('TV stand'), Offset(0, 5 * pxPerMetre)); // far beyond the room
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    final tv = _savedItem(h, 'tv stand');
+    expect(tv.yM + tv.depthM, closeTo(4.0, 1e-6), reason: 'magnets to the front wall, never outside');
+  });
+
+  testWidgets('mirror flips every piece left to right', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    await tester.tap(find.text('Flip left ↔ right'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(_savedItem(h, 'sofa').xM, closeTo(5 - 1.5 - 2.1, 1e-6));
+    expect(_savedItem(h, 'tv stand').xM, closeTo(5 - 1.7 - 1.6, 1e-6));
+  });
+
+  testWidgets('tapping a piece lets you rotate it', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    expect(find.text('Rotate'), findsNothing);
+    await tester.tap(_piece('sofa'));
+    await tester.pump();
+    expect(find.text('Rotate'), findsOneWidget);
+    expect(find.text('Selected: sofa'), findsOneWidget);
+
+    await tester.tap(find.text('Rotate'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    final sofa = _savedItem(h, 'sofa');
+    expect((sofa.widthM, sofa.depthM), (0.9, 2.1));
+  });
+
+  testWidgets('a selected piece can be removed', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    await tester.tap(_piece('coffee table'));
+    await tester.pump();
+    await tester.tap(find.text('Remove'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(h.saved.last.items.map((i) => i.furnitureType), isNot(contains('coffee table')));
+  });
+
+  testWidgets('add a piece: it lands in free space and is marked as suggested', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    await tester.tap(find.text('Add a piece'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('armchair'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+
+    final added = h.saved.last.items.last;
+    expect(added.furnitureType, 'armchair');
+    expect(added.suggested, isTrue);
+    expect((added.widthM, added.depthM), (0.85, 0.85));
+    // Not on top of anything.
+    for (final o in h.saved.last.items.where((i) => i != added)) {
+      final apart = added.xM + added.widthM <= o.xM || o.xM + o.widthM <= added.xM ||
+          added.yM + added.depthM <= o.yM || o.yM + o.depthM <= added.yM;
+      expect(apart, isTrue, reason: 'overlaps ${o.furnitureType}');
+    }
+  });
+
+  testWidgets('dragging a piece up or down moves it and does not scroll the page', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final before = scrollable.position.pixels;
+    final pxPerMetre = _scale(tester, 'coffee table', 1.1);
+
+    await tester.drag(_piece('coffee table'), Offset(0, 0.6 * pxPerMetre));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+
+    expect(scrollable.position.pixels, before);
+    expect(_savedItem(h, 'coffee table').yM, greaterThan(1.3));
+  });
+
+  testWidgets('a plain tap selects a piece but changes and saves nothing', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    await tester.tap(_piece('sofa'));
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Rotate'), findsOneWidget);
+    expect(h.saved, isEmpty);
+    expect(find.text('Undo').evaluate().isNotEmpty, isTrue);
+    expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Undo')).onPressed, isNull);
+  });
+
+  testWidgets('a failed save is shown and can be retried by tapping', (tester) async {
+    final h = _Harness(failSave: true);
+    await _pump(tester, h);
+    await tester.tap(find.text('Flip left ↔ right'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('Could not save. Tap to retry.'), findsOneWidget);
+  });
+
+  testWidgets('"back to suggested layout" only appears after an edit and asks first', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h);
+    expect(find.text('Back to suggested layout'), findsNothing);
+
+    await tester.tap(find.text('Flip left ↔ right'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('Back to suggested layout'), findsOneWidget);
+
+    await tester.tap(find.text('Back to suggested layout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Back to suggested layout')));
+    await tester.pumpAndSettle();
+    expect(h.resets, 1);
+  });
+
+  testWidgets('an already edited layout offers the reset button straight away', (tester) async {
+    await _pump(tester, _Harness(), edited: true);
+    expect(find.text('Back to suggested layout'), findsOneWidget);
+    expect(find.text('Edited by you'), findsOneWidget);
+  });
+}

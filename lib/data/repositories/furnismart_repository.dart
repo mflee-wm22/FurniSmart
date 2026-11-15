@@ -47,6 +47,39 @@ class FurniSmartRepository {
   Future<StyleRecommendation> styleRecommendation(String analysisId, String style) async =>
       StyleRecommendation.fromJson(await _api.getJson('/v1/rooms/$analysisId/styles/$style'));
 
+  // Editing (v1.2) -------------------------------------------------------------
+  Future<LayoutPlan> saveLayout(String analysisId, LayoutPlan plan) async {
+    final json = await _api.putJson('/v1/rooms/$analysisId/layout', {'layout': plan.toJson()});
+    return LayoutPlan.fromJson(json);
+  }
+
+  /// `null` clears the choice.
+  Future<void> saveStyle(String analysisId, String? style) =>
+      _api.putEmpty('/v1/rooms/$analysisId/style', {'style': style});
+
+  Future<DetectedFurniture> addFurniture(
+    String analysisId, {
+    required String className,
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+  }) async =>
+      DetectedFurniture.fromJson(await _api.postJson('/v1/rooms/$analysisId/furniture', {
+        'class_name': className,
+        'bbox_x': x,
+        'bbox_y': y,
+        'bbox_width': width,
+        'bbox_height': height,
+      }));
+
+  Future<DetectedFurniture> relabelFurniture(String analysisId, String furnitureId, String className) async =>
+      DetectedFurniture.fromJson(
+          await _api.patchJson('/v1/rooms/$analysisId/furniture/$furnitureId', {'class_name': className}));
+
+  Future<void> deleteFurniture(String analysisId, String furnitureId) =>
+      _api.delete('/v1/rooms/$analysisId/furniture/$furnitureId');
+
   // UD3 ----------------------------------------------------------------------
   Future<CompatibilityResult> checkCompatibility(String analysisId, Uint8List imageBytes,
       {required String filename}) async {

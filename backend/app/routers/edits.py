@@ -1,0 +1,48 @@
+"""Editing endpoints: 2D layout, style choice, and detection corrections."""
+
+from uuid import UUID
+
+from fastapi import APIRouter, Response
+
+from app.deps import DbDep
+from app.schemas import (
+    DetectedFurniture, FurnitureAddRequest, FurnitureRelabelRequest, LayoutPlan,
+    LayoutSaveRequest, StyleChoiceRequest,
+)
+from app.services import editing_service
+
+router = APIRouter(prefix="/v1/rooms", tags=["Editing"])
+
+
+@router.put("/{analysis_id}/layout", response_model=LayoutPlan)
+async def save_layout(analysis_id: UUID, body: LayoutSaveRequest, db: DbDep) -> LayoutPlan:
+    """Store the 2D layout as edited by the user."""
+    return await editing_service.save_layout(analysis_id=analysis_id, layout=body.layout, db=db)
+
+
+@router.put("/{analysis_id}/style", status_code=204)
+async def choose_style(analysis_id: UUID, body: StyleChoiceRequest, db: DbDep) -> Response:
+    """Remember the style the user picked (null clears it)."""
+    await editing_service.set_style(analysis_id=analysis_id, style=body.style, db=db)
+    return Response(status_code=204)
+
+
+@router.post("/{analysis_id}/furniture", response_model=DetectedFurniture, status_code=201)
+async def add_furniture(analysis_id: UUID, body: FurnitureAddRequest, db: DbDep) -> DetectedFurniture:
+    """Add an item the detector missed (the user drew its box on the photo)."""
+    return await editing_service.add_furniture(analysis_id=analysis_id, body=body, db=db)
+
+
+@router.patch("/{analysis_id}/furniture/{furniture_id}", response_model=DetectedFurniture)
+async def relabel_furniture(analysis_id: UUID, furniture_id: UUID, body: FurnitureRelabelRequest,
+                            db: DbDep) -> DetectedFurniture:
+    """Correct the type of a detected item."""
+    return await editing_service.relabel_furniture(
+        analysis_id=analysis_id, furniture_id=furniture_id, class_name=body.class_name, db=db)
+
+
+@router.delete("/{analysis_id}/furniture/{furniture_id}", status_code=204)
+async def delete_furniture(analysis_id: UUID, furniture_id: UUID, db: DbDep) -> Response:
+    """Remove a wrong detection."""
+    await editing_service.delete_furniture(analysis_id=analysis_id, furniture_id=furniture_id, db=db)
+    return Response(status_code=204)

@@ -8,6 +8,7 @@ import '../../../core/providers.dart';
 import '../../../core/utils/colour_utils.dart';
 import '../../../data/models/room_analysis.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/widgets/photo_viewer.dart';
 
 /// Opens the colour preview. [initialHex] preselects a colour (e.g. the one the
 /// user tapped); [initialFurnitureType] preselects the matching item if present.
@@ -53,7 +54,9 @@ class ColourPreviewSheet extends ConsumerStatefulWidget {
 }
 
 class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
-  late final List<DetectedFurniture> _items = _recolourable(widget.analysis.detectedFurniture);
+  late final List<DetectedFurniture> _items = _recolourable(
+    widget.analysis.detectedFurniture,
+  );
   DetectedFurniture? _item;
   String? _hex;
   Uint8List? _result;
@@ -68,16 +71,26 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
   void initState() {
     super.initState();
     if (_items.isNotEmpty) {
-      _item = _items.firstWhere((i) => i.className == widget.initialFurnitureType, orElse: () => _items.first);
+      _item = _items.firstWhere(
+        (i) => i.className == widget.initialFurnitureType,
+        orElse: () => _items.first,
+      );
     }
-    _hex = widget.initialHex ?? (widget.colours.isEmpty ? null : widget.colours.first);
-    if (_item != null && _hex != null) WidgetsBinding.instance.addPostFrameCallback((_) => _render());
+    _hex =
+        widget.initialHex ??
+        (widget.colours.isEmpty ? null : widget.colours.first);
+    if (_item != null && _hex != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _render());
+    }
   }
 
   /// Largest items first; at most 8 so the chip row stays usable.
   static List<DetectedFurniture> _recolourable(List<DetectedFurniture> all) {
     final list = all.where((f) => f.recolorable).toList()
-      ..sort((a, b) => (b.bboxWidth * b.bboxHeight).compareTo(a.bboxWidth * a.bboxHeight));
+      ..sort(
+        (a, b) =>
+            (b.bboxWidth * b.bboxHeight).compareTo(a.bboxWidth * a.bboxHeight),
+      );
     return list.take(8).toList();
   }
 
@@ -103,11 +116,17 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
           .recolourPreview(widget.analysis.id, furnitureId: item.id, hex: hex);
       _cache[key] = bytes;
       // Ignore a late answer if the user already picked something else.
-      if (mounted && _item == item && _hex == hex) setState(() => _result = bytes);
+      if (mounted && _item == item && _hex == hex) {
+        setState(() => _result = bytes);
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       final t = context.l10n;
-      setState(() => _error = e.code == ApiErrorCode.productNotDetected ? t.errPreviewFailed : t.apiError(e));
+      setState(
+        () => _error = e.code == ApiErrorCode.productNotDetected
+            ? t.errPreviewFailed
+            : t.apiError(e),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -180,36 +199,60 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
     final showResult = _result != null && !_showOriginal;
     return Column(
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: AspectRatio(
-            aspectRatio: aspect,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (showResult)
-                  Image.memory(_result!, fit: BoxFit.cover, gaplessPlayback: true)
-                else
-                  Image.network(widget.analysis.imageUrl, fit: BoxFit.cover),
-                if (_busy)
-                  ColoredBox(
-                    color: Colors.black38,
-                    child: Center(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        const CircularProgressIndicator(color: Colors.white),
-                        const SizedBox(height: 8),
-                        Text(t.previewBusy, style: const TextStyle(color: Colors.white)),
-                      ]),
+        TapToZoom(
+          onOpen: () => showPhotoViewer(
+            context,
+            title: widget.analysis.title,
+            builder: (_, _) => showResult
+                ? Image.memory(_result!, fit: BoxFit.contain)
+                : Image.network(widget.analysis.imageUrl, fit: BoxFit.contain),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: AspectRatio(
+              aspectRatio: aspect,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (showResult)
+                    Image.memory(
+                      _result!,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                    )
+                  else
+                    Image.network(widget.analysis.imageUrl, fit: BoxFit.cover),
+                  if (_busy)
+                    ColoredBox(
+                      color: Colors.black38,
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const CircularProgressIndicator(
+                              color: Colors.white,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              t.previewBusy,
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            child: Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         if (_result != null) ...[
           const SizedBox(height: 8),
@@ -249,7 +292,9 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
             color: colour,
             shape: BoxShape.circle,
             border: Border.all(
-              color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.outlineVariant,
+              color: selected
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.outlineVariant,
               width: selected ? 3 : 1,
             ),
           ),

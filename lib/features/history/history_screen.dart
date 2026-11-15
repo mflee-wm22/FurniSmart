@@ -79,7 +79,8 @@ class _HistoryTileState extends ConsumerState<_HistoryTile> {
     try {
       final detail = await ref.read(furniSmartRepositoryProvider).analysisDetail(widget.item.id);
       ref.read(currentAnalysisProvider.notifier).loadFromDetail(detail);
-      if (mounted) context.go(Routes.analysis);
+      // Saved recommendations are the main result: open them first when there are any.
+      if (mounted) context.go(widget.item.hasRecommendations ? Routes.recommendations : Routes.analysis);
     } on ApiException catch (e) {
       if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
     } finally {
@@ -107,6 +108,8 @@ class _HistoryTileState extends ConsumerState<_HistoryTile> {
     final details = [
       item.isEmptyRoom ? t.historyEmptyRoom : t.historyFurniture(item.furnitureCount),
       if (item.hasRecommendations) t.historyRecs,
+      if (item.selectedStyle != null) t.styleName(item.selectedStyle!),
+      if (item.layoutEdited) t.historyLayoutEdited,
       if (item.compatibilityCheckCount > 0) t.historyChecks(item.compatibilityCheckCount),
     ].join(' • ');
 
