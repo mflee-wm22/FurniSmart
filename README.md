@@ -2,8 +2,8 @@
 
 AI room colour analysis and furniture recommendation app (BMCS3403 FYP, RSW3).
 
-- **Flutter app** (`lib/`): UI only, no AI on the phone.
-- **FastAPI backend** (`backend/`): K-Means, YOLOv8n, HSV rules, hosted on Render.
+- **Flutter app** (`lib/`): UI only, no AI on the phone. English, Bahasa Melayu, 简体中文, 繁體中文.
+- **FastAPI backend** (`backend/`): K-Means, YOLO-World, HSV rules, style presets, colour preview; hosted on Render.
 - **Supabase** (`supabase/`): Auth, PostgreSQL with Row Level Security, Storage.
 
 ```
@@ -15,56 +15,79 @@ Flutter app ──(Supabase Auth login)──► Supabase Auth  ──► JWT
 The backend never uses a service-role key. It forwards the user's own JWT to
 Supabase, so the database itself blocks any access to another user's data.
 
+## Features
+
+| Feature | What it does |
+|---------|--------------|
+| Room analysis | 3-5 dominant colours, wall and floor colour, furniture detection (20 types) |
+| Recommendations | Colour harmony, size suggestions, arrangement tips. Room size optional (estimated from the photo) |
+| 2D layout plan | Top-down plan: furniture already in the room + suggested new pieces |
+| Style presets | MUJI, Nordic, Modern, Industrial, Cream: match score + a colour for each furniture piece |
+| Colour preview | Repaints a detected item (e.g. the sofa) in a chosen colour on the user's own photo |
+| Compatibility check | Product screenshot vs room palette → score + clash warning |
+| History | Save, reopen, delete analyses |
+| Me | Name, avatar, language, theme, change password, delete account |
+
 ## Project structure
 
 ```
 FurniSmart/
 ├─ .env / .env.example            Flutter public config (Supabase URL, publishable key, API URL)
+├─ l10n.yaml                      Translation code generation settings
 ├─ render.yaml                    Render Blueprint for the backend
-├─ .github/workflows/ci.yml       Lint + tests on every push
+├─ .github/workflows/
+│  ├─ ci.yml                      Lint + tests on every push
+│  └─ release-apk.yml             Push a v* tag → APK on GitHub Releases
 ├─ supabase/
 │  ├─ config.toml
-│  └─ migrations/…_initial_schema.sql   6 tables, RLS, save RPCs, storage bucket + policies
+│  └─ migrations/                 Schema, RLS, save RPCs, buckets (applied in file-name order)
 ├─ backend/
 │  ├─ .env / .env.example         Backend config
-│  ├─ requirements.txt            Runtime deps (no PyTorch; YOLO runs on onnxruntime)
-│  ├─ models/yolov8n.onnx         Created once by scripts/export_yolo_onnx.py
-│  ├─ scripts/export_yolo_onnx.py
+│  ├─ requirements.txt            Runtime deps (no PyTorch; the model runs on onnxruntime)
+│  ├─ models/yolo_world_furniture.onnx   Created once by scripts/export_yolo_world_onnx.py
+│  ├─ scripts/                    Model export scripts (run on your PC, not on Render)
 │  ├─ app/
 │  │  ├─ main.py                  App, startup, /health
 │  │  ├─ schemas.py               API contract (mirrors lib/data/models)
 │  │  ├─ deps.py                  Shared FastAPI dependencies
-│  │  ├─ core/                    config.py, security.py (JWT), errors.py (error codes + messages)
+│  │  ├─ core/                    config.py, security.py (JWT), errors.py (error codes)
 │  │  ├─ ai/                      Pure algorithms, no web/DB code
-│  │  │  ├─ colour_extraction.py  Algorithm 1  K-Means (FR2)
-│  │  │  ├─ furniture_detection.py Algorithm 2 YOLOv8n + NMS (FR4)
+│  │  │  ├─ colour_extraction.py  Algorithm 1  K-Means (FR2) + wall/floor colours
+│  │  │  ├─ furniture_classes.py  Detectable classes + real-world sizes (single list)
+│  │  │  ├─ furniture_detection.py Algorithm 2 YOLO-World + NMS (FR4)
 │  │  │  ├─ colour_harmony.py     Algorithm 3  HSV rules (FR3)
 │  │  │  ├─ compatibility.py      Algorithm 4  score + clash (FR7)
-│  │  │  ├─ space_planning.py     Size (FR6) + arrangement (FR5) rules
+│  │  │  ├─ space_planning.py     Size (FR6), arrangement (FR5), size estimate, 2D layout
+│  │  │  ├─ styles.py             Style presets and colour picks
+│  │  │  ├─ recolour.py           Furniture colour preview (GrabCut + HSV)
 │  │  │  └─ image_utils.py        Decode/validate JPG/PNG, strip EXIF
 │  │  ├─ db/                      supabase_rest.py (HTTP), repository.py (all queries)
 │  │  ├─ services/                Business logic per module
-│  │  └─ routers/                 rooms.py, compatibility.py, history.py
+│  │  └─ routers/                 rooms.py, compatibility.py, history.py, profile.py
 │  └─ tests/                      Unit tests for every algorithm
 ├─ lib/
-│  ├─ main.dart                   Loads .env, initialises Supabase, runs app
+│  ├─ main.dart                   Loads .env + settings, initialises Supabase, runs app
 │  ├─ app/                        app.dart, router.dart (auth redirect), routes.dart, main_shell.dart
-│  ├─ core/                       config, network (ApiClient, ApiException), storage, theme, utils, providers.dart
+│  ├─ core/                       config, network, settings (language/theme), storage, theme, utils
 │  ├─ data/                       models/ (JSON), repositories/ (auth + backend)
-│  ├─ features/                   auth, analysis, recommendations, compatibility, history
+│  ├─ l10n/                       app_en/ms/zh/zh_Hant.arb, message_text.dart (codes → text)
+│  ├─ features/                   auth, analysis, recommendations (+ widgets/), compatibility, history, settings
 │  └─ shared/widgets/             palette, detection overlay, banners, save button
-└─ test/widget_test.dart          Validator + JSON contract tests
+└─ test/                          Validator, translation and JSON contract tests
 ```
 
 ### Where to change things
 
 | I want to…                                   | Edit                                                    |
 |----------------------------------------------|---------------------------------------------------------|
-| Tune the clash threshold / YOLO confidence    | `backend/.env` (or Render env vars), no code change     |
+| Tune the clash threshold / detection confidence | `backend/.env` (or Render env vars), no code change  |
 | Change an algorithm                          | `backend/app/ai/<algorithm>.py` + its test               |
 | Add an API field                             | `backend/app/schemas.py` + `lib/data/models/*.dart`      |
 | Change the database                          | New file in `supabase/migrations/`, then `supabase db push` |
-| Change an error message                      | `backend/app/core/errors.py`                            |
+| Change any text the user sees                | `lib/l10n/app_*.arb` (all 4 files), then `flutter gen-l10n` |
+| Add a new advice message                     | Code in `backend/app/ai/space_planning.py`, text in `lib/l10n/message_text.dart` + `.arb` |
+| Add or change a style preset                 | `backend/app/ai/styles.py` + `styleXxx` keys in `.arb`   |
+| Add a furniture type                         | `backend/app/ai/furniture_classes.py`, re-export the model, add a `furnXxx` key |
 | Add a screen                                 | `lib/features/<name>/`, path in `lib/app/routes.dart`   |
 
 ## API
@@ -74,20 +97,27 @@ All endpoints except `/health` need `Authorization: Bearer <Supabase access toke
 | Method | Path                                   | Purpose                                   |
 |--------|----------------------------------------|-------------------------------------------|
 | GET    | `/health`                              | Health check / wake up free instance      |
-| POST   | `/v1/rooms/analyze`                    | Upload room photo → colours + furniture (draft) |
-| POST   | `/v1/rooms/{id}/recommendations`       | Room size → colour, size, arrangement     |
+| POST   | `/v1/rooms/analyze`                    | Room photo → colours, wall/floor, furniture (draft) |
+| POST   | `/v1/rooms/{id}/recommendations`       | Optional room size → colours, sizes, tips, 2D layout |
+| POST   | `/v1/rooms/{id}/recolour`              | Repaint one detected item (returns JPEG)  |
+| GET    | `/v1/rooms/{id}/styles`                | Style match scores + wall/floor colours   |
+| GET    | `/v1/rooms/{id}/styles/{style}`        | Colour per furniture for one style        |
 | POST   | `/v1/compatibility`                    | Product photo vs room palette → score     |
 | POST   | `/v1/history/{id}/save`                | Keep the analysis in History              |
 | GET    | `/v1/history?limit=&offset=`           | Saved analyses, newest first              |
 | GET    | `/v1/history/{id}`                     | Full detail of one analysis               |
 | DELETE | `/v1/history/{id}`                     | Delete analysis, children and images      |
+| GET / PATCH | `/v1/profile`                     | Display name + avatar URL                 |
+| POST   | `/v1/profile/avatar`                   | Upload avatar (stored as 256×256 JPEG)    |
+| DELETE | `/v1/profile/account`                  | Delete account, all data and images       |
 
+Advice is returned as `{"code": "...", "params": {...}}`, never as a sentence, so the app can show it in any language.
 Unsaved drafts are deleted automatically after 24 hours.
 
 ## Setup (first time)
 
 ### 1. Supabase
-1. Create a project at https://supabase.com/dashboard (region: Southeast Asia (Singapore)).
+1. Create a project at https://supabase.com/dashboard.
 2. In a terminal at the project root:
    ```
    supabase login
@@ -97,15 +127,16 @@ Unsaved drafts are deleted automatically after 24 hours.
 3. Dashboard > Project Settings > API Keys: copy the **publishable** key. Data API: copy the project URL.
 4. Put both into `.env` and `backend/.env`.
 
-### 2. YOLO model (once)
+### 2. Detection model (once; the file is already committed)
 ```
 cd backend
 python -m venv .venv-export
 .venv-export\Scripts\activate
 pip install ultralytics onnx
-python scripts/export_yolo_onnx.py
+python scripts/export_yolo_world_onnx.py
 deactivate
 ```
+Only needed again if you change the class list in `app/ai/furniture_classes.py`.
 
 ### 3. Run the backend locally
 ```
@@ -125,12 +156,16 @@ flutter run
 ```
 `API_BASE_URL` in `.env`: `http://10.0.2.2:8000` for the Android emulator, your PC's LAN IP for a real phone, or the Render URL.
 
-### 5. Deploy the backend (Render)
-Render Dashboard > New > Blueprint > select the GitHub repo. Enter `SUPABASE_URL` and
-`SUPABASE_PUBLISHABLE_KEY` when asked. Then set `API_BASE_URL` in `.env` to the Render URL.
+### 5. Deploy
+- Backend: Render Dashboard > New > Blueprint > select the GitHub repo. It redeploys on every push that changes `backend/`.
+- APK: bump `version:` in `pubspec.yaml` and `lib/app/app_info.dart`, then
+  `git tag -a v1.2.0 -m "FurniSmart v1.2.0" && git push origin v1.2.0`. The APK appears on GitHub Releases.
 
 ## Notes and limitations
 
 - The free Render instance sleeps after 15 minutes idle; the first request after that takes 30-60 s. The app calls `/health` at start-up to wake it early.
-- Occupied floor area uses standard footprints per furniture type, because a single photo has no depth (RSW3 Objective 4).
-- YOLOv8 (Ultralytics) is AGPL-3.0. Fine for this academic project; commercial use needs an Ultralytics licence.
+- Occupied floor area uses standard footprints per furniture type, because a single photo has no depth (RSW3 Objective 4). Without a typed room size, the size is estimated from furniture of known width and labelled "estimated" in the app.
+- The 2D layout is approximate: left/right positions come from the photo, front/back positions follow interior rules.
+- Colour preview cuts out the item with GrabCut; on busy backgrounds the edge can be rough.
+- Records saved before v1.1 keep their original English advice text.
+- YOLO-World (Ultralytics) is AGPL-3.0. Fine for this academic project; commercial use needs an Ultralytics licence.
