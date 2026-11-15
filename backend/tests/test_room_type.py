@@ -60,6 +60,31 @@ def test_bedroom_without_a_bed_asks_to_check_the_detection_instead_of_living_roo
     assert "arr.sofa_coffee_table" not in tips and "arr.add_tv_wall" not in tips
 
 
+def test_a_missing_essential_is_named_for_the_room_type():
+    tips = suggest_arrangement([det("sofa"), det("tv stand")], 1000, None, "study")
+    missing = [(t.message.params["furniture"]) for t in tips if t.message.code == "arr.missing_essential"]
+    assert missing == ["desk", "chair"]
+    one = next(t for t in tips if t.message.code == "arr.missing_essential")
+    assert one.message.params == {"room": "study", "furniture": "desk"}
+    assert not [t for t in suggest_arrangement([det("sofa")], 1000, None, "living_room")
+                if t.message.code == "arr.missing_essential"]
+
+
+def test_no_room_type_means_no_missing_essentials():
+    assert not [t for t in suggest_arrangement([det("chair")], 1000, None) if t.message.code == "arr.missing_essential"]
+
+
+def test_calibrating_with_a_measured_piece():
+    from app.ai.space_planning import calibrate_room_size
+    # A 1.6 m bed that fills 400 of 1000 pixels: the photo shows 4 m of wall.
+    room = calibrate_room_size(Detection("bed", 100, 50, 400, 150, 0.9), 1.6, 1000)
+    assert room.length_m == 4.0 and room.is_estimated
+    # A sofa measured at 2.4 m filling 800 of 1000 pixels: 3 m of wall.
+    assert calibrate_room_size(Detection("sofa", 0, 0, 800, 150, 0.9), 2.4, 1000).length_m == 3.0
+    # Absurdly small readings are clamped to a believable room.
+    assert calibrate_room_size(Detection("sofa", 0, 0, 1000, 150, 0.9), 0.2, 1000).length_m >= 1.5
+
+
 def test_study_gets_no_sofa_and_tv_advice():
     tips = [t.message.code for t in suggest_arrangement([det("desk"), det("sofa")], 1000, None, "study")]
     assert "arr.desk_light" in tips and "arr.sofa_coffee_table" not in tips

@@ -84,11 +84,27 @@ async def cleanup_stale_drafts(db: SupabaseRest) -> None:
         logger.warning("Draft cleanup skipped")
 
 
+def _saved_plan(raw: dict) -> space_planning.LayoutPlan:
+    """The layout stored on the analysis, as the planner's own type."""
+    return space_planning.LayoutPlan(
+        float(raw["room_length_m"]), float(raw["room_width_m"]),
+        [space_planning.LayoutItem(i["furniture_type"], i["x_m"], i["y_m"], i["width_m"], i["depth_m"],
+                                   i["status"], i.get("colour_hex")) for i in raw.get("items") or []],
+        [space_planning.Opening(o["kind"], o["wall"], o["offset_m"], o["width_m"])
+         for o in raw.get("openings") or []],
+    )
+
+
 async def generate_recommendations(
     *, analysis_id: UUID, length_m: float | None, width_m: float | None,
-    db: SupabaseRest, settings: Settings,
+    db: SupabaseRest, settings: Settings, keep_edits: bool = False,
+    reference_furniture_id: UUID | None = None, reference_width_m: float | None = None,
 ) -> RecommendationResponse:
     row = await repository.get_analysis(db, analysis_id)
+    saved_layout = row.get("layout") if keep_edits else None
+    if saved_layout:
+        # The user's layout fixes the room size: its coordinates only make sense in that room.
+        length_m, width_m = float(saved_layout["room_length_m"]), float(saved_layout["room_width_m"])
     colours = [mappers.colour_from_row(c) for c in row.get("dominant_colours") or []]
     seen = [mappers.detection_from_row(d) for d in row.get("detected_furniture") or []]
     detections = [d for d in seen if d.class_name in FURNITURE]      # furniture only
@@ -96,15 +112,31 @@ async def generate_recommendations(
     image_width = row["image_width"]
 
     # A door is a scale reference too, so the estimate looks at both.
-    room = space_planning.resolve_room_size(length_m, width_m, seen, image_width)
+    if length_m is None and reference_furniture_id is not None and reference_width_m is not None:
+        # The user measured one piece: that beats the typical width the estimate assumes.
+        ref_row = next((d for d in row.get("detected_furniture") or []
+                        if str(d["id"]) == str(reference_furniture_id)), None)
+        if ref_row is None:
+            raise AppError(ErrorCode.NOT_FOUND, 404, "That piece is not in this room.")
+        room = space_planning.calibrate_room_size(mappers.detection_from_row(ref_row), reference_width_m,
+                                                  image_width)
+    else:
+        room = space_planning.resolve_room_size(length_m, width_m, seen, image_width)
     summary = space_planning.summarise_space(room.length_m, room.width_m, detections,
                                              settings.high_occupancy_threshold)
     room_type, _, _ = mappers.room_type_of(row)
     known_type = room_type if room_type != "other" else None  # "other": keep the generic advice
     sizes = space_planning.suggest_sizes(room.length_m, room.width_m, detections, summary, known_type)
-    arrangement = space_planning.suggest_arrangement(detections, image_width, summary, known_type)
     openings = space_planning.build_openings(opening_boxes, image_width, room)
     layout = space_planning.build_layout(room, detections, image_width, sizes, openings)
+    if saved_layout:
+        # Keep the user's own plan; only add or remove what the corrected detections changed.
+        room = space_planning.RoomSize(room.length_m, room.width_m, bool(row.get("dimensions_estimated")))
+        layout = space_planning.reconcile_layout(_saved_plan(saved_layout), layout)
+        occupied = sum(i.width_m * i.depth_m for i in layout.items if i.furniture_type != "rug")
+        summary = space_planning.summarise_area(occupied, room.length_m, room.width_m,
+                                                settings.high_occupancy_threshold)
+    arrangement = space_planning.suggest_arrangement(detections, image_width, summary, known_type)
     recs = colour_harmony.recommend_colours(colours)
 
     response = RecommendationResponse(
@@ -119,6 +151,11 @@ async def generate_recommendations(
         layout=LayoutPlan(**asdict(layout)),
     )
     await repository.save_recommendations(db, analysis_id, response.model_dump(mode="json"))
+    if saved_layout:
+        # Storing recommendations marks the layout "not edited"; it is still the user's.
+        await repository.save_layout(db, analysis_id, response.layout.model_dump(mode="json"),
+                                     response.space_summary.model_dump())
+        response.layout_edited = True
     return response
 
 

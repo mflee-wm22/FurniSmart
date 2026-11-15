@@ -67,7 +67,9 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
 
   /// Regenerate the recommendations (after detections were corrected, or to get a fresh
   /// layout). Keeps the room size the user typed; if it was estimated, it is estimated again.
-  Future<void> refreshRecommendations() async {
+  ///
+  /// [keepEdits]: the user's own layout stays; only the pieces that detections added or removed change.
+  Future<void> refreshRecommendations({bool keepEdits = false}) async {
     final current = state;
     if (current == null) return;
     final recs = current.recommendations;
@@ -76,6 +78,7 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
       current.analysis.id,
       lengthM: typed ? recs.roomLengthM : null,
       widthM: typed ? recs.roomWidthM : null,
+      keepEdits: keepEdits,
     );
     setRecommendations(fresh);
   }
@@ -182,6 +185,11 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
     if (current != null && current.analysis.id == result.analysisId) {
       state = current.copyWith(checks: [result, ...current.checks]);
     }
+  }
+
+  void removeCheck(String checkId) {
+    final current = state;
+    if (current != null) state = current.copyWith(checks: [for (final c in current.checks) if (c.id != checkId) c]);
   }
 
   /// UD4 step 3-4: "Save" keeps the analysis and everything attached to it.

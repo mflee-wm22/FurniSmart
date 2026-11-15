@@ -31,7 +31,10 @@ Supabase, so the database itself blocks any access to another user's data.
 | Photo zoom | Tap a photo to pinch-zoom it; boxes can be hidden |
 | Style presets | MUJI, Nordic, Modern, Industrial, Cream: match score + a colour for each furniture piece |
 | Colour preview | Repaints a detected item (e.g. the sofa) in a chosen colour on the user's own photo |
-| Compatibility check | Product screenshot vs room palette → score + clash warning |
+| Compatibility check | Product screenshot vs the palette of the room being worked on **or any room saved in History** → score, a verdict in words (matches / acceptable / may clash) and the two colours compared. Every result is stored with its room (so it is in History as soon as the room is); an unsaved room offers "Save room to History" because drafts are deleted after 24 h; a result can be deleted |
+| Colours on the plan | New pieces are drawn in the best colour recommended for the room; any piece can take another recommended colour (saved with the plan) |
+| Plan follows corrections | Adding, removing or relabelling a detection, or changing the room type, updates the plan by itself and keeps everything the user arranged (`keep_edits`): new pieces go to the nearest free spot, surplus pieces are removed, a suggestion is dropped once the real piece exists |
+| Measure the room | One piece with a real width the user types sets the photo's scale, so the room size is measured instead of guessed |
 | History | Save, reopen, delete analyses |
 | Me | Name, avatar, language, theme, change password, delete account |
 
@@ -115,7 +118,7 @@ All endpoints except `/health` need `Authorization: Bearer <Supabase access toke
 |--------|----------------------------------------|-------------------------------------------|
 | GET    | `/health`                              | Health check / wake up free instance      |
 | POST   | `/v1/rooms/analyze`                    | Room photo → colours, wall/floor, furniture, doors, windows (draft). Optional form field `empty_room=true` |
-| POST   | `/v1/rooms/{id}/recommendations`       | Optional room size → colours, sizes, tips, 2D layout |
+| POST   | `/v1/rooms/{id}/recommendations`       | Optional room size → colours, sizes, tips, 2D layout. Optional `keep_edits` (keep the user's layout, only add/remove pieces) and `reference_furniture_id` + `reference_width_m` (measure the room from one piece) |
 | POST   | `/v1/rooms/{id}/recolour`              | Repaint one detected item (returns JPEG)  |
 | GET    | `/v1/rooms/{id}/styles`                | Style match scores + wall/floor colours   |
 | GET    | `/v1/rooms/{id}/styles/{style}`        | Colour per furniture for one style        |
@@ -125,7 +128,8 @@ All endpoints except `/health` need `Authorization: Bearer <Supabase access toke
 | POST   | `/v1/rooms/{id}/furniture`             | Add a missed item (box drawn by the user) |
 | PATCH / DELETE | `/v1/rooms/{id}/furniture/{fid}` | Change the type of / remove a detection   |
 | DELETE | `/v1/rooms/{id}/furniture`             | "Room is empty": remove all furniture (doors and windows stay) |
-| POST   | `/v1/compatibility`                    | Product photo vs room palette → score     |
+| POST   | `/v1/compatibility`                    | Product photo vs a room's palette → score (stored with that room) |
+| DELETE | `/v1/compatibility/{id}`               | Delete one check and its product photo    |
 | POST   | `/v1/history/{id}/save`                | Keep the analysis in History              |
 | GET    | `/v1/history?limit=&offset=`           | Saved analyses, newest first              |
 | GET    | `/v1/history/{id}`                     | Full detail of one analysis               |
@@ -217,6 +221,8 @@ Only detection and K-Means are machine learning. Everything that decides *where 
 On 57 photos (155 real objects of 7 classes COCO labels), as shipped: **precision 79%, recall 72%, F1 0.75**. Best classes: bed (F1 0.86), chair (0.79), tv (0.79). Weakest: sofa (0.62), dining table (0.64). Room type was right for 72% of the photos (bedroom 11/14, living room 14/14, study 9/13, kitchen 5/14); a kitchen is often "not sure" because the catalogue has no stove or sink.
 
 Fixes made from this test: the TV bar was raised (precision 59% to 76% for TV), and screens on a desk stopped counting as a living room (room type 60% to 72%; this second fix was designed after seeing the same photos, so the true figure on new photos may be a little lower).
+
+Tried and rejected: adding prompts for built-in wardrobes ("built-in wardrobe", "closet", "sliding door wardrobe"). On the project's own photos the wood-panelled wall of a living room became a "wardrobe" at 85% confidence (so the room type flipped to bedroom) and some doors were taken as wardrobes. Text prompts cannot tell a built-in wardrobe from a wall panel, so the model was left as it was and the app tells the user to add such pieces by hand (Fix detections → Add missed item).
 
 What it cannot measure: COCO has no label for wardrobe, desk, lamp, cabinet, door or window, and it has no empty rooms, so those were checked by hand on real photos only.
 

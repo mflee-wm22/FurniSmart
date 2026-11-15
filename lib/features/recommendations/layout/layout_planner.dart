@@ -562,6 +562,7 @@ class _Planner {
         widthM: b.w,
         depthM: b.d,
         suggested: item.suggested,
+        colourHex: item.colourHex,
       );
 
   /// Natural orientation of a piece: which side lies along the wall. Uses the catalogue

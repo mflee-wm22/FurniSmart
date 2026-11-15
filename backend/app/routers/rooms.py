@@ -44,7 +44,8 @@ async def recommendations(
     """FR3, FR5, FR6 and the 2D layout plan. Room size is optional (estimated if missing)."""
     return await room_service.generate_recommendations(
         analysis_id=analysis_id, length_m=body.room_length_m, width_m=body.room_width_m,
-        db=db, settings=settings,
+        db=db, settings=settings, keep_edits=body.keep_edits,
+        reference_furniture_id=body.reference_furniture_id, reference_width_m=body.reference_width_m,
     )
 
 

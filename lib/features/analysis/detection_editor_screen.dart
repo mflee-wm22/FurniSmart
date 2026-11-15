@@ -215,7 +215,7 @@ class _DetectionEditorScreenState extends ConsumerState<DetectionEditorScreen> {
                   FilledButton.icon(
                     onPressed: _busy
                         ? null
-                        : () => _run(ref.read(currentAnalysisProvider.notifier).refreshRecommendations),
+                        : () => _run(() => ref.read(currentAnalysisProvider.notifier).refreshRecommendations(keepEdits: true)),
                     icon: const Icon(Icons.refresh),
                     label: Text(t.detUpdateRecs),
                   ),

@@ -35,9 +35,18 @@ class FurniSmartRepository {
 
   // UD2 ----------------------------------------------------------------------
   /// Pass both dimensions, or neither (the backend then estimates the size).
-  Future<Recommendations> generateRecommendations(String analysisId, {double? lengthM, double? widthM}) async {
+  /// [keepEdits]: keep the user's own layout and only add or remove the pieces that corrected
+  /// detections changed. Without it the layout starts again from a fresh suggestion.
+  Future<Recommendations> generateRecommendations(String analysisId,
+      {double? lengthM, double? widthM, bool keepEdits = false, String? referenceFurnitureId, double? referenceWidthM}) async {
     final json = await _api.postJson('/v1/rooms/$analysisId/recommendations', {
       if (lengthM != null && widthM != null) ...{'room_length_m': lengthM, 'room_width_m': widthM},
+      if (keepEdits) 'keep_edits': true,
+      // Measured piece: sets the scale of the photo (ignored when a room size is typed).
+      if (referenceFurnitureId != null && referenceWidthM != null) ...{
+        'reference_furniture_id': referenceFurnitureId,
+        'reference_width_m': referenceWidthM,
+      },
     });
     return Recommendations.fromJson(json);
   }
@@ -97,6 +106,8 @@ class FurniSmartRepository {
   Future<void> deleteAllFurniture(String analysisId) => _api.delete('/v1/rooms/$analysisId/furniture');
 
   // UD3 ----------------------------------------------------------------------
+  Future<void> deleteCompatibilityCheck(String checkId) => _api.delete('/v1/compatibility/$checkId');
+
   Future<CompatibilityResult> checkCompatibility(String analysisId, Uint8List imageBytes,
       {required String filename}) async {
     final json = await _api.postImage(

@@ -91,8 +91,9 @@ class _FakeRepo extends Fake implements FurniSmartRepository {
   }
 
   @override
-  Future<Recommendations> generateRecommendations(String analysisId, {double? lengthM, double? widthM}) async {
-    calls.add('recs:$lengthM:$widthM');
+  Future<Recommendations> generateRecommendations(String analysisId,
+      {double? lengthM, double? widthM, bool keepEdits = false, String? referenceFurnitureId, double? referenceWidthM}) async {
+    calls.add('recs:$lengthM:$widthM${keepEdits ? ':keep' : ''}');
     return _recs();
   }
 }
@@ -166,7 +167,7 @@ void main() {
     expect(find.text('Furniture changed'), findsOneWidget);
     await tester.tap(find.text('Update recommendations'));
     await tester.pumpAndSettle();
-    expect(repo.calls, ['recs:5.0:4.0'], reason: 'keeps the size the user typed');
+    expect(repo.calls, ['recs:5.0:4.0:keep'], reason: 'keeps the size the user typed and the user\'s own layout');
     expect(container.read(currentAnalysisProvider)!.analysis.recommendationsStale, isFalse);
     expect(find.text('Furniture changed'), findsNothing);
   });

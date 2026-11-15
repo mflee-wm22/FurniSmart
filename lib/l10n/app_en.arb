@@ -490,10 +490,13 @@
     }
   },
   "chkPathOk": "You can walk around the whole room.",
-  "chkCutOff": "A part of the room (about {area} m²) is cut off by furniture.",
+  "chkCutOff": "About {area} m² near the {where} cannot be walked to: furniture blocks the way in. Move a piece to open a path.",
   "@chkCutOff": {
     "placeholders": {
       "area": {
+        "type": "String"
+      },
+      "where": {
         "type": "String"
       }
     }
@@ -690,5 +693,78 @@
   "roomTypeKitchen": "Kitchen",
   "roomTypeOther": "Not sure",
   "msgArrCheckBed": "No bed was found in this bedroom. If the photo shows a bed (a bed is often mistaken for a sofa), correct it under “Fix detections”.",
-  "savedInfo": "Already saved. You can keep editing: changes are saved automatically and nothing is analysed again."
+  "savedInfo": "Already saved. You can keep editing: changes are saved automatically and nothing is analysed again.",
+  "compChangeRoom": "Change room",
+  "compPickRoomTitle": "Compare against which room?",
+  "compPickRoomHint": "Choose a saved room to compare the product against, or analyse a new room.",
+  "compCurrentRoom": "Room you are working on",
+  "compUnsavedTag": "Not saved yet",
+  "compNoOtherRooms": "No saved rooms yet. Save a room and it will appear here.",
+  "compSavedWith": "Every result is kept automatically with “{title}” in History.",
+  "@compSavedWith": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "compUnsavedBanner": "“{title}” is not in History yet, so these results are deleted after 24 hours. Save the room to keep them.",
+  "@compUnsavedBanner": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "compSaveRoom": "Save room to History",
+  "compVerdictGood": "Matches your room",
+  "compVerdictGoodHint": "Its colour is close to a colour already in this room, so it should blend in.",
+  "compVerdictOk": "Acceptable",
+  "compVerdictOkHint": "It is not close to your room colours, but it does not clash either. It can work as an accent.",
+  "compVerdictClash": "May clash",
+  "compVerdictClashHint": "Its colour is far from every colour in this room. Try a colour from the Colours tab instead.",
+  "compYourRoomColour": "Closest colour in your room",
+  "compDeleteCheck": "Delete this check",
+  "compDeleteConfirm": "Delete this result and its product photo?",
+  "roomArea_top_left": "back-left corner",
+  "roomArea_top": "back wall",
+  "roomArea_top_right": "back-right corner",
+  "roomArea_left": "left side",
+  "roomArea_centre": "middle",
+  "roomArea_right": "right side",
+  "roomArea_bottom_left": "front-left corner",
+  "roomArea_bottom": "front",
+  "roomArea_bottom_right": "front-right corner",
+  "layoutColour": "Colour",
+  "layoutColourTitle": "Colour for {item}",
+  "layoutColourHint": "These are the colours recommended for your room.",
+  "layoutColourDefault": "Default colour",
+  "layoutColourNote": "New pieces are painted in the best colour recommended for your room. Tap a piece, then Colour, to choose another.",
+  "@layoutColourTitle": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "recMeasureButton": "Don't know the size? Measure one piece",
+  "recMeasureTitle": "Measure the room from one piece",
+  "recMeasureHint": "Pick a piece you can measure and type its real width. The app works out the room size from it, which is more accurate than the automatic guess.",
+  "recMeasurePiece": "Piece in the photo",
+  "recMeasureWidth": "Its real width",
+  "recMeasureApply": "Use this",
+  "recMeasureInvalid": "Enter a width between 20 and 500 cm.",
+  "recMeasureNeedPieces": "There is no piece to measure yet. Add or fix detections first.",
+  "msgArrMissingEssential": "No {furniture} was found in this {room}. If there is one in the photo, add it under “Fix detections”.",
+  "analysisBuiltInHint": "Built-in wardrobes and cabinets blend into the wall and are often missed. Use “Fix detections” → “Add missed item” and draw a box around them.",
+  "@msgArrMissingEssential": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      },
+      "furniture": {
+        "type": "String"
+      }
+    }
+  }
 }

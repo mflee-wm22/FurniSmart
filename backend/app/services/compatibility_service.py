@@ -18,6 +18,13 @@ from app.services import mappers
 from app.services.room_service import read_upload
 
 
+async def delete_check(*, check_id: UUID, db: SupabaseRest) -> None:
+    path = await repository.delete_compatibility_check(db, check_id)
+    if path is None:
+        raise AppError(ErrorCode.NOT_FOUND, 404)
+    await db.remove([path])
+
+
 async def check_compatibility(
     *, analysis_id: UUID, file: UploadFile, user: CurrentUser, db: SupabaseRest,
     ai_slots: asyncio.Semaphore, settings: Settings,

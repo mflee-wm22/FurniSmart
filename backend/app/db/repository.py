@@ -93,6 +93,12 @@ async def insert_compatibility_check(db: SupabaseRest, row: dict[str, Any]) -> d
     return await db.insert("compatibility_checks", row)
 
 
+async def delete_compatibility_check(db: SupabaseRest, check_id: UUID) -> str | None:
+    """Remove one check. Returns its product image path (to delete from storage), or None if not found."""
+    rows = await db.delete("compatibility_checks", {"id": f"eq.{check_id}", "select": "product_image_path"})
+    return rows[0]["product_image_path"] if rows else None
+
+
 async def mark_saved(db: SupabaseRest, analysis_id: UUID, title: str | None) -> bool:
     values: dict[str, Any] = {"is_saved": True}
     if title:

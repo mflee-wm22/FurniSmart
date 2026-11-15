@@ -2,21 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
 import '../../app/routes.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/colour_utils.dart';
 import '../../core/utils/image_pick.dart';
 import '../../data/models/compatibility_result.dart';
+import '../../data/models/history.dart';
+import '../../data/models/room_analysis.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/widgets/colour_palette.dart';
 import '../../shared/widgets/feedback.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import '../analysis/current_analysis_controller.dart';
+import '../history/history_controller.dart';
 
-/// Compatibility Check Module (RSW3 UD3). Compares a product photo or
-/// screenshot (IKEA, Lazada, Shopee, ...) against the current room palette.
+/// Compatibility Check Module (RSW3 UD3). Compares a product photo or screenshot
+/// (IKEA, Lazada, Shopee, ...) against the palette of ANY of the user's rooms:
+/// the one being worked on, or one saved in History.
+///
+/// Every result is stored with the room it was checked against, so it is kept for
+/// as long as that room is (saved rooms: forever; unsaved drafts: 24 hours).
 class CompatibilityScreen extends ConsumerStatefulWidget {
   const CompatibilityScreen({super.key});
 
@@ -24,9 +33,25 @@ class CompatibilityScreen extends ConsumerStatefulWidget {
   ConsumerState<CompatibilityScreen> createState() => _CompatibilityScreenState();
 }
 
+/// The room a product is being compared against.
+class _Target {
+  const _Target({
+    required this.analysis,
+    required this.checks,
+    required this.isCurrent,
+  });
+  final RoomAnalysis analysis;
+  final List<CompatibilityResult> checks;
+  final bool isCurrent; // the room being worked on (others come from History)
+}
+
 class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
   PickedImage? _product;
   bool _busy = false;
+
+  /// A saved room picked from History. Null = the room being worked on.
+  AnalysisDetail? _other;
+  late List<CompatibilityResult> _otherChecks;
 
   Future<void> _pick() async {
     try {
@@ -37,15 +62,48 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
     }
   }
 
-  Future<void> _calculate(String analysisId) async {
+  Future<void> _chooseRoom() async {
+    final current = ref.read(currentAnalysisProvider);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _RoomPicker(currentId: current?.analysis.id, currentTitle: current?.analysis.title),
+    );
+    if (picked == null || !mounted) return;
+    if (picked == current?.analysis.id) {
+      setState(() => _other = null);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final detail = await ref.read(furniSmartRepositoryProvider).analysisDetail(picked);
+      if (!mounted) return;
+      setState(() {
+        _other = detail;
+        _otherChecks = [...detail.compatibilityChecks];
+      });
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _calculate(_Target target) async {
     final img = _product;
     if (img == null) return;
     setState(() => _busy = true);
     try {
       final result = await ref
           .read(furniSmartRepositoryProvider)
-          .checkCompatibility(analysisId, img.bytes, filename: img.filename);
-      ref.read(currentAnalysisProvider.notifier).addCheck(result);
+          .checkCompatibility(target.analysis.id, img.bytes, filename: img.filename);
+      if (target.isCurrent) {
+        ref.read(currentAnalysisProvider.notifier).addCheck(result);
+      } else if (mounted) {
+        setState(() => _otherChecks = [result, ..._otherChecks]);
+      }
+      if (target.analysis.isSaved) ref.invalidate(historyProvider); // the check count changed
       if (mounted) setState(() => _product = null);
     } on ApiException catch (e) {
       if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
@@ -54,36 +112,86 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
     }
   }
 
+  Future<void> _delete(_Target target, CompatibilityResult check) async {
+    final t = context.l10n;
+    if (!await confirmDialog(context, title: t.compDeleteCheck, message: t.compDeleteConfirm)) return;
+    try {
+      await ref.read(furniSmartRepositoryProvider).deleteCompatibilityCheck(check.id);
+      if (target.isCurrent) {
+        ref.read(currentAnalysisProvider.notifier).removeCheck(check.id);
+      } else if (mounted) {
+        setState(() => _otherChecks = [for (final c in _otherChecks) if (c.id != check.id) c]);
+      }
+      if (target.analysis.isSaved) ref.invalidate(historyProvider);
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.l10n;
     final current = ref.watch(currentAnalysisProvider);
-    if (current == null) {
+    final other = _other;
+
+    final _Target? target = other != null
+        ? _Target(analysis: other.analysis, checks: _otherChecks, isCurrent: false)
+        : current == null
+            ? null
+            : _Target(analysis: current.analysis, checks: current.checks, isCurrent: true);
+
+    if (target == null) {
       return Scaffold(
         appBar: AppBar(title: Text(t.compTitle)),
-        body: MessageView(
-          icon: Icons.compare_outlined,
-          message: t.compNeedPalette,
-          actionLabel: t.recAnalyseRoom,
-          onAction: () => context.go(Routes.analysis),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(t.compPickRoomHint, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.icon(onPressed: _chooseRoom, icon: const Icon(Icons.history), label: Text(t.compChangeRoom)),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => context.go(Routes.analysis),
+              icon: const Icon(Icons.add_a_photo_outlined),
+              label: Text(t.recAnalyseRoom),
+            ),
+          ],
         ),
       );
     }
+
     final theme = Theme.of(context);
-    final latest = current.checks.isEmpty ? null : current.checks.first;
+    final latest = target.checks.isEmpty ? null : target.checks.first;
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.compTitle), actions: const [SaveAnalysisButton()]),
+      appBar: AppBar(title: Text(t.compTitle), actions: [if (target.isCurrent) const SaveAnalysisButton()]),
       body: BusyOverlay(
         busy: _busy,
         message: t.compBusy,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(t.compAgainst(current.analysis.title), style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            ColourPalette(colours: current.analysis.dominantColours),
-            const SizedBox(height: 24),
+            _RoomCard(target: target, onChange: _chooseRoom),
+            const SizedBox(height: 12),
+            if (!target.analysis.isSaved)
+              Card(
+                color: theme.colorScheme.secondaryContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t.compUnsavedBanner(target.analysis.title)),
+                    const SizedBox(height: 8),
+                    FilledButton.tonalIcon(
+                      onPressed: () => promptSaveAnalysis(context, ref),
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                      label: Text(t.compSaveRoom),
+                    ),
+                  ]),
+                ),
+              )
+            else
+              Text(t.compSavedWith(target.analysis.title), style: theme.textTheme.bodySmall),
+            const SizedBox(height: 16),
             if (_product != null) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
@@ -91,7 +199,7 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
-                onPressed: () => _calculate(current.analysis.id),
+                onPressed: () => _calculate(target),
                 icon: const Icon(Icons.calculate_outlined),
                 label: Text(t.compCalculate),
               ),
@@ -103,23 +211,54 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
                 label: Text(t.compUpload),
               ),
             const SizedBox(height: 4),
-            Text(t.compTip,
-                style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
+            Text(t.compTip, style: theme.textTheme.bodySmall, textAlign: TextAlign.center),
             if (latest != null) ...[
               const SizedBox(height: 24),
               CompatibilityReport(result: latest),
             ],
-            if (current.checks.length > 1) ...[
+            if (target.checks.length > 1) ...[
               const SizedBox(height: 24),
               Text(t.compEarlier, style: theme.textTheme.titleSmall),
-              for (final c in current.checks.skip(1))
+              for (final c in target.checks.skip(1))
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: ColourChip(hex: c.productColour.hexCode, size: 36),
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(c.productImageUrl,
+                        width: 48, height: 48, fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            SizedBox(width: 48, height: 48, child: ColoredBox(color: colorFromHex(c.productColour.hexCode)))),
+                  ),
                   title: Text(t.compPercent(c.compatibilityScorePct.round().toString())),
-                  trailing: c.hasColourClash ? const Icon(Icons.warning_amber, color: StatusColours.danger) : null,
+                  subtitle: Text(DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).add_jm().format(c.createdAt)),
+                  onTap: () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    showDragHandle: true,
+                    builder: (_) => Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      child: SingleChildScrollView(child: CompatibilityReport(result: c)),
+                    ),
+                  ),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (c.hasColourClash) const Icon(Icons.warning_amber, color: StatusColours.danger),
+                    IconButton(
+                      tooltip: t.compDeleteCheck,
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _delete(target, c),
+                    ),
+                  ]),
                 ),
             ],
+            if (latest != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => _delete(target, latest),
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(t.compDeleteCheck),
+                ),
+              ),
           ],
         ),
       ),
@@ -127,7 +266,108 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
   }
 }
 
-/// "View Compatibility Score (Percentage)" with swatches and clash banner.
+class _RoomCard extends StatelessWidget {
+  const _RoomCard({required this.target, required this.onChange});
+  final _Target target;
+  final VoidCallback onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final theme = Theme.of(context);
+    final a = target.analysis;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(a.imageUrl, width: 56, height: 56, fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox(width: 56, height: 56, child: Icon(Icons.image))),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t.compAgainst(a.title), style: theme.textTheme.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  Text(
+                    [if (target.isCurrent) t.compCurrentRoom, if (!a.isSaved) t.compUnsavedTag].join(' • '),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ]),
+              ),
+              TextButton(onPressed: onChange, child: Text(t.compChangeRoom)),
+            ]),
+            const SizedBox(height: 8),
+            ColourPalette(colours: a.dominantColours),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet: the room being worked on first, then every room saved in History.
+class _RoomPicker extends ConsumerWidget {
+  const _RoomPicker({required this.currentId, required this.currentTitle});
+  final String? currentId;
+  final String? currentTitle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.l10n;
+    final history = ref.watch(historyProvider);
+    final items = history.value?.items ?? const <HistoryItem>[];
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: [
+            Text(t.compPickRoomTitle, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            if (currentId != null)
+              ListTile(
+                leading: const Icon(Icons.edit_location_alt_outlined),
+                title: Text(currentTitle ?? ''),
+                subtitle: Text(t.compCurrentRoom),
+                onTap: () => Navigator.pop(context, currentId),
+              ),
+            if (history.isLoading && items.isEmpty) const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator())),
+            for (final item in items.where((i) => i.id != currentId))
+              ListTile(
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.network(item.imageUrl, width: 48, height: 48, fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox(width: 48, height: 48, child: Icon(Icons.image))),
+                ),
+                title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Row(children: [
+                  for (final hex in item.palette)
+                    Container(
+                      width: 14,
+                      height: 14,
+                      margin: const EdgeInsets.only(right: 3),
+                      decoration: BoxDecoration(color: Color(int.parse('FF${hex.substring(1)}', radix: 16)), borderRadius: BorderRadius.circular(3)),
+                    ),
+                  if (item.compatibilityCheckCount > 0) Flexible(child: Text('  ${t.historyChecks(item.compatibilityCheckCount)}')),
+                ]),
+                onTap: () => Navigator.pop(context, item.id),
+              ),
+            if (!history.isLoading && items.where((i) => i.id != currentId).isEmpty)
+              Padding(padding: const EdgeInsets.all(16), child: Text(t.compNoOtherRooms)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "View Compatibility Score (Percentage)": a plain-language verdict, the score,
+/// and the two colours that were compared.
 class CompatibilityReport extends StatelessWidget {
   const CompatibilityReport({super.key, required this.result});
   final CompatibilityResult result;
@@ -137,21 +377,25 @@ class CompatibilityReport extends StatelessWidget {
     final t = context.l10n;
     final theme = Theme.of(context);
     final score = result.compatibilityScorePct;
-    final colour = result.hasColourClash
-        ? StatusColours.danger
+    final (colour, icon, verdict, hint) = result.hasColourClash
+        ? (StatusColours.danger, Icons.error_outline, t.compVerdictClash, t.compVerdictClashHint)
         : score >= 75
-            ? StatusColours.good
-            : StatusColours.warning;
+            ? (StatusColours.good, Icons.check_circle_outline, t.compVerdictGood, t.compVerdictGoodHint)
+            : (StatusColours.warning, Icons.info_outline, t.compVerdictOk, t.compVerdictOkHint);
 
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            if (result.hasColourClash) ...[
-              WarningBanner(danger: true, title: t.compClashTitle, message: t.compClashMessage),
-              const SizedBox(height: 16),
-            ],
+            Row(children: [
+              Icon(icon, color: colour, size: 28),
+              const SizedBox(width: 8),
+              Expanded(child: Text(verdict, style: theme.textTheme.titleMedium?.copyWith(color: colour))),
+            ]),
+            const SizedBox(height: 4),
+            Align(alignment: Alignment.centerLeft, child: Text(hint, style: theme.textTheme.bodyMedium)),
+            const SizedBox(height: 16),
             SizedBox(
               width: 120,
               height: 120,
@@ -174,7 +418,7 @@ class CompatibilityReport extends StatelessWidget {
                 ]),
                 const Icon(Icons.compare_arrows),
                 Column(children: [
-                  Text(t.compClosest),
+                  Text(t.compYourRoomColour, textAlign: TextAlign.center),
                   const SizedBox(height: 4),
                   ColourChip(hex: result.matchedRoomHex),
                 ]),

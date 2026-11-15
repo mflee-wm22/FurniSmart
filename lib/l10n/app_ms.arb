@@ -278,7 +278,7 @@
   "chkBedBlocked": "Kedua-dua sisi katil sempit. Tinggalkan sekurang-kurangnya 60 cm di satu sisi.",
   "chkTightGap": "Jarak antara {a} dan {b} hanya {gap} cm. 60 cm atau lebih lebih mudah untuk dilalui.",
   "chkPathOk": "Anda boleh berjalan mengelilingi seluruh bilik.",
-  "chkCutOff": "Sebahagian bilik (kira-kira {area} m²) terhalang oleh perabot.",
+  "chkCutOff": "Kira-kira {area} m² berhampiran {where} tidak boleh dituju: perabot menghalang laluan. Alihkan satu perabot untuk membuka laluan.",
   "chkCrowded": "{pct}% lantai digunakan. Kurang daripada 60% terasa lebih lapang.",
   "chkSpaceOk": "{pct}% lantai digunakan. Seimbang.",
   "analysisFixDetections": "Betulkan pengesanan",
@@ -360,5 +360,88 @@
   "roomTypeKitchen": "Dapur",
   "roomTypeOther": "Tidak pasti",
   "msgArrCheckBed": "Tiada katil ditemui di bilik tidur ini. Jika foto menunjukkan katil (katil sering disangka sofa), betulkan di “Betulkan pengesanan”.",
-  "savedInfo": "Sudah disimpan. Anda boleh terus mengedit: perubahan disimpan secara automatik dan tiada analisis semula."
+  "savedInfo": "Sudah disimpan. Anda boleh terus mengedit: perubahan disimpan secara automatik dan tiada analisis semula.",
+  "compChangeRoom": "Tukar bilik",
+  "compPickRoomTitle": "Bandingkan dengan bilik yang mana?",
+  "compPickRoomHint": "Pilih bilik yang disimpan untuk dibandingkan dengan produk, atau analisis bilik baharu.",
+  "compCurrentRoom": "Bilik yang sedang anda kerjakan",
+  "compUnsavedTag": "Belum disimpan",
+  "compNoOtherRooms": "Belum ada bilik disimpan. Simpan satu bilik dan ia akan muncul di sini.",
+  "compSavedWith": "Setiap keputusan disimpan secara automatik bersama “{title}” dalam Sejarah.",
+  "@compSavedWith": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "compUnsavedBanner": "“{title}” belum ada dalam Sejarah, jadi keputusan ini dipadam selepas 24 jam. Simpan bilik untuk mengekalkannya.",
+  "@compUnsavedBanner": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "compSaveRoom": "Simpan bilik ke Sejarah",
+  "compVerdictGood": "Sepadan dengan bilik anda",
+  "compVerdictGoodHint": "Warnanya hampir dengan warna yang sudah ada dalam bilik ini, jadi ia sepatutnya sesuai.",
+  "compVerdictOk": "Boleh diterima",
+  "compVerdictOkHint": "Ia tidak hampir dengan warna bilik anda, tetapi tidak bertembung. Sesuai sebagai warna aksen.",
+  "compVerdictClash": "Mungkin bertembung",
+  "compVerdictClashHint": "Warnanya jauh daripada semua warna dalam bilik ini. Cuba warna dari tab Warna.",
+  "compYourRoomColour": "Warna paling hampir dalam bilik anda",
+  "compDeleteCheck": "Padam semakan ini",
+  "compDeleteConfirm": "Padam keputusan ini dan foto produknya?",
+  "roomArea_top_left": "sudut belakang kiri",
+  "roomArea_top": "dinding belakang",
+  "roomArea_top_right": "sudut belakang kanan",
+  "roomArea_left": "sebelah kiri",
+  "roomArea_centre": "tengah",
+  "roomArea_right": "sebelah kanan",
+  "roomArea_bottom_left": "sudut depan kiri",
+  "roomArea_bottom": "bahagian depan",
+  "roomArea_bottom_right": "sudut depan kanan",
+  "layoutColour": "Warna",
+  "layoutColourTitle": "Warna untuk {item}",
+  "layoutColourHint": "Ini ialah warna yang disyorkan untuk bilik anda.",
+  "layoutColourDefault": "Warna lalai",
+  "layoutColourNote": "Perabot baharu dicat dengan warna terbaik yang disyorkan untuk bilik anda. Ketik perabot, kemudian Warna, untuk memilih yang lain.",
+  "@chkCutOff": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      },
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "@layoutColourTitle": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "recMeasureButton": "Tidak tahu saiznya? Ukur satu perabot",
+  "recMeasureTitle": "Ukur bilik daripada satu perabot",
+  "recMeasureHint": "Pilih perabot yang boleh anda ukur dan taip lebar sebenarnya. Aplikasi mengira saiz bilik daripadanya, lebih tepat daripada anggaran automatik.",
+  "recMeasurePiece": "Perabot dalam foto",
+  "recMeasureWidth": "Lebar sebenarnya",
+  "recMeasureApply": "Guna ini",
+  "recMeasureInvalid": "Masukkan lebar antara 20 dan 500 cm.",
+  "recMeasureNeedPieces": "Belum ada perabot untuk diukur. Tambah atau betulkan pengesanan dahulu.",
+  "msgArrMissingEssential": "Tiada {furniture} ditemui dalam {room} ini. Jika ada dalam foto, tambahkannya di “Betulkan pengesanan”.",
+  "analysisBuiltInHint": "Almari dan kabinet terbina dalam bercampur dengan dinding dan sering terlepas. Guna “Betulkan pengesanan” → “Tambah item tertinggal” dan lukis kotak di sekelilingnya.",
+  "@msgArrMissingEssential": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      },
+      "furniture": {
+        "type": "String"
+      }
+    }
+  }
 }

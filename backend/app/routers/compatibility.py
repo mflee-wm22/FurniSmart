@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, File, Form, Response, UploadFile
 
 from app.core.security import CurrentUserDep
 from app.deps import AiSlotsDep, DbDep, SettingsDep
@@ -11,6 +11,13 @@ from app.schemas import CompatibilityResponse
 from app.services import compatibility_service
 
 router = APIRouter(prefix="/v1/compatibility", tags=["Compatibility Check"])
+
+
+@router.delete("/{check_id}", status_code=204)
+async def delete_check(check_id: UUID, db: DbDep) -> Response:
+    """Remove one saved check (and its product image)."""
+    await compatibility_service.delete_check(check_id=check_id, db=db)
+    return Response(status_code=204)
 
 
 @router.post("", response_model=CompatibilityResponse, status_code=201)

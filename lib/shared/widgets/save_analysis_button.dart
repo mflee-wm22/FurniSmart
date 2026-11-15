@@ -25,21 +25,27 @@ class SaveAnalysisButton extends ConsumerWidget {
       icon: Icon(saved ? Icons.bookmark : Icons.bookmark_add_outlined),
       onPressed: saved
           ? () => showSnack(context, t.savedInfo) // not locked: edits go to the same record
-          : () async {
-              final title = await showDialog<String>(
-                context: context,
-                builder: (_) => _TitleDialog(initial: current.analysis.title),
-              );
-              if (title == null) return;
-              try {
-                await ref.read(currentAnalysisProvider.notifier).save(title: title);
-                ref.invalidate(historyProvider); // new item appears in the History tab
-                if (context.mounted) showSnack(context, t.msgSaved);
-              } on ApiException {
-                if (context.mounted) showSnack(context, t.errSaveFailed, error: true);
-              }
-            },
+          : () => promptSaveAnalysis(context, ref),
     );
+  }
+}
+
+/// Ask for a title, then keep the current analysis (with everything attached) in History.
+Future<void> promptSaveAnalysis(BuildContext context, WidgetRef ref) async {
+  final t = context.l10n;
+  final current = ref.read(currentAnalysisProvider);
+  if (current == null || current.analysis.isSaved) return;
+  final title = await showDialog<String>(
+    context: context,
+    builder: (_) => _TitleDialog(initial: current.analysis.title),
+  );
+  if (title == null) return;
+  try {
+    await ref.read(currentAnalysisProvider.notifier).save(title: title);
+    ref.invalidate(historyProvider); // new item appears in the History tab
+    if (context.mounted) showSnack(context, t.msgSaved);
+  } on ApiException {
+    if (context.mounted) showSnack(context, t.errSaveFailed, error: true);
   }
 }
 

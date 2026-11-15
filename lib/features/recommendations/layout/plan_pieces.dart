@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/colour_utils.dart';
 import '../../../l10n/l10n.dart';
 import 'layout_checker.dart';
 
@@ -23,6 +24,7 @@ class PlanPiece extends StatelessWidget {
     required this.suggested,
     this.status,
     this.selected = false,
+    this.colour,
   });
 
   final String type;
@@ -30,19 +32,28 @@ class PlanPiece extends StatelessWidget {
   final CheckStatus? status;
   final bool selected;
 
+  /// The piece's own colour (the one recommended or chosen for it). Null = the theme colours.
+  final Color? colour;
+
   @override
   Widget build(BuildContext context) {
     final t = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    final base = suggested ? scheme.tertiary : scheme.primary;
-    final outline = statusColour(status) ?? base;
+    final base = colour ?? (suggested ? scheme.tertiary : scheme.primary);
+    final outline = statusColour(status) ?? (colour != null && !suggested ? colour! : base);
     final isRug = type == 'rug';
+    // A piece with its own colour is shown in that colour whether it is new or not (new ones stay
+    // dashed); without one, existing pieces are solid and suggested pieces are a pale tint.
     final fill = isRug
-        ? base.withValues(alpha: 0.12)
-        : suggested
-            ? base.withValues(alpha: 0.15)
-            : base.withValues(alpha: 0.85);
-    final textColour = (!suggested && !isRug) ? Colors.white : scheme.onSurface;
+        ? base.withValues(alpha: colour != null ? 0.35 : 0.12)
+        : colour != null
+            ? base.withValues(alpha: suggested ? 0.8 : 0.9)
+            : suggested
+                ? base.withValues(alpha: 0.15)
+                : base.withValues(alpha: 0.85);
+    final textColour = colour != null
+        ? (isRug ? scheme.onSurface : onColour(Color.alphaBlend(fill, scheme.surfaceContainerHighest)))
+        : (!suggested && !isRug) ? Colors.white : scheme.onSurface;
 
     return Semantics(
       label: t.furniture(type),

@@ -24,7 +24,7 @@ extension LayoutCheckText on AppLocalizations {
       'window_blocked' => chkWindowBlocked(name('item')),
       'window_ok' => chkWindowOk,
       'path_ok' => chkPathOk,
-      'cut_off' => chkCutOff(s('area')),
+      'cut_off' => chkCutOff(s('area'), roomAreaName(s('where'))),
       'crowded' => chkCrowded(s('pct')),
       'space_ok' => chkSpaceOk(s('pct')),
       _ => '',

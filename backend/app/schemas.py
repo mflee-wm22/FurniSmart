@@ -73,6 +73,7 @@ class LayoutItem(BaseModel):
     width_m: float
     depth_m: float
     status: Literal["existing", "suggested"]
+    colour_hex: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
 
 
 class LayoutOpening(BaseModel):
@@ -148,11 +149,20 @@ class RecommendationRequest(BaseModel):
     # 0.1-50 m; anything else is rejected with INVALID_DIMENSIONS (UD2 A1).
     room_length_m: float | None = Field(default=None, ge=0.1, le=50)
     room_width_m: float | None = Field(default=None, ge=0.1, le=50)
+    # True: keep the user's own layout (positions, sizes, colours, doors, windows) and only add or
+    # remove pieces so it matches the corrected detections. False: start from a fresh layout.
+    keep_edits: bool = False
+    # Measure instead of guess: the real width of ONE detected piece sets the scale of the photo.
+    # Used only when no room size is typed.
+    reference_furniture_id: UUID | None = None
+    reference_width_m: float | None = Field(default=None, ge=0.2, le=5)
 
     @model_validator(mode="after")
     def _both_or_neither(self) -> "RecommendationRequest":
         if (self.room_length_m is None) != (self.room_width_m is None):
             raise ValueError("room_length_m and room_width_m must be given together")
+        if (self.reference_furniture_id is None) != (self.reference_width_m is None):
+            raise ValueError("reference_furniture_id and reference_width_m must be given together")
         return self
 
 

@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/colour_utils.dart';
 import '../../../data/models/recommendations.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/widgets/colour_palette.dart';
 import '../../../shared/widgets/feedback.dart';
 import 'geometry.dart';
 import 'layout_check_text.dart';
@@ -43,9 +45,14 @@ class LayoutEditor extends StatefulWidget {
     required this.edited,
     required this.onSave,
     required this.onReset,
+    this.colours = const [],
   });
 
   final LayoutPlan plan;
+
+  /// Colours recommended for this room (#RRGGBB, best first). New pieces are drawn in the first one
+  /// and any piece can be given one of them, so the plan shows the colours the app suggests.
+  final List<String> colours;
 
   /// True if the stored layout was already changed by the user.
   final bool edited;
@@ -419,6 +426,67 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
     return found ? best : centre;
   }
 
+  // --- colours --------------------------------------------------------------------
+
+  /// The colour a piece is drawn in: the user's choice, else the room's best recommended colour
+  /// for new pieces. Pieces that already exist keep the plain look unless the user colours them.
+  Color? _colourOf(LayoutItem item) {
+    final hex = item.colourHex ?? (item.suggested ? widget.colours.firstOrNull : null);
+    return hex == null ? null : colorFromHex(hex);
+  }
+
+  Future<void> _pickColour(int i) async {
+    final t = context.l10n;
+    final item = _items[i];
+    final current = item.colourHex ?? (item.suggested ? widget.colours.firstOrNull : null);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t.layoutColourTitle(t.furniture(item.furnitureType)), style: Theme.of(ctx).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(t.layoutColourHint, style: Theme.of(ctx).textTheme.bodySmall),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final hex in widget.colours)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => Navigator.pop(ctx, hex),
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: hex.toLowerCase() == current?.toLowerCase()
+                                  ? Theme.of(ctx).colorScheme.primary
+                                  : Colors.transparent,
+                              width: 3),
+                        ),
+                        child: ColourChip(hex: hex),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(t.layoutColourDefault)),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    _commit(items: List.of(_items)..[i] = item.withColour(picked.isEmpty ? null : picked));
+  }
+
   // --- doors and windows ---------------------------------------------------------
 
   void _addOpening(String kind) {
@@ -519,6 +587,10 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
         Text(t.layoutCamera, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
         const SizedBox(height: 8),
         PlanLegend(showOpenings: _openings.isNotEmpty),
+        if (widget.colours.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(t.layoutColourNote, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+        ],
         const SizedBox(height: 4),
         _statusLine(t),
         if (_notes != null && _notes!.isNotEmpty) ...[
@@ -552,6 +624,8 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
         if (selected != null) ...[
           _ToolButton(icon: Icons.straighten, label: t.layoutSize, onPressed: () => _resize(selected)),
           _ToolButton(icon: Icons.rotate_90_degrees_cw, label: t.layoutRotate, onPressed: () => _rotate(selected)),
+          if (widget.colours.isNotEmpty)
+            _ToolButton(icon: Icons.palette_outlined, label: t.layoutColour, onPressed: () => _pickColour(selected)),
           _ToolButton(
               icon: Icons.delete_outline,
               label: t.layoutRemove,
@@ -656,6 +730,7 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
             suggested: item.suggested,
             status: _report.statusOf(i),
             selected: i == _selected,
+            colour: _colourOf(item),
           ),
         ),
       ),

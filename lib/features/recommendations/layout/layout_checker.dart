@@ -243,8 +243,8 @@ LayoutReport checkLayout(LayoutPlan plan) {
 
   // 7. Can you walk everywhere? ------------------------------------------------------
   final cutOff = _cutOffArea(plan, [for (final i in solid) rects[i]]);
-  if (cutOff >= LayoutRules.cutOffAreaM2) {
-    checks.add(LayoutCheck('cut_off', CheckStatus.warning, params: {'area': _r1(cutOff)}));
+  if (cutOff.area >= LayoutRules.cutOffAreaM2) {
+    checks.add(LayoutCheck('cut_off', CheckStatus.warning, params: {'area': _r1(cutOff.area), 'where': cutOff.where}));
   } else if (solid.isNotEmpty) {
     checks.add(const LayoutCheck('path_ok', CheckStatus.pass));
   }
@@ -296,11 +296,26 @@ bool _shareWall(_R a, _R b, LayoutPlan plan) {
 
 /// Floor area (m²) that a person cannot reach from the main open area,
 /// because furniture (plus half a person's width) walls it off.
-double _cutOffArea(LayoutPlan plan, List<_R> blockers) {
+typedef _CutOff = ({double area, String where});
+
+/// Which part of the room a point is in, as a key the app translates: top is the wall seen in the photo.
+String _regionOf(double x, double y, LayoutPlan plan) {
+  final col = x < plan.roomLengthM / 3 ? 0 : (x > plan.roomLengthM * 2 / 3 ? 2 : 1);
+  final row = y < plan.roomWidthM / 3 ? 0 : (y > plan.roomWidthM * 2 / 3 ? 2 : 1);
+  const names = [
+    ['top_left', 'top', 'top_right'],
+    ['left', 'centre', 'right'],
+    ['bottom_left', 'bottom', 'bottom_right'],
+  ];
+  return names[row][col];
+}
+
+/// Floor that cannot be reached from the main open area, and roughly where it is.
+_CutOff _cutOffArea(LayoutPlan plan, List<_R> blockers) {
   final cell = math.max(0.1, math.max(plan.roomLengthM, plan.roomWidthM) / LayoutRules.maxGridCells);
   final cols = (plan.roomLengthM / cell).ceil();
   final rows = (plan.roomWidthM / cell).ceil();
-  if (cols < 2 || rows < 2) return 0;
+  if (cols < 2 || rows < 2) return (area: 0, where: 'centre');
 
   bool free(int c, int r) {
     final px = (c + 0.5) * cell, py = (r + 0.5) * cell;
@@ -314,19 +329,20 @@ double _cutOffArea(LayoutPlan plan, List<_R> blockers) {
 
   final walkable = List.generate(rows, (r) => List.generate(cols, (c) => free(c, r)));
   final seen = List.generate(rows, (_) => List.filled(cols, false));
-  var largest = 0, total = 0;
+  var total = 0;
+  final components = <List<(int, int)>>[];
 
   for (var r = 0; r < rows; r++) {
     for (var c = 0; c < cols; c++) {
       if (!walkable[r][c]) continue;
       total++;
       if (seen[r][c]) continue;
-      var size = 0;
+      final cells = <(int, int)>[];
       final stack = [(r, c)];
       seen[r][c] = true;
       while (stack.isNotEmpty) {
         final (cr, cc) = stack.removeLast();
-        size++;
+        cells.add((cr, cc));
         for (final (dr, dc) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
           final nr = cr + dr, nc = cc + dc;
           if (nr < 0 || nc < 0 || nr >= rows || nc >= cols || seen[nr][nc] || !walkable[nr][nc]) continue;
@@ -334,8 +350,13 @@ double _cutOffArea(LayoutPlan plan, List<_R> blockers) {
           stack.add((nr, nc));
         }
       }
-      largest = math.max(largest, size);
+      components.add(cells);
     }
   }
-  return (total - largest) * cell * cell;
+  if (components.length < 2) return (area: 0, where: 'centre');
+  final main = components.reduce((a, b) => a.length >= b.length ? a : b);
+  final cut = [for (final comp in components) if (!identical(comp, main)) ...comp];
+  final cx = cut.fold<double>(0, (s, p) => s + (p.$2 + 0.5) * cell) / cut.length;
+  final cy = cut.fold<double>(0, (s, p) => s + (p.$1 + 0.5) * cell) / cut.length;
+  return (area: (total - main.length) * cell * cell, where: _regionOf(cx, cy, plan));
 }

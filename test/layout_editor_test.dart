@@ -32,7 +32,8 @@ class _Harness {
   Future<void> onReset() async => resets++;
 }
 
-Future<void> _pump(WidgetTester tester, _Harness h, {LayoutPlan? plan, bool edited = false}) async {
+Future<void> _pump(WidgetTester tester, _Harness h,
+    {LayoutPlan? plan, bool edited = false, List<String> colours = const []}) async {
   tester.view.physicalSize = const Size(800, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -51,6 +52,7 @@ Future<void> _pump(WidgetTester tester, _Harness h, {LayoutPlan? plan, bool edit
         child: LayoutEditor(
           plan: plan ?? _goodPlan(),
           edited: edited,
+          colours: colours,
           onSave: h.onSave,
           onReset: h.onReset,
         ),
@@ -69,7 +71,57 @@ double _scale(WidgetTester tester, String name, double widthM) =>
 
 LayoutItem _savedItem(_Harness h, String type) => h.saved.last.items.firstWhere((i) => i.furnitureType == type);
 
+Color? _fillOf(WidgetTester tester, String name) {
+  final piece = find.ancestor(of: _piece(name), matching: find.byType(PlanPiece));
+  final box = tester.widget<DecoratedBox>(find.descendant(of: piece, matching: find.byType(DecoratedBox)).first);
+  return (box.decoration as BoxDecoration).color;
+}
+
 void main() {
+  group('colours on the plan', () {
+    const green = '#5FA55A', blue = '#4A6FA5';
+
+    testWidgets('a suggested piece is painted in the best recommended colour, an existing one is not', (tester) async {
+      await _pump(tester, _Harness(), colours: [green, blue]);
+      final suggested = _fillOf(tester, 'coffee table')!;
+      expect((suggested.g * 255).round(), greaterThan((suggested.r * 255).round()), reason: 'it is green');
+      expect(_fillOf(tester, 'sofa'), isNot(equals(suggested)));
+      expect(find.textContaining('best colour recommended'), findsOneWidget);
+    });
+
+    testWidgets('a piece can be given another recommended colour, which is saved with the plan', (tester) async {
+      final h = _Harness();
+      await _pump(tester, h, colours: [green, blue]);
+      await tester.tap(_piece('coffee table'));
+      await tester.pump();
+      await tester.tap(find.text('Colour'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Colour for'), findsOneWidget);
+
+      // The second recommended colour (the sheet's InkWells: green, blue, then the "default" button).
+      await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.byType(InkWell)).at(1));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+      expect(_savedItem(h, 'coffee table').colourHex, blue);
+      expect(_savedItem(h, 'sofa').colourHex, isNull);
+    });
+
+    testWidgets('without recommended colours there is no Colour tool and nothing is painted', (tester) async {
+      await _pump(tester, _Harness());
+      await tester.tap(_piece('coffee table'));
+      await tester.pump();
+      expect(find.text('Colour'), findsNothing);
+    });
+
+    test('a colour survives the round trip to the server and back', () {
+      final item = LayoutItem(furnitureType: 'sofa', xM: 0, yM: 0, widthM: 2, depthM: 1, suggested: false, colourHex: green);
+      expect(LayoutItem.fromJson(item.toJson()).colourHex, green);
+      expect(item.copyWith(xM: 1).colourHex, green);
+      expect(item.withColour(null).colourHex, isNull);
+      expect(_item('sofa', 0, 0, 1, 1).toJson().containsKey('colour_hex'), isFalse);
+    });
+  });
+
   testWidgets('a tidy layout scores 100 and says so', (tester) async {
     await _pump(tester, _Harness());
     expect(find.text('100'), findsOneWidget);

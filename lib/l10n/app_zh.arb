@@ -278,7 +278,7 @@
   "chkBedBlocked": "床的两侧都很窄，至少在一侧留出 60 厘米。",
   "chkTightGap": "{a}和{b}之间只有 {gap} 厘米，60 厘米以上走起来更轻松。",
   "chkPathOk": "你可以在整个房间里走动。",
-  "chkCutOff": "房间的一部分（约 {area} m²）被家具挡住了。",
+  "chkCutOff": "{where}约 {area} m² 的地方走不进去：被家具挡住了入口。挪动一件家具就能打开通道。",
   "chkCrowded": "地面已用 {pct}%，低于 60% 会更宽敞。",
   "chkSpaceOk": "地面已用 {pct}%，比例刚刚好。",
   "analysisFixDetections": "修正识别结果",
@@ -360,5 +360,88 @@
   "roomTypeKitchen": "厨房",
   "roomTypeOther": "不确定",
   "msgArrCheckBed": "这间卧室没有识别到床。如果照片里有床（床常被误认成沙发），请到“修正识别结果”里改正。",
-  "savedInfo": "已保存。你可以继续修改：改动会自动保存，不需要重新分析。"
+  "savedInfo": "已保存。你可以继续修改：改动会自动保存，不需要重新分析。",
+  "compChangeRoom": "换房间",
+  "compPickRoomTitle": "要跟哪个房间比较？",
+  "compPickRoomHint": "选一个已保存的房间来比较产品颜色，或先分析新房间。",
+  "compCurrentRoom": "你正在处理的房间",
+  "compUnsavedTag": "尚未保存",
+  "compNoOtherRooms": "还没有已保存的房间。保存房间后会出现在这里。",
+  "compSavedWith": "每次结果都会自动跟「{title}」一起存进历史记录。",
+  "@compSavedWith": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "compUnsavedBanner": "「{title}」还没有存进历史记录，这些结果会在 24 小时后删除。请保存房间来留住它们。",
+  "@compUnsavedBanner": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "compSaveRoom": "把房间存进历史记录",
+  "compVerdictGood": "跟你的房间很搭",
+  "compVerdictGoodHint": "它的颜色跟房间里已有的颜色很接近，应该能融入。",
+  "compVerdictOk": "可以接受",
+  "compVerdictOkHint": "它跟房间颜色不太接近，但也不冲突，可以当点缀色。",
+  "compVerdictClash": "可能冲突",
+  "compVerdictClashHint": "它的颜色跟房间里每种颜色都差很远。可以改试「颜色」页的推荐色。",
+  "compYourRoomColour": "房间里最接近的颜色",
+  "compDeleteCheck": "删除这次检测",
+  "compDeleteConfirm": "删除这个结果和产品照片？",
+  "roomArea_top_left": "左后角",
+  "roomArea_top": "后墙边",
+  "roomArea_top_right": "右后角",
+  "roomArea_left": "左侧",
+  "roomArea_centre": "中间",
+  "roomArea_right": "右侧",
+  "roomArea_bottom_left": "左前角",
+  "roomArea_bottom": "靠近镜头一侧",
+  "roomArea_bottom_right": "右前角",
+  "layoutColour": "颜色",
+  "layoutColourTitle": "{item}的颜色",
+  "layoutColourHint": "这些是为你的房间推荐的颜色。",
+  "layoutColourDefault": "默认颜色",
+  "layoutColourNote": "新家具会涂上为你的房间推荐的最佳颜色。点一件家具，再点“颜色”，可以换成别的。",
+  "@chkCutOff": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      },
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "@layoutColourTitle": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "recMeasureButton": "不知道尺寸？量一件家具",
+  "recMeasureTitle": "用一件家具量出房间大小",
+  "recMeasureHint": "选一件你能量的家具，输入它的真实宽度。App 会据此算出房间大小，比自动估算更准。",
+  "recMeasurePiece": "照片里的家具",
+  "recMeasureWidth": "它的真实宽度",
+  "recMeasureApply": "使用",
+  "recMeasureInvalid": "请输入 20 到 500 厘米之间的宽度。",
+  "recMeasureNeedPieces": "还没有可以量的家具。请先新增或修正识别结果。",
+  "msgArrMissingEssential": "这间{room}没有识别到{furniture}。如果照片里有，请到“修正识别结果”里新增。",
+  "analysisBuiltInHint": "嵌入式衣柜和柜子会跟墙壁融在一起，常常被漏掉。请用“修正识别结果”→“添加漏掉的家具”，在它周围画一个框。",
+  "@msgArrMissingEssential": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      },
+      "furniture": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -33,7 +33,7 @@ void main() {
     LayoutCheck('window_blocked', CheckStatus.warning, params: {'item': 'wardrobe'}),
     LayoutCheck('window_ok', CheckStatus.pass),
     LayoutCheck('path_ok', CheckStatus.pass),
-    LayoutCheck('cut_off', CheckStatus.warning, params: {'area': '1.4'}),
+    LayoutCheck('cut_off', CheckStatus.warning, params: {'area': '1.4', 'where': 'bottom_right'}),
     LayoutCheck('crowded', CheckStatus.warning, params: {'pct': 72}),
     LayoutCheck('space_ok', CheckStatus.pass, params: {'pct': 31}),
   ];

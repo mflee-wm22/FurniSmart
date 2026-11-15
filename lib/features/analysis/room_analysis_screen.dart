@@ -141,6 +141,8 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
                 icon: const Icon(Icons.edit_note),
                 label: Text(t.analysisFixDetections),
               ),
+              const SizedBox(height: 4),
+              Text(t.analysisBuiltInHint, style: theme.textTheme.bodySmall),
               const SizedBox(height: 16),
               const RoomTypeSelector(),
               const SizedBox(height: 24),

@@ -70,6 +70,19 @@ extension FurniSmartText on AppLocalizations {
         _ => sideCentre,
       };
 
+  /// A part of the room on the 2D plan (top = the wall seen in the photo).
+  String roomAreaName(String key) => switch (key) {
+        'top_left' => roomArea_top_left,
+        'top' => roomArea_top,
+        'top_right' => roomArea_top_right,
+        'left' => roomArea_left,
+        'right' => roomArea_right,
+        'bottom_left' => roomArea_bottom_left,
+        'bottom' => roomArea_bottom,
+        'bottom_right' => roomArea_bottom_right,
+        _ => roomArea_centre,
+      };
+
   String roomTypeName(String key) => switch (key) {
         'living_room' => roomTypeLivingRoom,
         'bedroom' => roomTypeBedroom,
@@ -111,6 +124,8 @@ extension FurniSmartText on AppLocalizations {
       'legacy.text' => s('text'),
       'arr.high_occupancy' => msgArrHighOccupancy,
       'arr.check_bed' => msgArrCheckBed,
+      'arr.missing_essential' =>
+        msgArrMissingEssential(roomTypeName(s('room')).toLowerCase(), furniture(s('furniture')).toLowerCase()),
       'arr.sofa_coffee_table' => msgArrSofaCoffeeTable(furniture(s('furniture')), side(s('side'))),
       'arr.tv_opposite_sofa' => msgArrTvOppositeSofa,
       'arr.add_tv_wall' => msgArrAddTvWall,

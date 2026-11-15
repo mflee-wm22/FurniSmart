@@ -115,6 +115,7 @@ class LayoutItem {
     required this.widthM,
     required this.depthM,
     required this.suggested,
+    this.colourHex,
   });
 
   Map<String, dynamic> toJson() => {
@@ -124,6 +125,7 @@ class LayoutItem {
         'width_m': double.parse(widthM.toStringAsFixed(3)),
         'depth_m': double.parse(depthM.toStringAsFixed(3)),
         'status': suggested ? 'suggested' : 'existing',
+        if (colourHex != null) 'colour_hex': colourHex,
       };
 
   LayoutItem copyWith({double? xM, double? yM, double? widthM, double? depthM}) => LayoutItem(
@@ -133,6 +135,18 @@ class LayoutItem {
         widthM: widthM ?? this.widthM,
         depthM: depthM ?? this.depthM,
         suggested: suggested,
+        colourHex: colourHex,
+      );
+
+  /// A separate method because null ("back to the default colour") is a real value.
+  LayoutItem withColour(String? hex) => LayoutItem(
+        furnitureType: furnitureType,
+        xM: xM,
+        yM: yM,
+        widthM: widthM,
+        depthM: depthM,
+        suggested: suggested,
+        colourHex: hex,
       );
 
   factory LayoutItem.fromJson(Map<String, dynamic> j) => LayoutItem(
@@ -142,6 +156,7 @@ class LayoutItem {
         widthM: _d(j['width_m']),
         depthM: _d(j['depth_m']),
         suggested: j['status'] == 'suggested',
+        colourHex: j['colour_hex'] as String?,
       );
 
   final String furnitureType;
@@ -152,6 +167,9 @@ class LayoutItem {
   final double widthM;
   final double depthM;
   final bool suggested;
+
+  /// The colour the user chose for this piece (#RRGGBB); null = the plan's default colour.
+  final String? colourHex;
 }
 
 /// A door or window on a wall of the plan.

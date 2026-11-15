@@ -105,6 +105,7 @@ class LayoutItem:
     width_m: float
     depth_m: float
     status: str                # existing | suggested
+    colour_hex: str | None = None   # the colour the user gave this piece (#RRGGBB)
 
 
 @dataclass(frozen=True)
@@ -147,6 +148,18 @@ def estimate_room_size(detections: list[Detection], image_width: int) -> RoomSiz
     if not scales:
         return RoomSize(*DEFAULT_ROOM_M, is_estimated=True)
     visible_width = median(scales) * image_width
+    length = min(max(visible_width, MIN_ESTIMATE_M), MAX_ESTIMATE_M)
+    width = min(max(length * DEPTH_RATIO, MIN_ESTIMATE_M), MAX_ESTIMATE_M)
+    return RoomSize(round(length, 1), round(width, 1), is_estimated=True)
+
+
+def calibrate_room_size(detection: Detection, real_width_m: float, image_width: int) -> RoomSize:
+    """Room size from ONE piece whose real width the user measured.
+
+    The piece is `real_width_m` wide and `bbox_width` pixels wide in a photo `image_width` pixels
+    wide, so the photo shows `real_width_m * image_width / bbox_width` metres of the back wall.
+    Same maths as the automatic estimate, but with a measured width instead of a typical one."""
+    visible_width = real_width_m * image_width / max(detection.bbox_width, 1.0)
     length = min(max(visible_width, MIN_ESTIMATE_M), MAX_ESTIMATE_M)
     width = min(max(length * DEPTH_RATIO, MIN_ESTIMATE_M), MAX_ESTIMATE_M)
     return RoomSize(round(length, 1), round(width, 1), is_estimated=True)
@@ -196,6 +209,16 @@ _STARTER_SET: dict[str, list[str]] = {
     "study": ["desk", "chair", "bookshelf"],
     "dining_room": ["dining table", "chair"],
     "kitchen": ["dining table", "chair"],
+}
+
+
+# What a room of each type nearly always has. Left out because another tip already says it:
+# the bed ("arr.check_bed"), the wardrobe ("arr.add_wardrobe") and dining chairs ("arr.dining_add_chairs").
+_ESSENTIALS: dict[str, list[str]] = {
+    "living_room": ["sofa"],
+    "study": ["desk", "chair"],
+    "dining_room": ["dining table"],
+    "kitchen": ["refrigerator"],
 }
 
 
@@ -322,6 +345,10 @@ def suggest_arrangement(detections: list[Detection], image_width: int,
         tips.append(Message("arr.desk_light"))
     if counts.get("cabinet", 0) + counts.get("bookshelf", 0) + counts.get("wardrobe", 0) >= 3:
         tips.append(Message("arr.storage_heavy"))
+    for needed in _ESSENTIALS.get(room_type or "", []):
+        if needed not in counts:
+            # A real room of this kind nearly always has it: it was probably missed, or is missing.
+            tips.append(Message("arr.missing_essential", {"room": room_type, "furniture": needed}))
     if "lamp" not in counts and seat:
         tips.append(Message("arr.add_lamp"))
     if "potted plant" not in counts:
@@ -484,3 +511,56 @@ def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
             try_place(LayoutItem(ftype, L / 2 - w / 2, W * 0.55, w, dep, "suggested"))
 
     return LayoutPlan(round(L, 2), round(W, 2), placed, list(openings))
+
+
+def _free_spot(item: LayoutItem, others: list[LayoutItem], length: float, width: float,
+               swings: list[LayoutItem]) -> LayoutItem | None:
+    """The free place nearest to where `item` wants to be, scanning in 10 cm steps."""
+    w, d = min(item.width_m, length), min(item.depth_m, width)
+    best: tuple[float, LayoutItem] | None = None
+    steps_x, steps_y = int((length - w) / 0.1) + 1, int((width - d) / 0.1) + 1
+    for ix in range(max(steps_x, 1)):
+        for iy in range(max(steps_y, 1)):
+            x, y = min(ix * 0.1, length - w), min(iy * 0.1, width - d)
+            cand = LayoutItem(item.furniture_type, round(x, 2), round(y, 2), round(w, 2), round(d, 2),
+                              item.status, item.colour_hex)
+            if any(_overlaps(cand, o) for o in others if o.furniture_type != "rug"):
+                continue
+            if any(_overlaps(cand, sw, gap=0.0) for sw in swings):
+                continue
+            distance = (x - item.x_m) ** 2 + (y - item.y_m) ** 2
+            if best is None or distance < best[0]:
+                best = (distance, cand)
+    return best[1] if best else None
+
+
+def reconcile_layout(old: LayoutPlan, fresh: LayoutPlan) -> LayoutPlan:
+    """Bring the user's own layout in line with corrected detections WITHOUT throwing the edits away.
+
+    `fresh` is what the detections would give now. For every furniture type the number of
+    pieces that exist in the room is compared:
+      * more now  -> the new pieces are added, at the nearest free spot to where the photo puts them;
+      * fewer now -> the surplus pieces are removed (the last of that type);
+      * a suggested piece of a type that now exists for real is dropped (no longer needed).
+    Everything else (positions, sizes, colours, doors, windows, the room size) stays as the user left it."""
+    L, W = old.room_length_m, old.room_width_m
+    swings = [LayoutItem("door", *door_swing(o, L, W), "existing") for o in old.openings if o.kind == "door"]
+
+    def existing(plan: LayoutPlan, ftype: str) -> list[LayoutItem]:
+        return [i for i in plan.items if i.furniture_type == ftype and i.status == "existing"]
+
+    items = list(old.items)
+    grown: set[str] = set()
+    for ftype in sorted({i.furniture_type for i in old.items + fresh.items if i.status == "existing"}):
+        have, want = existing(old, ftype), existing(fresh, ftype)
+        if len(want) < len(have):
+            for victim in have[len(want):][::-1]:
+                items.remove(victim)
+        elif len(want) > len(have):
+            for wanted in want[len(have):]:
+                spot = _free_spot(wanted, items, L, W, swings)
+                if spot is not None:
+                    items.append(spot)
+                    grown.add(ftype)
+    items = [i for i in items if not (i.status == "suggested" and i.furniture_type in grown)]
+    return LayoutPlan(L, W, items, list(old.openings))

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../data/models/room_analysis.dart';
@@ -63,7 +65,7 @@ class DetectionOverlay extends StatelessWidget {
                 child: Center(child: Icon(Icons.broken_image_outlined, size: 48)),
               ),
             ),
-            if (showBoxes)
+            if (showBoxes) ...[
               for (final d in boxes)
                 Positioned(
                   left: d.bboxX * scale,
@@ -71,12 +73,14 @@ class DetectionOverlay extends StatelessWidget {
                   width: d.bboxWidth * scale,
                   height: d.bboxHeight * scale,
                   child: _Box(
-                    label: '${context.l10n.furniture(d.className)}${d.userAdded ? ' ✎' : ' ${(d.confidenceScore * 100).round()}%'}',
                     colour: _palette[classes.indexOf(d.className) % _palette.length],
                     selected: d.id == selectedId,
                     onTap: onTapItem == null ? null : () => onTapItem!(d),
                   ),
                 ),
+              // Labels are placed on their own so they never sit on top of each other.
+              ..._labels(context, boxes, classes, scale, constraints.maxWidth, constraints.maxHeight),
+            ],
             if (layer != null) layer!(context, scale),
           ],
         );
@@ -84,12 +88,71 @@ class DetectionOverlay extends StatelessWidget {
     );
     return rounded ? ClipRRect(borderRadius: BorderRadius.circular(12), child: content) : content;
   }
+
+  static const _labelHeight = 16.0;
+
+  /// A small name tag for every box. It goes just above its box (so the item itself stays visible),
+  /// inside the box when there is no room above, and is nudged down until it covers no other tag.
+  List<Widget> _labels(BuildContext context, List<DetectedFurniture> boxes, List<String> classes, double scale,
+      double maxWidth, double maxHeight) {
+    final t = context.l10n;
+    final taken = <Rect>[];
+    final tags = <Widget>[];
+    // Top to bottom, so a tag that has to move moves away from the ones already placed.
+    final ordered = [...boxes]..sort((a, b) => a.bboxY.compareTo(b.bboxY));
+    for (final d in ordered) {
+      final text = '${t.furniture(d.className)}${d.userAdded ? ' ✎' : ''}';
+      final width = (text.length * 6.4 + 10).clamp(24.0, maxWidth);
+      final left = (d.bboxX * scale).clamp(0.0, math.max(0.0, maxWidth - width)).toDouble();
+      var top = d.bboxY * scale - _labelHeight;
+      if (top < 0) top = d.bboxY * scale; // no room above: inside the top edge
+      var rect = Rect.fromLTWH(left, top, width, _labelHeight);
+      for (var tries = 0; tries < 12 && taken.any((r) => r.overlaps(rect)); tries++) {
+        rect = rect.shift(Offset(0, _labelHeight + 1));
+      }
+      if (rect.bottom > maxHeight) rect = rect.shift(Offset(0, maxHeight - rect.bottom));
+      taken.add(rect);
+      final colour = _palette[classes.indexOf(d.className) % _palette.length];
+      tags.add(Positioned(
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        child: _Tag(
+          text: text,
+          colour: colour,
+          onTap: onTapItem == null ? null : () => onTapItem!(d),
+        ),
+      ));
+    }
+    return tags;
+  }
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag({required this.text, required this.colour, this.onTap});
+  final String text;
+  final Color colour;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tag = DecoratedBox(
+      decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(3)),
+      child: Center(
+        child: Text(text,
+            maxLines: 1,
+            overflow: TextOverflow.clip,
+            style: const TextStyle(color: Colors.white, fontSize: 10.5, height: 1.1)),
+      ),
+    );
+    return onTap == null ? IgnorePointer(child: tag) : GestureDetector(onTap: onTap, child: tag);
+  }
 }
 
 class _Box extends StatelessWidget {
-  const _Box({required this.label, required this.colour, required this.selected, this.onTap});
+  const _Box({required this.colour, required this.selected, this.onTap});
 
-  final String label;
   final Color colour;
   final bool selected;
   final VoidCallback? onTap;
@@ -101,15 +164,7 @@ class _Box extends StatelessWidget {
         border: Border.all(color: colour, width: selected ? 4 : 2),
         color: selected ? colour.withValues(alpha: 0.18) : null,
       ),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: Container(
-          color: colour,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-          child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 11)),
-        ),
-      ),
     );
-    return onTap == null ? box : GestureDetector(behavior: HitTestBehavior.translucent, onTap: onTap, child: box);
+    return onTap == null ? IgnorePointer(child: box) : GestureDetector(behavior: HitTestBehavior.translucent, onTap: onTap, child: box);
   }
 }

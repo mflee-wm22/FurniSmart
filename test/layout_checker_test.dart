@@ -105,6 +105,8 @@ void main() {
         item('wardrobe', 4.5, 1.0, 0.5, 0.6),
       ], l: 5, w: 4));
       expect(codes(r), contains('cut_off'));
+      // The row of wardrobes walls off the back strip, which is the top of the plan.
+      expect(r.checks.firstWhere((c) => c.code == 'cut_off').params['where'], 'top');
     });
 
     test('an empty-ish room passes the path check', () {

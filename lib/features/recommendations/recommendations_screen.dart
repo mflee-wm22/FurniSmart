@@ -14,8 +14,10 @@ import '../../shared/widgets/colour_palette.dart';
 import '../../shared/widgets/feedback.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import '../analysis/current_analysis_controller.dart';
+import '../analysis/room_type_selector.dart';
 import 'layout/layout_editor.dart';
 import 'widgets/colour_preview_sheet.dart';
+import 'widgets/measure_dialog.dart';
 import 'widgets/style_tab.dart';
 
 /// Recommendations Module (RSW3 UD2) plus v1.1 extras: optional room size,
@@ -33,6 +35,8 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
   final _width = TextEditingController();
   String? _prefilledFor;
   bool _busy = false;
+  bool _autoSyncFailed = false;
+  bool _syncScheduled = false;
 
   @override
   void dispose() {
@@ -74,17 +78,37 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
 
   /// "Update recommendations" after detections were corrected, and "back to the
   /// suggested layout": keeps the sizes the user typed (or lets the server estimate them again).
-  Future<void> _regenerateSameSize(CurrentAnalysis current, {bool confirm = true}) async {
+  ///
+  /// [keepEdits]: keep the user's own layout and only add or remove the pieces that corrected
+  /// detections changed (nothing is lost, so no question is asked).
+  Future<void> _regenerateSameSize(CurrentAnalysis current, {bool confirm = true, bool keepEdits = false}) async {
     final recs = current.recommendations;
-    if (confirm && !await _confirmReplacingEdits(recs)) return;
+    if (confirm && !keepEdits && !await _confirmReplacingEdits(recs)) return;
     setState(() => _busy = true);
     try {
-      await ref.read(currentAnalysisProvider.notifier).refreshRecommendations();
+      await ref.read(currentAnalysisProvider.notifier).refreshRecommendations(keepEdits: keepEdits);
+      _autoSyncFailed = false;
     } on ApiException catch (e) {
+      _autoSyncFailed = true; // do not retry by itself; the button stays for the user
       if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Furniture or room type was corrected after the plan was made: bring the plan up to date by
+  /// itself, keeping everything the user arranged.
+  void _autoSync(CurrentAnalysis current) {
+    final recs = current.recommendations;
+    if (recs == null || !current.analysis.recommendationsStale || _busy || _autoSyncFailed || _syncScheduled) return;
+    _syncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _syncScheduled = false;
+      if (!mounted) return;
+      final latest = ref.read(currentAnalysisProvider);
+      if (latest == null || !latest.analysis.recommendationsStale) return;
+      await _regenerateSameSize(latest, confirm: false, keepEdits: true);
+    });
   }
 
   /// Regenerating throws the hand-made layout away, so ask first.
@@ -95,13 +119,22 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
         title: t.recRegenerateConfirmTitle, message: t.recRegenerateConfirmMessage, confirmLabel: t.recRegenerate);
   }
 
-  Future<void> _run(String analysisId, double? length, double? width) async {
+  /// Room size from one piece the user measured (instead of the automatic guess).
+  Future<void> _measure(CurrentAnalysis current) async {
+    final picked = await showMeasureDialog(context, current.analysis);
+    if (picked == null || !mounted) return;
+    if (!await _confirmReplacingEdits(current.recommendations)) return;
+    _length.clear();
+    _width.clear();
+    await _run(current.analysis.id, null, null, reference: picked);
+  }
+
+  Future<void> _run(String analysisId, double? length, double? width, {(String, double)? reference}) async {
     final t = context.l10n;
     setState(() => _busy = true);
     try {
-      final recs = await ref
-          .read(furniSmartRepositoryProvider)
-          .generateRecommendations(analysisId, lengthM: length, widthM: width);
+      final recs = await ref.read(furniSmartRepositoryProvider).generateRecommendations(analysisId,
+          lengthM: length, widthM: width, referenceFurnitureId: reference?.$1, referenceWidthM: reference?.$2);
       ref.read(currentAnalysisProvider.notifier).setRecommendations(recs);
     } on ApiException catch (e) {
       if (mounted) showSnack(context, t.apiError(e), error: true);
@@ -126,7 +159,15 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
       );
     }
     _prefill(current);
+    _autoSync(current);
     final recs = current.recommendations;
+    // Colours recommended for this room, best first: the plan paints new pieces with them.
+    final planColours = recs == null
+        ? const <String>[]
+        : ([...recs.colourRecommendations]..sort((a, b) => b.harmonyScore.compareTo(a.harmonyScore)))
+            .map((r) => r.recommendedHex)
+            .toSet()
+            .toList();
 
     return DefaultTabController(
       length: 4,
@@ -156,10 +197,13 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
                   children: [
                     _scroll([
                       ..._staleBanner(current),
+                      const RoomTypeSelector(),
+                      const SizedBox(height: 16),
                       _form(current, recs),
                       const SizedBox(height: 16),
                       _LayoutCard(
                         recs: recs,
+                        colours: planColours,
                         onSave: ref.read(currentAnalysisProvider.notifier).saveLayout,
                         onReset: () => _regenerateSameSize(current, confirm: false),
                       ),
@@ -168,6 +212,8 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
                     _scroll([_ColourSection(recs: recs, analysis: current.analysis)]),
                     _scroll([
                       ..._staleBanner(current),
+                      const RoomTypeSelector(),
+                      const SizedBox(height: 16),
                       _SpaceSection(recs: recs),
                       const SizedBox(height: 16),
                       _ArrangementSection(recs: recs),
@@ -189,7 +235,7 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
       WarningBanner(title: t.detStaleTitle, message: t.detStaleMessage),
       const SizedBox(height: 8),
       FilledButton.icon(
-        onPressed: () => _regenerateSameSize(current),
+        onPressed: () => _regenerateSameSize(current, keepEdits: true),
         icon: const Icon(Icons.refresh),
         label: Text(t.detUpdateRecs),
       ),
@@ -215,6 +261,14 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
         ),
         const SizedBox(height: 4),
         Text(t.recDimsHint, style: Theme.of(context).textTheme.bodySmall),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => _measure(current),
+            icon: const Icon(Icons.straighten),
+            label: Text(t.recMeasureButton),
+          ),
+        ),
         if (recs != null && recs.dimensionsEstimated) ...[
           const SizedBox(height: 8),
           WarningBanner(
@@ -280,9 +334,11 @@ class _LayoutCard extends StatelessWidget {
     required this.recs,
     required this.onSave,
     required this.onReset,
+    required this.colours,
   });
 
   final Recommendations recs;
+  final List<String> colours;
   final Future<void> Function(LayoutPlan plan) onSave;
   final Future<void> Function() onReset;
 
@@ -299,6 +355,7 @@ class _LayoutCard extends StatelessWidget {
             : LayoutEditor(
                 plan: plan,
                 edited: recs.layoutEdited,
+                colours: colours,
                 onSave: onSave,
                 onReset: onReset,
               ),
