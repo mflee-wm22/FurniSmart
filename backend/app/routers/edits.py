@@ -49,6 +49,13 @@ async def relabel_furniture(analysis_id: UUID, furniture_id: UUID, body: Furnitu
         analysis_id=analysis_id, furniture_id=furniture_id, class_name=body.class_name, db=db)
 
 
+@router.post("/{analysis_id}/furniture/{furniture_id}/confirm", status_code=204)
+async def confirm_furniture(analysis_id: UUID, furniture_id: UUID, db: DbDep) -> Response:
+    """The user checked an item the app was unsure about and says it is right."""
+    await editing_service.confirm_furniture(analysis_id=analysis_id, furniture_id=furniture_id, db=db)
+    return Response(status_code=204)
+
+
 @router.delete("/{analysis_id}/furniture", status_code=204)
 async def delete_all_furniture(analysis_id: UUID, db: DbDep) -> Response:
     """The room is empty: remove every detected piece of furniture (doors and windows stay)."""

@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import UploadFile
 
 from app.ai import colour_extraction
-from app.ai.compatibility import calculate_product_compatibility
+from app.ai.compatibility import RoomColours, assess_product
 from app.ai.image_utils import decode_image
 from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode
@@ -34,6 +34,7 @@ async def check_compatibility(
     # Load the room palette first: fail fast (404) before doing any AI work.
     row = await repository.get_analysis(db, analysis_id)
     room_colours = [mappers.colour_from_row(c) for c in row.get("dominant_colours") or []]
+    wall, floor = mappers.surfaces_from_row(row)
     if not room_colours:
         raise AppError(ErrorCode.NOT_FOUND, 404, "This room has no colour palette yet. Analyse a room first.")
 
@@ -42,7 +43,8 @@ async def check_compatibility(
         products = await asyncio.to_thread(colour_extraction.extract_product_colours, decoded.image)
 
     product = products[0]
-    result = calculate_product_compatibility(products, room_colours, settings.colour_clash_threshold)
+    result = assess_product(products, RoomColours(wall, floor, room_colours), settings.colour_clash_threshold)
+    effect = result.room_effect
 
     path = f"{user.id}/products/{uuid4()}.jpg"
     await db.upload(path, decoded.jpeg_bytes)
@@ -57,11 +59,17 @@ async def check_compatibility(
             "product_value_pct": product.value_pct,
             "product_colours": [
                 {"hex_code": m.hex_code, "proportion_pct": m.proportion_pct,
-                 "score_pct": m.score_pct, "matched_room_hex": m.matched_room_hex}
+                 "score_pct": m.score_pct, "matched_room_hex": m.matched_room_hex,
+                 "reason": m.reason, "against": m.against}
                 for m in result.colours
             ],
             "matched_room_hex": result.matched_room_hex,
             "compatibility_score_pct": result.compatibility_score_pct,
+            "room_effect": None if effect is None else {
+                "harmony_before": effect.harmony_before, "harmony_after": effect.harmony_after,
+                "main_colours_before": effect.main_colours_before,
+                "main_colours_after": effect.main_colours_after,
+            },
             "has_colour_clash": result.has_colour_clash,
         })
     except AppError:

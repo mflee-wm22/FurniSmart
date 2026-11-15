@@ -718,11 +718,11 @@
   },
   "compSaveRoom": "Save room to History",
   "compVerdictGood": "Matches your room",
-  "compVerdictGoodHint": "Its colour is close to a colour already in this room, so it should blend in.",
+  "compVerdictGoodHint": "It fits the colours of this room.",
   "compVerdictOk": "Acceptable",
-  "compVerdictOkHint": "It is not close to your room colours, but it does not clash either. It can work as an accent.",
+  "compVerdictOkHint": "It does not clash, but it is not an obvious match either. It works best as a small accent.",
   "compVerdictClash": "May clash",
-  "compVerdictClashHint": "Its colour is far from every colour in this room. Try a colour from the Colours tab instead.",
+  "compVerdictClashHint": "Its colour sits awkwardly with your wall or floor. Try a colour from the Colours tab instead.",
   "compYourRoomColour": "Closest colour in your room",
   "compDeleteCheck": "Delete this check",
   "compDeleteConfirm": "Delete this result and its product photo?",
@@ -777,6 +777,126 @@
       },
       "score": {
         "type": "String"
+      }
+    }
+  },
+  "checkCardTitle": "{count, plural, =1{1 item to check} other{{count} items to check}}",
+  "checkCardBody": "The app is not sure about these. A quick yes or no makes the colours, sizes and 2D plan more accurate.",
+  "checkNow": "Check now",
+  "checkProgress": "{n} of {total}",
+  "checkQuestion": "Is this right: {name}?",
+  "checkYes": "Yes",
+  "checkItsAlt": "No, change to {name}",
+  "checkOther": "Something else…",
+  "checkRemove": "Not furniture: remove",
+  "checkLater": "Later",
+  "checkAllDone": "All checked. Thank you!",
+  "checkUnsureTag": "not sure",
+  "compReasonClose": "{where, select, wall{Close to your wall colour} floor{Close to your floor colour} other{Close to a colour already in your room}}",
+  "compReasonNeutral": "A neutral colour: goes with almost anything",
+  "compReasonNeutralRoom": "Your room has no strong colour, so this one adds a pleasant accent",
+  "compReasonAnalogous": "{where, select, wall{Same colour family as your wall} floor{Same colour family as your floor} other{Same colour family as your room}}",
+  "compReasonComplementary": "{where, select, wall{Opposite your wall on the colour wheel: a lively contrast} floor{Opposite your floor on the colour wheel: a lively contrast} other{Opposite your room colours on the colour wheel: a lively contrast}}",
+  "compReasonClash": "{where, select, wall{Sits awkwardly with your wall colour on the colour wheel} floor{Sits awkwardly with your floor colour on the colour wheel} other{Sits awkwardly with a colour in your room on the colour wheel}}",
+  "compRoomEffectTitle": "Your room with it",
+  "compRoomEffectHarmony": "Colour harmony of the room: {before} → {after}",
+  "compRoomEffectMain": "Main colours in the room: {before} → {after}",
+  "compRoomEffectBusy": "Designers keep a room to about 3 main colours (the 60-30-10 rule). This would make {after}, so the room may feel busy.",
+  "compRoomEffectFine": "Still within the 60-30-10 rule of about 3 main colours.",
+  "compRoomEffectWorse": "It lowers the room's colour harmony. Fine for a small piece, think twice for a big one.",
+  "previewCompare": "Drag to compare",
+  "previewBefore": "Before",
+  "previewAfter": "After",
+  "previewMoreColours": "Common furniture colours",
+  "previewCustom": "Custom colour",
+  "previewHue": "Colour",
+  "previewSaturation": "Strength",
+  "previewBrightness": "Brightness",
+  "previewUse": "Use this colour",
+  "previewTip": "The average colour of the item becomes the chosen colour; its own light and shadow are kept.",
+  "@checkCardTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@checkProgress": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@checkQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@checkItsAlt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@compReasonClose": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "@compReasonAnalogous": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "@compReasonComplementary": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "@compReasonClash": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "@compRoomEffectHarmony": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "@compRoomEffectMain": {
+    "placeholders": {
+      "before": {
+        "type": "int"
+      },
+      "after": {
+        "type": "int"
+      }
+    }
+  },
+  "@compRoomEffectBusy": {
+    "placeholders": {
+      "after": {
+        "type": "int"
       }
     }
   }

@@ -380,6 +380,57 @@ class _RoomPicker extends ConsumerWidget {
   }
 }
 
+/// Why one product colour scored as it did, in words (null for checks made before v1.7).
+String? reasonText(AppLocalizations t, ProductColourScore c) {
+  final where = c.against ?? 'room';
+  return switch (c.reason) {
+    'close' => t.compReasonClose(where),
+    'neutral' => t.compReasonNeutral,
+    'neutral_room' => t.compReasonNeutralRoom,
+    'analogous' => t.compReasonAnalogous(where),
+    'complementary' => t.compReasonComplementary(where),
+    'clash' => t.compReasonClash(where),
+    _ => null,
+  };
+}
+
+/// "Your room with it": colour harmony and the number of main colours, before and after.
+class _RoomEffectView extends StatelessWidget {
+  const _RoomEffectView({required this.effect});
+  final RoomEffect effect;
+
+  static const _maxMainColours = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final theme = Theme.of(context);
+    final busy = effect.mainColoursAfter > _maxMainColours && effect.mainColoursAfter > effect.mainColoursBefore;
+    final worse = effect.harmonyAfter < effect.harmonyBefore - 10;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(t.compRoomEffectTitle, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 6),
+        Text(t.compRoomEffectHarmony(effect.harmonyBefore.round().toString(), effect.harmonyAfter.round().toString())),
+        Text(t.compRoomEffectMain(effect.mainColoursBefore, effect.mainColoursAfter)),
+        const SizedBox(height: 6),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(busy || worse ? Icons.info_outline : Icons.check_circle_outline,
+              size: 18, color: busy || worse ? StatusColours.warning : StatusColours.good),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              busy ? t.compRoomEffectBusy(effect.mainColoursAfter) : worse ? t.compRoomEffectWorse : t.compRoomEffectFine,
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+        ]),
+      ],
+    );
+  }
+}
+
 /// A network photo that opens the full-screen pinch-to-zoom viewer when tapped.
 class _ZoomablePhoto extends StatelessWidget {
   const _ZoomablePhoto({required this.url, required this.title, this.height});
@@ -467,14 +518,17 @@ class CompatibilityReport extends StatelessWidget {
                     ColourChip(hex: c.matchedRoomHex, size: 44),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        t.compColourLine(c.proportionPct.round().toString(), c.scorePct.round().toString()),
-                        style: theme.textTheme.bodyMedium,
-                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(
+                          t.compColourLine(c.proportionPct.round().toString(), c.scorePct.round().toString()),
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        if (reasonText(t, c) case final why?) Text(why, style: theme.textTheme.bodySmall),
+                      ]),
                     ),
                   ]),
                 ),
-            ] else
+            ] else ...[
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
@@ -491,6 +545,15 @@ class CompatibilityReport extends StatelessWidget {
                   ]),
                 ],
               ),
+              if (result.productColours.isNotEmpty && reasonText(t, result.productColours.first) != null) ...[
+                const SizedBox(height: 8),
+                Text(reasonText(t, result.productColours.first)!, textAlign: TextAlign.center),
+              ],
+            ],
+            if (result.roomEffect case final effect?) ...[
+              const Divider(height: 32),
+              _RoomEffectView(effect: effect),
+            ],
           ],
         ),
       ),

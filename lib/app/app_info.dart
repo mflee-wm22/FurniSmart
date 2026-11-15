@@ -1,2 +1,2 @@
 /// App version shown in Settings > About. Keep in sync with `version:` in pubspec.yaml.
-const appVersion = '1.6.0';
+const appVersion = '1.7.0';

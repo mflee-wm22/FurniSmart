@@ -35,6 +35,11 @@ class DetectedFurniture(BaseModel):
     confidence_score: float
     recolorable: bool
     user_added: bool = False
+    confirmed: bool = False
+    alt_class_name: str | None = None
+    # The app is not sure: low confidence, or the runner-up class is nearly as likely.
+    # The user is asked to confirm (or pick the runner-up / another type, or remove it).
+    needs_check: bool = False
 
 
 class ColourRecommendation(BaseModel):
@@ -222,6 +227,15 @@ class ProductColourScore(BaseModel):
     proportion_pct: float
     score_pct: float
     matched_room_hex: str
+    reason: str | None = None       # close | neutral | analogous | complementary | neutral_room | clash
+    against: str | None = None      # wall | floor | room
+
+
+class RoomEffect(BaseModel):
+    harmony_before: float
+    harmony_after: float
+    main_colours_before: int
+    main_colours_after: int
 
 
 class CompatibilityResponse(BaseModel):
@@ -230,6 +244,7 @@ class CompatibilityResponse(BaseModel):
     product_image_url: str
     product_colour: DominantColour
     product_colours: list[ProductColourScore] = []
+    room_effect: RoomEffect | None = None
     matched_room_hex: str
     compatibility_score_pct: float
     has_colour_clash: bool

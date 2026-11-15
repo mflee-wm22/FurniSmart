@@ -44,7 +44,25 @@ class DetectedFurniture {
     required this.confidenceScore,
     required this.recolorable,
     this.userAdded = false,
+    this.confirmed = false,
+    this.altClassName,
+    this.needsCheck = false,
   });
+
+  /// The user said "yes, that is right": no longer shown as unsure.
+  DetectedFurniture asConfirmed() => DetectedFurniture(
+        id: id,
+        className: className,
+        bboxX: bboxX,
+        bboxY: bboxY,
+        bboxWidth: bboxWidth,
+        bboxHeight: bboxHeight,
+        confidenceScore: confidenceScore,
+        recolorable: recolorable,
+        userAdded: userAdded,
+        confirmed: true,
+        altClassName: altClassName,
+      );
 
   DetectedFurniture withClass(String name, {required bool recolorable}) => DetectedFurniture(
         id: id,
@@ -56,6 +74,8 @@ class DetectedFurniture {
         confidenceScore: confidenceScore,
         recolorable: recolorable,
         userAdded: userAdded,
+        confirmed: true,
+        altClassName: altClassName,
       );
 
   factory DetectedFurniture.fromJson(Map<String, dynamic> j) => DetectedFurniture(
@@ -68,6 +88,9 @@ class DetectedFurniture {
         confidenceScore: _d(j['confidence_score']),
         recolorable: j['recolorable'] as bool? ?? false,
         userAdded: j['user_added'] as bool? ?? false,
+        confirmed: j['confirmed'] as bool? ?? false,
+        altClassName: j['alt_class_name'] as String?,
+        needsCheck: j['needs_check'] as bool? ?? false,
       );
 
   final String id;
@@ -75,6 +98,16 @@ class DetectedFurniture {
 
   /// True for items the user drew by hand because the detector missed them.
   final bool userAdded;
+
+  /// The user checked this item and said it is right.
+  final bool confirmed;
+
+  /// The detector's second choice for the same box (e.g. "sofa" for an "armchair").
+  final String? altClassName;
+
+  /// The app is not sure about this item and asks the user to check it
+  /// (low confidence, or the second choice is nearly as likely). Decided by the server.
+  final bool needsCheck;
 
   /// Bounding box in pixels of the original image (top-left origin).
   final double bboxX;

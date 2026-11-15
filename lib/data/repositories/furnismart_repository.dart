@@ -99,6 +99,10 @@ class FurniSmartRepository {
       DetectedFurniture.fromJson(
           await _api.patchJson('/v1/rooms/$analysisId/furniture/$furnitureId', {'class_name': className}));
 
+  /// "Yes, that is right" for an item the app was unsure about.
+  Future<void> confirmFurniture(String analysisId, String furnitureId) =>
+      _api.postEmpty('/v1/rooms/$analysisId/furniture/$furnitureId/confirm', const {});
+
   Future<void> deleteFurniture(String analysisId, String furnitureId) =>
       _api.delete('/v1/rooms/$analysisId/furniture/$furnitureId');
 

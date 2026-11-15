@@ -117,6 +117,12 @@ async def relabel_furniture(*, analysis_id: UUID, furniture_id: UUID, class_name
     return mappers.detection_schema(updated)
 
 
+async def confirm_furniture(*, analysis_id: UUID, furniture_id: UUID, db: SupabaseRest) -> None:
+    """The user says "yes, that is right": stop asking about it. Nothing else changes."""
+    if not await repository.confirm_furniture(db, analysis_id, furniture_id):
+        raise AppError(ErrorCode.NOT_FOUND, 404)
+
+
 async def delete_all_furniture(*, analysis_id: UUID, db: SupabaseRest) -> None:
     """\"This room is empty\": the user clears every detection at once."""
     await repository.get_analysis(db, analysis_id)  # NOT_FOUND if it is not theirs

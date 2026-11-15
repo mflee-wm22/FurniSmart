@@ -8,7 +8,7 @@ from app.ai.furniture_detection import Detection
 from app.ai.room_type import infer_room_type
 from app.schemas import (
     ArrangementSuggestion, ColourRecommendation, CompatibilityResponse, DetectedFurniture,
-    DominantColour, LayoutPlan, Message, ProductColourScore, RecommendationResponse,
+    DominantColour, LayoutPlan, Message, ProductColourScore, RecommendationResponse, RoomEffect,
     RoomAnalysisResponse, SizeSuggestion, SpaceSummary,
 )
 
@@ -61,7 +61,25 @@ def detection_schema(row: dict[str, Any]) -> DetectedFurniture:
         confidence_score=float(row["confidence_score"]),
         recolorable=row["class_name"] in RECOLORABLE,
         user_added=bool(row.get("user_added")),
+        confirmed=bool(row.get("confirmed")),
+        alt_class_name=row.get("alt_class_name"),
+        needs_check=needs_check(row),
     )
+
+
+# Measured with eval/evaluate.py (Open Images + COCO): detections under 0.45 are right only
+# about half the time; above it, two out of three or better.
+UNSURE_BELOW = 0.45
+# The runner-up is "nearly as likely" when its score is at least this share of the winner's.
+CLOSE_RUNNER_UP = 0.75
+
+
+def needs_check(row: dict[str, Any]) -> bool:
+    if row.get("user_added") or row.get("confirmed"):
+        return False
+    conf = float(row["confidence_score"])
+    alt = row.get("alt_confidence")
+    return conf < UNSURE_BELOW or (alt is not None and float(alt) >= CLOSE_RUNNER_UP * conf)
 
 
 def room_type_of(row: dict[str, Any]) -> tuple[str, bool, float]:
@@ -161,6 +179,7 @@ def compatibility_schema(row: dict[str, Any], image_url: str) -> CompatibilityRe
             value_pct=float(row["product_value_pct"]),
         ),
         product_colours=[ProductColourScore(**c) for c in row.get("product_colours") or []],
+        room_effect=RoomEffect(**row["room_effect"]) if row.get("room_effect") else None,
         matched_room_hex=row["matched_room_hex"],
         compatibility_score_pct=float(row["compatibility_score_pct"]),
         has_colour_clash=row["has_colour_clash"],

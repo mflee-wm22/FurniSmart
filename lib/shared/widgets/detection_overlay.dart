@@ -19,6 +19,7 @@ class DetectionOverlay extends StatelessWidget {
     this.onTapItem,
     this.layer,
     this.rounded = true,
+    this.onlyId,
   });
 
   final RoomAnalysis analysis;
@@ -35,6 +36,9 @@ class DetectionOverlay extends StatelessWidget {
 
   final bool rounded;
 
+  /// Draw only this item's box (the "please check" questions).
+  final String? onlyId;
+
   static const _palette = [
     Color(0xFFE53935), Color(0xFF1E88E5), Color(0xFF43A047),
     Color(0xFFFB8C00), Color(0xFF8E24AA), Color(0xFF00ACC1),
@@ -45,7 +49,7 @@ class DetectionOverlay extends StatelessWidget {
     final aspect = analysis.imageWidth / analysis.imageHeight;
     final classes = analysis.detectedFurniture.map((d) => d.className).toSet().toList();
     // Big boxes first, so a small item inside a big one is still tappable.
-    final boxes = [...analysis.detectedFurniture]
+    final boxes = [...analysis.detectedFurniture.where((d) => onlyId == null || d.id == onlyId)]
       ..sort((a, b) => (b.bboxWidth * b.bboxHeight).compareTo(a.bboxWidth * a.bboxHeight));
 
     final content = AspectRatio(
@@ -101,7 +105,8 @@ class DetectionOverlay extends StatelessWidget {
     // Top to bottom, so a tag that has to move moves away from the ones already placed.
     final ordered = [...boxes]..sort((a, b) => a.bboxY.compareTo(b.bboxY));
     for (final d in ordered) {
-      final text = '${t.furniture(d.className)}${d.userAdded ? ' ✎' : ''}';
+      final unsure = d.needsCheck && !d.confirmed;
+      final text = '${t.furniture(d.className)}${d.userAdded ? ' ✎' : ''}${unsure ? ' ?' : ''}';
       final width = (text.length * 6.4 + 10).clamp(24.0, maxWidth);
       final left = (d.bboxX * scale).clamp(0.0, math.max(0.0, maxWidth - width)).toDouble();
       var top = d.bboxY * scale - _labelHeight;

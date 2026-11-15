@@ -28,10 +28,11 @@ Supabase, so the database itself blocks any access to another user's data.
 | Empty-room switch | "The room is empty" at upload skips furniture detection; "This room is empty" in Fix detections clears false detections at once |
 | Room type | Living room, bedroom, study, dining room, kitchen: guessed from the furniture (shown as "Auto · type"), overruled with one tap. Advice and starter suggestions follow it, so a bedroom is not given living-room tips |
 | Fix detections | Change a wrong type, remove a wrong box, or draw a box around a missed item; recommendations can then be updated |
+| Please check | Items the app is unsure about (confidence under 0.45, or its second choice nearly as likely) are marked "?" and asked about one at a time with a close-up: yes / the second choice ("No, change to sofa") / something else / not furniture. Measured: catches about half of the wrong detections for 1.3 questions per photo |
 | Photo zoom | Tap a photo to pinch-zoom it; boxes can be hidden |
 | Style presets | MUJI, Nordic, Modern, Industrial, Cream: match score + a colour for each furniture piece |
-| Colour preview | Repaints a detected item (e.g. the sofa) in a chosen colour on the user's own photo |
-| Compatibility check | Product screenshot vs the palette of the room being worked on **or any room saved in History** → score, a verdict in words (matches / acceptable / may clash) and the colours compared. A product with **several colours** (two-tone, striped) gets up to three: each is scored against the room and the overall score is averaged by how much of the product each covers; shading on one fabric is merged, not counted as a second colour. Product, room and History photos open full screen with pinch-to-zoom. Every result is stored with its room (so it is in History as soon as the room is); an unsaved room offers "Save room to History" because drafts are deleted after 24 h; a result can be deleted |
+| Colour preview | Repaints a detected item (e.g. the sofa) in a chosen colour on the user's own photo: a recommended colour, a common furniture colour or any custom colour. The item's average colour becomes exactly the chosen one (CIE Lab), its light and shadow are kept, items in front of it keep their colour, and a before/after slider compares the two |
+| Compatibility check | Product screenshot vs the palette of the room being worked on **or any room saved in History** → score, a verdict in words (matches / acceptable / may clash), the colours compared and **why** (close to your wall, a neutral that goes with anything, same colour family, opposite on the colour wheel, or a clash). Wall and floor count most, a neutral room accepts any colour, wood counts as a neutral. **Your room with it:** the room's colour harmony and number of main colours before and after, with the 60-30-10 rule (about 3 main colours). A product with **several colours** (two-tone, striped) gets up to three: each is scored against the room and the overall score is averaged by how much of the product each covers; shading on one fabric is merged, not counted as a second colour. Product, room and History photos open full screen with pinch-to-zoom. Every result is stored with its room (so it is in History as soon as the room is); an unsaved room offers "Save room to History" because drafts are deleted after 24 h; a result can be deleted |
 | Colours on the plan | New pieces are drawn in the best colour recommended for the room; any piece can take another recommended colour (saved with the plan) |
 | Plan follows corrections | Adding, removing or relabelling a detection, or changing the room type, updates the plan by itself and keeps everything the user arranged (`keep_edits`): new pieces go to the nearest free spot, surplus pieces are removed, a suggestion is dropped once the real piece exists |
 | Measure the room | One piece with a real width the user types sets the photo's scale, so the room size is measured instead of guessed |
@@ -69,7 +70,8 @@ FurniSmart/
 │  │  │  ├─ compatibility.py      Algorithm 4  score + clash (FR7)
 │  │  │  ├─ space_planning.py     Size (FR6), arrangement (FR5), size estimate, 2D layout
 │  │  │  ├─ styles.py             Style presets and colour picks
-│  │  │  ├─ recolour.py           Furniture colour preview (GrabCut + HSV)
+│  │  │  ├─ recolour.py           Furniture colour preview (GrabCut + CIE Lab)
+│  │  │  ├─ scene_rules.py        Fixes labels the detector mixes up, from what is around them
 │  │  │  └─ image_utils.py        Decode/validate JPG/PNG, strip EXIF
 │  │  ├─ db/                      supabase_rest.py (HTTP), repository.py (all queries)
 │  │  ├─ services/                Business logic per module
@@ -194,8 +196,9 @@ flutter run
 |------|-----------|----------|
 | Dominant colours, wall/floor colour, product colour | K-Means clustering (scikit-learn) | No (fitted per photo) |
 | Furniture, door and window detection | YOLO-World v2 (open-vocabulary object detector, pre-trained) | Pre-trained, not trained by us |
-| Colour preview cut-out | GrabCut (classic computer vision, OpenCV) | No |
-| Colour harmony, compatibility score, style match | HSV colour-theory rules | No |
+| Colour preview cut-out | GrabCut (classic computer vision, OpenCV), recoloured in CIE Lab | No |
+| Colour harmony, compatibility score, style match | HSV colour-theory rules (colour wheel, neutrals, 60-30-10) | No |
+| Scene rules, "please check" | Rules on the detections (a TV stand with no TV is a cabinet, a small cabinet by the bed is a bedside table); the detector's own second choice | No |
 | Room size estimate, arrangement tips, 2D plan | Rules (standard furniture sizes, a door as a 0.9 m scale reference) | No |
 | Layout checker and "Arrange for me" | Interior-design rules, deterministic and explainable | No |
 
@@ -208,7 +211,9 @@ Only detection and K-Means are machine learning. Everything that decides *where 
 3. Ignored objects are discarded, so they cannot steal a furniture label.
 4. **Surface veto:** a furniture box with IoU of at least 0.6 against a floor, wall or ceiling box is that surface (this is what stopped an empty room's floor being reported as a "bed").
 5. The user can still correct anything (Fix detections), or say the room is empty.
-6. A few classes have a stricter bar (`CLASS_MIN_CONFIDENCE`: tv 0.40), chosen from the accuracy test below.
+6. Some classes have their own bar (`CLASS_MIN_CONFIDENCE`: tv 0.40, door and window 0.30, bookshelf 0.20), chosen from the accuracy test below.
+7. **Scene rules** (`scene_rules.py`): a TV stand with no TV above it is a cabinet; a small cabinet right beside a bed is a bedside table. Kept because they helped on photos not used to write them.
+8. Every box also carries the detector's **second choice** (the most likely other furniture type). Unsure items are asked about ("Please check").
 
 ## Room type
 
@@ -216,15 +221,30 @@ Only detection and K-Means are machine learning. Everything that decides *where 
 
 ## Accuracy (measured)
 
-`backend/eval/evaluate.py` builds a test set from COCO val2017 (people drew the boxes and wrote the captions, so the answers do not come from the model), runs the real detector and writes [backend/eval/REPORT.md](backend/eval/REPORT.md). `python eval/evaluate.py prepare` then `python eval/evaluate.py run`.
+`backend/eval/evaluate.py` scores the real detector, exactly as the app ships it, on three test sets whose answers come from people, not from the model. Full tables: [backend/eval/REPORT.md](backend/eval/REPORT.md).
 
-On 57 photos (155 real objects of 7 classes COCO labels), as shipped: **precision 79%, recall 72%, F1 0.75**. Best classes: bed (F1 0.86), chair (0.79), tv (0.79). Weakest: sofa (0.62), dining table (0.64). Room type was right for 72% of the photos (bedroom 11/14, living room 14/14, study 9/13, kitchen 5/14); a kitchen is often "not sure" because the catalogue has no stove or sink.
+| Set | Photos | What people labelled |
+|-----|--------|----------------------|
+| COCO val2017 | 57 | boxes for 7 classes, captions that say the room type |
+| Open Images V7 validation + test | 300 homes (restaurants and offices filtered out) | boxes for 18 classes incl. desk, cabinet/wardrobe, bedside table, lamp, curtain, door, window; which objects are and are not in each photo |
+| The owner's own photos | 6 (3 furnished, 3 empty) | which objects are in each photo, room type (labelled by hand) |
 
-Fixes made from this test: the TV bar was raised (precision 59% to 76% for TV), and screens on a desk stopped counting as a living room (room type 60% to 72%; this second fix was designed after seeing the same photos, so the true figure on new photos may be a little lower).
+`python eval/evaluate.py prepare`, `prepare-oi`, then `run`. Photos are downloaded again, not committed; the owner's photos stay private.
 
-Tried and rejected: adding prompts for built-in wardrobes ("built-in wardrobe", "closet", "sliding door wardrobe"). On the project's own photos the wood-panelled wall of a living room became a "wardrobe" at 85% confidence (so the room type flipped to bedroom) and some doors were taken as wardrobes. Text prompts cannot tell a built-in wardrobe from a wall panel, so the model was left as it was and the app tells the user to add such pieces by hand (Fix detections → Add missed item).
+Results as shipped (v1.7):
 
-What it cannot measure: COCO has no label for wardrobe, desk, lamp, cabinet, door or window, and it has no empty rooms, so those were checked by hand on real photos only.
+- **COCO:** precision 79%, recall 72%, F1 0.75. Room type right for 41/57 = 72%.
+- **Open Images (harder, more classes):** precision 71%, recall 47%, F1 0.57. Reliable: bed 0.87, refrigerator 0.87, chair 0.82, coffee table 0.79. Weak: cabinet/wardrobe 0.36, desk 0.39, bedside table 0.41, window 0.32, door 0.38 (mostly *missed*, rarely wrong: desk precision 85%), lamp precision only 11%.
+- **Owner's photos:** 14 of 20 objects found, 1 wrong (the low platform bed is called a sofa).
+- **Confidence matters:** detections under 0.45 are right only about half the time, over 0.60 85% of the time. Hence "Please check": it asks about 49% of the wrong detections and 29% of the right ones (1.3 questions per photo).
+
+What changed because of the measurements: tv bar 0.40; bookshelf bar 0.20 (F1 0.12 to 0.23); two scene rules (bedside table F1 0.37 to 0.41, cabinet 0.34 to 0.36); "Please check" for unsure items.
+
+Tried and rejected, with numbers:
+- Tuning every class's bar: better on the tuning photos but **worse** on the unseen test photos (F1 0.57 to 0.56), so only bookshelf was kept.
+- "A wide armchair is a sofa" (26 of 35 missed sofas were called armchairs): sofas are seen at an angle, so box shape does not separate them (F1 +0.002 on unseen photos).
+- "A cabinet with a chair at it is a desk": lowered F1 on the tuning photos.
+- Prompts for built-in wardrobes ("built-in wardrobe", "closet", "sliding door wardrobe"): a wood-panelled living-room wall became a "wardrobe" at 85% (room type flipped to bedroom). Built-in pieces are added by hand (Fix detections → Add missed item).
 
 ## Layout rules
 
@@ -251,7 +271,7 @@ A piece that does not fit anywhere is reported, never piled on top of another. T
 - The free Render instance sleeps after 15 minutes idle; the first request after that takes 30-60 s. The app calls `/health` at start-up to wake it early.
 - Occupied floor area uses standard footprints per furniture type, because a single photo has no depth (RSW3 Objective 4). Without a typed room size, the size is estimated from furniture of known width and labelled "estimated" in the app.
 - The 2D layout is approximate. Pieces already in the room keep the arrangement of the photo: left/right from where the piece is across the picture, front/back from where it touches the floor (the lower in the photo, the nearer the camera; a piece within 40 cm of a wall is put against it). Only the added suggestions follow interior rules. "Arrange for me" re-plans every piece. A piece in the photo, or added by hand, is never dropped from the plan: if there is no free spot it stays where the photo puts it and the checker flags the overlap.
-- Colour preview cuts out the item with GrabCut; on busy backgrounds the edge can be rough.
+- Colour preview cuts out the item with GrabCut. A surface of almost the same colour touching the item inside its box (a desk edge behind a chair, a wall socket beside a sofa) can be painted too. Patterned or multi-coloured fabric becomes one colour with its shading kept.
 - The layout checker is guidance, not a building code. Thresholds are in `LayoutRules`.
 - Detection is not perfect: doors and windows are found inconsistently, and a low-resolution bed can be called a sofa. That is why every detection, door and window can be corrected by hand. See "Accuracy (measured)" for the numbers.
 - Where a door or window sits on a side wall is a guess from where it appears in the photo (a photo mostly shows one wall); drag it to the right wall in the editor.

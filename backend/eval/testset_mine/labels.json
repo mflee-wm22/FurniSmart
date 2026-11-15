@@ -1,0 +1,20 @@
+[
+ {"file": "living.jpg", "room_type": "living_room",
+  "present": ["sofa", "coffee table", "tv", "tv stand", "curtain", "window"],
+  "maybe": ["lamp", "potted plant", "bookshelf", "storage", "rug"],
+  "note": "L-shaped sofa, round coffee table, wall TV over a long low TV cabinet, curtains over a window. Wall lights and floating shelves are not scored."},
+ {"file": "bedroom.jpg", "room_type": "bedroom",
+  "present": ["bed", "storage", "chair", "desk", "door"],
+  "maybe": ["window", "side table"],
+  "note": "Bed, sliding wardrobe, black chair at a white desk, open door."},
+ {"file": "study.jpg", "room_type": "study",
+  "present": ["desk", "chair", "bookshelf", "storage", "window", "rug"],
+  "maybe": ["curtain", "door", "side table"],
+  "note": "Long desk under the window (blinds), round armchair, open shelves, tall built-in cupboard, fur rug."},
+ {"file": "empty1.jpg", "room_type": null, "present": ["door"], "maybe": ["window"],
+  "note": "Empty room: glass balcony door on the left, doorway on the right, air conditioner."},
+ {"file": "empty2.jpg", "room_type": null, "present": ["window"], "maybe": ["door"],
+  "note": "Empty room: one large window."},
+ {"file": "empty3.jpg", "room_type": null, "present": ["window"], "maybe": [],
+  "note": "Empty room: one window, a radiator under it."}
+]

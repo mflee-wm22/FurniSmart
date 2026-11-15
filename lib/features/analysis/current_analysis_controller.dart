@@ -165,6 +165,20 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
     ]);
   }
 
+  /// "Yes, that is right": the item stops being unsure. Nothing else changes, so the
+  /// recommendations stay valid.
+  Future<void> confirmFurniture(String furnitureId) async {
+    final current = state;
+    if (current == null) return;
+    await _repo.confirmFurniture(current.analysis.id, furnitureId);
+    final now = state!;
+    state = now.copyWith(
+      analysis: now.analysis.copyWith(detectedFurniture: [
+        for (final f in now.analysis.detectedFurniture) f.id == furnitureId ? f.asConfirmed() : f,
+      ]),
+    );
+  }
+
   /// "This room is empty": drop every piece of furniture, keep doors and windows.
   Future<void> deleteAllFurniture() async {
     final current = state;

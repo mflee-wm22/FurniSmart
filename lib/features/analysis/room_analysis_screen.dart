@@ -18,6 +18,7 @@ import '../../shared/widgets/photo_viewer.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import 'current_analysis_controller.dart';
 import 'detection_editor_screen.dart';
+import 'unsure_check.dart';
 import 'room_type_selector.dart';
 
 /// Room Analysis Module (RSW3 UD1): capture/upload -> analyse -> palette + boxes.
@@ -134,6 +135,7 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
                 ),
               ],
               const SizedBox(height: 8),
+              const UnsureCheckCard(),
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const DetectionEditorScreen()),

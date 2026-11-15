@@ -169,7 +169,7 @@ void main() {
       CurrentAnalysis(analysis: _room('r1', 'Living', saved: true), checks: [_check('a', 'r1', 20, clash: true)]),
     );
     expect(find.text('May clash'), findsOneWidget);
-    expect(find.textContaining('far from every colour'), findsOneWidget);
+    expect(find.textContaining('sits awkwardly with your wall or floor'), findsOneWidget);
     expect(find.text('Closest colour in your room'), findsOneWidget);
   });
 
@@ -193,6 +193,30 @@ void main() {
     expect(find.text('Colours found in this product'), findsOneWidget);
     expect(find.text('70% of the product • 35% match'), findsOneWidget);
     expect(find.text('30% of the product • 80% match'), findsOneWidget);
+  });
+
+  testWidgets('the result says why in words, and what the product does to the whole room', (tester) async {
+    final result = CompatibilityResult(
+      id: 'w',
+      analysisId: 'r1',
+      productImageUrl: 'https://example.invalid/pw.jpg',
+      productColour: _colour,
+      productColours: const [
+        ProductColourScore(
+            hexCode: '#5E8C61', proportionPct: 100, scorePct: 82, matchedRoomHex: '#F0EEE9',
+            reason: 'neutral_room', against: 'wall'),
+      ],
+      roomEffect: const RoomEffect(harmonyBefore: 100, harmonyAfter: 64, mainColoursBefore: 3, mainColoursAfter: 4),
+      matchedRoomHex: '#F0EEE9',
+      compatibilityScorePct: 82,
+      hasColourClash: false,
+      createdAt: DateTime(2026, 11, 17, 10),
+    );
+    await _pump(tester, _FakeRepo(), CurrentAnalysis(analysis: _room('r1', 'Living', saved: true), checks: [result]));
+    expect(find.textContaining('no strong colour'), findsOneWidget);
+    expect(find.text('Your room with it'), findsOneWidget);
+    expect(find.text('Main colours in the room: 3 → 4'), findsOneWidget);
+    expect(find.textContaining('60-30-10'), findsOneWidget);
   });
 
   testWidgets('the product photo in a result can be enlarged', (tester) async {

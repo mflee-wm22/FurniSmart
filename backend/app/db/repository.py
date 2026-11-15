@@ -18,12 +18,13 @@ ANALYSIS_DETAIL_SELECT = (
     "selected_style,room_type,layout_edited,recommendations_stale,"
     "wall_colour,floor_colour,room_length_m,room_width_m,dimensions_estimated,occupied_area_m2,occupancy_pct,high_occupancy,layout,"
     "dominant_colours(rank,hex_code,proportion_pct,hue,saturation_pct,value_pct),"
-    "detected_furniture(id,class_name,bbox_x,bbox_y,bbox_width,bbox_height,confidence_score,user_added),"
+    "detected_furniture(id,class_name,bbox_x,bbox_y,bbox_width,bbox_height,confidence_score,user_added,"
+    "alt_class_name,alt_confidence,confirmed),"
     "colour_recommendations(rule_type,recommended_hex,source_hex,harmony_score,sort_order),"
     "suggestions(kind,scenario,message_code,message_params,furniture_type,size_label,"
     "max_length_m,max_width_m,fits,sort_order),"
     "compatibility_checks(id,analysis_id,product_image_path,product_hex,product_hue,"
-    "product_saturation_pct,product_value_pct,product_colours,matched_room_hex,compatibility_score_pct,"
+    "product_saturation_pct,product_value_pct,product_colours,room_effect,matched_room_hex,compatibility_score_pct,"
     "has_colour_clash,created_at)"
 )
 
@@ -51,6 +52,8 @@ def detection_payload(d: Detection) -> dict[str, Any]:
         "bbox_width": d.bbox_width,
         "bbox_height": d.bbox_height,
         "confidence_score": d.confidence_score,
+        "alt_class_name": d.alt_class_name,
+        "alt_confidence": d.alt_confidence,
     }
 
 
@@ -139,6 +142,14 @@ async def get_furniture_item(db: SupabaseRest, analysis_id: UUID, furniture_id: 
     }, single=True)
 
 
+async def list_furniture(db: SupabaseRest, analysis_id: UUID) -> list[dict[str, Any]]:
+    """Every detected item (and door/window) of one analysis: id and box."""
+    return await db.select("detected_furniture", {
+        "select": "id,class_name,bbox_x,bbox_y,bbox_width,bbox_height",
+        "analysis_id": f"eq.{analysis_id}",
+    })
+
+
 async def all_user_storage_paths(db: SupabaseRest) -> list[str]:
     """Every image the caller owns in the main bucket (for account deletion)."""
     rooms = await db.select("room_analyses", {"select": "image_path"})
@@ -216,8 +227,15 @@ async def relabel_furniture(db: SupabaseRest, analysis_id: UUID, furniture_id: U
                             class_name: str) -> dict[str, Any] | None:
     rows = await db.update("detected_furniture",
                            {"id": f"eq.{furniture_id}", "analysis_id": f"eq.{analysis_id}"},
-                           {"class_name": class_name})
+                           {"class_name": class_name, "confirmed": True})
     return rows[0] if rows else None
+
+
+async def confirm_furniture(db: SupabaseRest, analysis_id: UUID, furniture_id: UUID) -> bool:
+    rows = await db.update("detected_furniture",
+                           {"id": f"eq.{furniture_id}", "analysis_id": f"eq.{analysis_id}"},
+                           {"confirmed": True})
+    return bool(rows)
 
 
 async def delete_furniture(db: SupabaseRest, analysis_id: UUID, furniture_id: UUID) -> bool:

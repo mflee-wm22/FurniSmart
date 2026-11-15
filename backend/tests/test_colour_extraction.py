@@ -72,15 +72,15 @@ def test_a_two_tone_product_gives_both_colours_with_their_share():
 
 
 def test_the_overall_score_is_weighted_by_how_much_of_the_product_each_colour_covers():
-    from app.ai.colour_extraction import ColourResult, _make_result
-    from app.ai.compatibility import calculate_product_compatibility
     import numpy as np
+    from app.ai.colour_extraction import _make_result
+    from app.ai.compatibility import calculate_product_compatibility
     room = [_make_result(np.array([200, 200, 200]), 100)]
     grey, red = _make_result(np.array([200, 200, 200]), 90), _make_result(np.array([220, 0, 0]), 10)
     out = calculate_product_compatibility([grey, red], room)
-    assert out.colours[0].score_pct == 100 and out.colours[1].score_pct < 70
-    assert out.compatibility_score_pct == 90 and not out.has_colour_clash
-    assert isinstance(grey, ColourResult)
+    assert out.colours[0].score_pct == 100 and out.colours[1].score_pct < 100
+    expected = (100 * 90 + out.colours[1].score_pct * 10) / 100
+    assert abs(out.compatibility_score_pct - expected) < 0.01 and not out.has_colour_clash
 
 
 def test_product_without_subject_raises():

@@ -113,3 +113,18 @@ def test_windows_and_doors_are_reported_as_openings_with_a_stricter_bar():
 def test_a_big_window_is_not_vetoed_by_the_wall_behind_it():
     dets = run([(320, 200, 400, 300, WINDOW, 0.6), (320, 200, 402, 300, WALL, 0.4)])
     assert [d.class_name for d in dets] == ["window"]
+
+
+def test_the_runner_up_class_is_reported_with_its_score():
+    out = fake_output([(320, 320, 120, 80, 0, 0.40)])
+    out[0, 4 + CHAIR, 0] = 0.33                     # "chair" nearly as likely as "sofa"
+    out[0, 4 + WINDOW, 0] = 0.39                    # not furniture: never offered as the runner-up
+    d = postprocess(out, 1.0, 0, 0, 640, 640, 0.25, 0.45, class_names=NAMES)[0]
+    assert (d.class_name, d.alt_class_name, d.alt_confidence) == ("sofa", "chair", 0.33)
+
+
+def test_a_class_can_have_a_lower_bar_than_the_default():
+    boxes = [(100, 320, 100, 100, 0, 0.20), (400, 320, 100, 100, 1, 0.20)]
+    out = postprocess(fake_output(boxes), 1.0, 0, 0, 640, 640, 0.25, 0.45, class_names=NAMES,
+                      class_bars={"sofa": 0.15})
+    assert [d.class_name for d in out] == ["sofa"]

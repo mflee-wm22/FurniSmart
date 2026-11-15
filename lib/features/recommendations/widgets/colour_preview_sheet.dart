@@ -62,7 +62,18 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
   Uint8List? _result;
   String? _error;
   bool _busy = false;
-  bool _showOriginal = false;
+
+  /// Where the before/after divider is: 0 = all "after", 1 = all "before".
+  double _split = 0;
+
+  /// Colours the user picked with the custom picker, shown with the others.
+  final _custom = <String>[];
+
+  /// Common furniture colours and materials, offered next to the recommended ones.
+  static const _common = [
+    '#F4F2EE', '#EDE3D1', '#D8C3A5', '#C9C9C7', '#A39E93', '#3C3C3C', '#1E1E1E', '#B58A5B',
+    '#5D4030', '#22324F', '#6B6E3E', '#9CAF88', '#B5603F', '#C99A2E', '#D9A9A0', '#2F6B4F',
+  ];
 
   // Cache so switching back and forth between colours does not hit the server again.
   final _cache = <String, Uint8List>{};
@@ -180,8 +191,21 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
           Wrap(
             spacing: 10,
             runSpacing: 10,
-            children: [for (final hex in widget.colours) _swatch(hex)],
+            children: [
+              for (final hex in [...widget.colours, ..._custom]) _swatch(hex),
+              _customButton(t),
+            ],
           ),
+          const SizedBox(height: 16),
+          Text(t.previewMoreColours, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [for (final hex in _common) _swatch(hex, size: 36)],
+          ),
+          const SizedBox(height: 12),
+          Text(t.previewTip, style: theme.textTheme.bodySmall),
         ],
       ),
     );
@@ -196,7 +220,7 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
 
   Widget _imageArea(AppLocalizations t) {
     final aspect = widget.analysis.imageWidth / widget.analysis.imageHeight;
-    final showResult = _result != null && !_showOriginal;
+    final showResult = _result != null;
     return Column(
       children: [
         TapToZoom(
@@ -214,14 +238,18 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
+                  Image.network(widget.analysis.imageUrl, fit: BoxFit.cover),
                   if (showResult)
-                    Image.memory(
-                      _result!,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                    )
-                  else
-                    Image.network(widget.analysis.imageUrl, fit: BoxFit.cover),
+                    // "After" covers the photo right of the divider; "before" shows on its left.
+                    ClipRect(
+                      clipper: _RightOf(_split),
+                      child: Image.memory(_result!, fit: BoxFit.cover, gaplessPlayback: true),
+                    ),
+                  if (showResult && _split > 0)
+                    Align(
+                      alignment: Alignment(_split * 2 - 1, 0),
+                      child: Container(width: 2, color: Colors.white),
+                    ),
                   if (_busy)
                     ColoredBox(
                       color: Colors.black38,
@@ -254,22 +282,57 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
-        if (_result != null) ...[
-          const SizedBox(height: 8),
-          SegmentedButton<bool>(
-            segments: [
-              ButtonSegment(value: true, label: Text(t.previewOriginal)),
-              ButtonSegment(value: false, label: Text(t.previewResult)),
-            ],
-            selected: {_showOriginal},
-            onSelectionChanged: (s) => setState(() => _showOriginal = s.first),
+        if (_result != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(children: [
+              Text(t.previewAfter, style: Theme.of(context).textTheme.labelSmall),
+              Expanded(
+                child: Slider(
+                  value: _split,
+                  semanticFormatterCallback: (_) => t.previewCompare,
+                  onChanged: (v) => setState(() => _split = v),
+                ),
+              ),
+              Text(t.previewBefore, style: Theme.of(context).textTheme.labelSmall),
+            ]),
           ),
-        ],
       ],
     );
   }
 
-  Widget _swatch(String hex) {
+  Widget _customButton(AppLocalizations t) {
+    return Tooltip(
+      message: t.previewCustom,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: () async {
+          final hex = await showCustomColourPicker(context, initial: _hex);
+          if (hex == null || !mounted) return;
+          setState(() {
+            if (!widget.colours.contains(hex) && !_custom.contains(hex)) _custom.add(hex);
+            _hex = hex;
+            _split = 0;
+          });
+          _render();
+        },
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+            gradient: const SweepGradient(colors: [
+              Colors.red, Colors.yellow, Colors.green, Colors.cyan, Colors.blue, Colors.purple, Colors.red,
+            ]),
+          ),
+          child: const Icon(Icons.add, color: Colors.white),
+        ),
+      ),
+    );
+  }
+
+  Widget _swatch(String hex, {double size = 44}) {
     final selected = _hex == hex;
     final colour = colorFromHex(hex);
     return Semantics(
@@ -281,13 +344,13 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
         onTap: () {
           setState(() {
             _hex = hex;
-            _showOriginal = false;
+            _split = 0;
           });
           _render();
         },
         child: Container(
-          width: 44,
-          height: 44,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             color: colour,
             shape: BoxShape.circle,
@@ -303,4 +366,52 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
       ),
     );
   }
+}
+
+/// Clips to the part right of [fraction] of the width.
+class _RightOf extends CustomClipper<Rect> {
+  const _RightOf(this.fraction);
+  final double fraction;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(size.width * fraction, 0, size.width, size.height);
+
+  @override
+  bool shouldReclip(_RightOf oldClipper) => oldClipper.fraction != fraction;
+}
+
+/// Any colour: hue, strength and brightness sliders with a live preview. Returns "#RRGGBB".
+Future<String?> showCustomColourPicker(BuildContext context, {String? initial}) {
+  var hsv = HSVColor.fromColor(initial == null ? const Color(0xFF8A9A7B) : colorFromHex(initial));
+  return showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
+      final t = ctx.l10n;
+      final colour = hsv.toColor();
+      Widget slider(String label, double value, double max, ValueChanged<double> onChanged) => Row(children: [
+            SizedBox(width: 88, child: Text(label)),
+            Expanded(child: Slider(value: value, max: max, onChanged: (v) => setSheet(() => onChanged(v)))),
+          ]);
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(t.previewCustom, style: Theme.of(ctx).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Container(
+              height: 56,
+              decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(12)),
+              alignment: Alignment.center,
+              child: Text(hexFromColor(colour), style: TextStyle(color: onColour(colour))),
+            ),
+            slider(t.previewHue, hsv.hue, 360, (v) => hsv = hsv.withHue(v)),
+            slider(t.previewSaturation, hsv.saturation, 1, (v) => hsv = hsv.withSaturation(v)),
+            slider(t.previewBrightness, hsv.value, 1, (v) => hsv = hsv.withValue(v)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, hexFromColor(colour)), child: Text(t.previewUse)),
+          ]),
+        ),
+      );
+    }),
+  );
 }

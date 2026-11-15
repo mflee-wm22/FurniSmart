@@ -11,3 +11,10 @@ Color colorFromHex(String hex) {
 /// Black or white text, whichever is readable on [background].
 Color onColour(Color background) =>
     background.computeLuminance() > 0.45 ? Colors.black87 : Colors.white;
+
+/// "#RRGGBB" for [colour] (the format the backend expects).
+String hexFromColor(Color colour) {
+  int c(double v) => (v * 255).round().clamp(0, 255);
+  final digits = [c(colour.r), c(colour.g), c(colour.b)].map((v) => v.toRadixString(16).padLeft(2, '0')).join();
+  return '#${digits.toUpperCase()}';
+}

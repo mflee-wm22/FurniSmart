@@ -90,3 +90,7 @@ lib/l10n/gen/
 backend/eval/cache/
 backend/eval/testset/images/
 backend/eval/testset/predictions.json
+backend/eval/testset_oi/images/
+backend/eval/testset_oi/predictions.json
+backend/eval/testset_mine/images/
+backend/eval/testset_mine/predictions.json

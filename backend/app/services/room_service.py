@@ -11,6 +11,7 @@ from fastapi import UploadFile
 from PIL import Image
 
 from app.ai import colour_extraction, colour_harmony, recolour, space_planning, styles
+from app.ai.scene_rules import apply_scene_rules
 from app.ai.furniture_classes import FURNITURE, OPENINGS, RECOLORABLE
 from app.ai.furniture_detection import FurnitureDetector
 from app.ai.image_utils import decode_image
@@ -53,6 +54,7 @@ async def analyse_room(
             asyncio.to_thread(colour_extraction.extract_dominant_colours, decoded.image),
             asyncio.to_thread(detector.detect, decoded.image),
         )
+        detections = apply_scene_rules(detections)
         if empty_room:
             # The user says the room is empty: keep doors and windows, drop any furniture claim.
             detections = [d for d in detections if d.class_name in OPENINGS]
@@ -171,10 +173,12 @@ async def recolour_preview(
     photo = await db.download(item["room_analyses"]["image_path"])
     box = recolour.Box(float(item["bbox_x"]), float(item["bbox_y"]),
                        float(item["bbox_width"]), float(item["bbox_height"]))
+    others = [recolour.Box(float(o["bbox_x"]), float(o["bbox_y"]), float(o["bbox_width"]), float(o["bbox_height"]))
+              for o in await repository.list_furniture(db, analysis_id) if o["id"] != str(furniture_id)]
 
     def work() -> bytes:
         with Image.open(io.BytesIO(photo)) as img:
-            out = recolour.recolour_item(img.convert("RGB"), box, target_hex.upper())
+            out = recolour.recolour_item(img.convert("RGB"), box, target_hex.upper(), others)
         buf = io.BytesIO()
         out.save(buf, format="JPEG", quality=85)
         return buf.getvalue()

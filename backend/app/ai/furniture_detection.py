@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from app.ai.furniture_classes import CLASS_NAMES, IGNORED, OPENINGS, SURFACE
+from app.ai.furniture_classes import CLASS_NAMES, FURNITURE, IGNORED, OPENINGS, SURFACE
 from app.core.errors import AppError, ErrorCode
 
 logger = logging.getLogger(__name__)
@@ -41,11 +41,12 @@ CONTAINED_RATIO = 0.8    # step 5: share of the smaller box inside the bigger on
 CROSS_CLASS_IOU = 0.7    # step 6
 MAX_DETECTIONS = 30
 SURFACE_MIN_CONFIDENCE = 0.2   # surfaces only exist to veto look-alike furniture boxes
-OPENING_MIN_CONFIDENCE = 0.3   # doors and windows are drawn on the plan: be stricter than for furniture
+ALT_MIN_CONFIDENCE = 0.10      # a runner-up class below this is not worth mentioning
 SURFACE_VETO_IOU = 0.6         # a furniture box this close to a floor/wall/ceiling box is the surface
-# Stricter bars for classes the model over-reports. Measured with eval/evaluate.py on 57 real
-# photos: "tv" fired 15 times wrongly at 0.25 and F1 peaked at 0.40 (0.73 -> 0.79).
-CLASS_MIN_CONFIDENCE: dict[str, float] = {"tv": 0.40}
+# Per-class confidence bars (classes not listed use the detector's default, 0.25).
+# Chosen with `python eval/evaluate.py tune`: best F1 on the tuning photos (COCO + Open Images
+# validation), then checked on photos the tuning never saw (Open Images test). See eval/REPORT.md.
+CLASS_MIN_CONFIDENCE: dict[str, float] = {"tv": 0.40, "window": 0.30, "door": 0.30, "bookshelf": 0.20}
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,10 @@ class Detection:
     bbox_width: float
     bbox_height: float
     confidence_score: float
+    # The runner-up: the most likely OTHER furniture class for the same box. When it is close
+    # to the winner, the app asks the user which one it is (e.g. armchair or sofa?).
+    alt_class_name: str | None = None
+    alt_confidence: float | None = None
 
 
 class FurnitureDetector:
@@ -182,14 +187,22 @@ def postprocess(
     class_scores = preds[:, 4:]
     prompt_ids = np.argmax(class_scores, axis=1)
     confidences = class_scores[np.arange(len(prompt_ids)), prompt_ids]
-    all_names = np.array(class_names)[prompt_ids]
+    prompt_names = np.array(class_names)
+    all_names = prompt_names[prompt_ids]
 
-    # Step 3: confidence, with a stricter bar for openings and a lower one for surfaces.
+    # Runner-up furniture class of each box (a different app class than the winner).
+    other = np.where(np.isin(prompt_names, list(FURNITURE))[None, :]
+                     & (prompt_names[None, :] != all_names[:, None]), class_scores, -1.0)
+    alt_ids = np.argmax(other, axis=1)
+    alt_scores = other[np.arange(len(alt_ids)), alt_ids]
+    alt_names = prompt_names[alt_ids]
+
+    # Step 3: confidence, with each class's own bar (higher or lower than the default) and a
+    # low one for surfaces, which only veto look-alike furniture.
     minimum = np.full(len(confidences), conf_threshold, dtype=np.float64)
     minimum[all_names == SURFACE] = min(SURFACE_MIN_CONFIDENCE, conf_threshold)
-    minimum[np.isin(all_names, list(OPENINGS))] = max(conf_threshold, OPENING_MIN_CONFIDENCE)
     for name, bar in class_bars.items():
-        minimum[all_names == name] = max(conf_threshold, bar)
+        minimum[all_names == name] = bar
     mask = (confidences >= minimum) & (all_names != IGNORED)
     if not mask.any():
         return []                            # empty room
@@ -197,6 +210,7 @@ def postprocess(
     boxes_cxcywh = preds[mask, :4]
     confidences = confidences[mask]
     names = all_names[mask]
+    alt_names, alt_scores = alt_names[mask], alt_scores[mask]
 
     # Back to original-image pixel coordinates.
     xy1 = (boxes_cxcywh[:, :2] - boxes_cxcywh[:, 2:] / 2 - [pad_x, pad_y]) / scale
@@ -206,6 +220,7 @@ def postprocess(
     boxes[:, [1, 3]] = boxes[:, [1, 3]].clip(0, orig_h)
     valid = (boxes[:, 2] - boxes[:, 0] >= 1) & (boxes[:, 3] - boxes[:, 1] >= 1)
     boxes, confidences, names = boxes[valid], confidences[valid], names[valid]
+    alt_names, alt_scores = alt_names[valid], alt_scores[valid]
     if not len(names):
         return []
 
@@ -239,6 +254,8 @@ def postprocess(
             bbox_width=round(float(boxes[i, 2] - boxes[i, 0]), 1),
             bbox_height=round(float(boxes[i, 3] - boxes[i, 1]), 1),
             confidence_score=round(float(confidences[i]), 3),
+            alt_class_name=str(alt_names[i]) if alt_scores[i] >= ALT_MIN_CONFIDENCE else None,
+            alt_confidence=round(float(alt_scores[i]), 3) if alt_scores[i] >= ALT_MIN_CONFIDENCE else None,
         )
         for i in final
     ]
