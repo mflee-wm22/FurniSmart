@@ -23,7 +23,7 @@ ANALYSIS_DETAIL_SELECT = (
     "suggestions(kind,scenario,message_code,message_params,furniture_type,size_label,"
     "max_length_m,max_width_m,fits,sort_order),"
     "compatibility_checks(id,analysis_id,product_image_path,product_hex,product_hue,"
-    "product_saturation_pct,product_value_pct,matched_room_hex,compatibility_score_pct,"
+    "product_saturation_pct,product_value_pct,product_colours,matched_room_hex,compatibility_score_pct,"
     "has_colour_clash,created_at)"
 )
 

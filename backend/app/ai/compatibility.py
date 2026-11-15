@@ -29,6 +29,39 @@ def colour_distance(a: ColourResult, b: ColourResult) -> float:
     return math.sqrt((d_h / 180) ** 2 + d_s ** 2 + d_v ** 2)
 
 
+@dataclass(frozen=True)
+class ProductColourMatch:
+    hex_code: str
+    proportion_pct: float
+    score_pct: float
+    matched_room_hex: str
+
+
+@dataclass(frozen=True)
+class ProductCompatibility:
+    """A product with several colours: each is scored on its own, and the overall
+    score is the average weighted by how much of the product each colour covers."""
+    compatibility_score_pct: float
+    has_colour_clash: bool
+    matched_room_hex: str          # room colour that matches the product's main colour
+    colours: list[ProductColourMatch]
+
+
+def calculate_product_compatibility(
+    products: list[ColourResult], room_colours: list[ColourResult], clash_threshold: float = 50.0
+) -> ProductCompatibility:
+    if not products:
+        raise ValueError("products must not be empty")
+    matches = []
+    for p in products:
+        single = calculate_compatibility(p, room_colours, clash_threshold)
+        matches.append(ProductColourMatch(p.hex_code, p.proportion_pct,
+                                          single.compatibility_score_pct, single.matched_room_hex))
+    total = sum(m.proportion_pct for m in matches) or 1.0
+    score = round(sum(m.score_pct * m.proportion_pct for m in matches) / total, 2)
+    return ProductCompatibility(score, score < clash_threshold, matches[0].matched_room_hex, matches)
+
+
 def calculate_compatibility(
     product: ColourResult, room_colours: list[ColourResult], clash_threshold: float = 50.0
 ) -> CompatibilityResult:

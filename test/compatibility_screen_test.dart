@@ -173,6 +173,36 @@ void main() {
     expect(find.text('Closest colour in your room'), findsOneWidget);
   });
 
+  testWidgets('a product with several colours lists each one with its share and match', (tester) async {
+    const two = [
+      ProductColourScore(hexCode: '#961E1E', proportionPct: 70, scorePct: 35, matchedRoomHex: '#AABBCC'),
+      ProductColourScore(hexCode: '#1E3CA0', proportionPct: 30, scorePct: 80, matchedRoomHex: '#AABBCC'),
+    ];
+    final multi = CompatibilityResult(
+      id: 'm',
+      analysisId: 'r1',
+      productImageUrl: 'https://example.invalid/pm.jpg',
+      productColour: _colour,
+      productColours: two,
+      matchedRoomHex: '#AABBCC',
+      compatibilityScorePct: 49,
+      hasColourClash: true,
+      createdAt: DateTime(2026, 11, 17, 10),
+    );
+    await _pump(tester, _FakeRepo(), CurrentAnalysis(analysis: _room('r1', 'Living', saved: true), checks: [multi]));
+    expect(find.text('Colours found in this product'), findsOneWidget);
+    expect(find.text('70% of the product • 35% match'), findsOneWidget);
+    expect(find.text('30% of the product • 80% match'), findsOneWidget);
+  });
+
+  testWidgets('the product photo in a result can be enlarged', (tester) async {
+    await _pump(tester, _FakeRepo(),
+        CurrentAnalysis(analysis: _room('r1', 'Living', saved: true), checks: [_check('a', 'r1', 70)]));
+    await tester.tap(find.byIcon(Icons.zoom_out_map).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+  });
+
   testWidgets('with no working room, a saved room can still be picked', (tester) async {
     await _pump(tester, _FakeRepo(), null);
     expect(find.text('Change room'), findsOneWidget);

@@ -8,8 +8,8 @@ from app.ai.furniture_detection import Detection
 from app.ai.room_type import infer_room_type
 from app.schemas import (
     ArrangementSuggestion, ColourRecommendation, CompatibilityResponse, DetectedFurniture,
-    DominantColour, LayoutPlan, Message, RecommendationResponse, RoomAnalysisResponse,
-    SizeSuggestion, SpaceSummary,
+    DominantColour, LayoutPlan, Message, ProductColourScore, RecommendationResponse,
+    RoomAnalysisResponse, SizeSuggestion, SpaceSummary,
 )
 
 # Records saved before v1.1 may use COCO names that YOLO-World does not
@@ -160,6 +160,7 @@ def compatibility_schema(row: dict[str, Any], image_url: str) -> CompatibilityRe
             saturation_pct=float(row["product_saturation_pct"]),
             value_pct=float(row["product_value_pct"]),
         ),
+        product_colours=[ProductColourScore(**c) for c in row.get("product_colours") or []],
         matched_room_hex=row["matched_room_hex"],
         compatibility_score_pct=float(row["compatibility_score_pct"]),
         has_colour_clash=row["has_colour_clash"],

@@ -1,8 +1,8 @@
 """Algorithm 1: Dominant Colour Extraction with K-Means (RSW3 Section 4.5.1, FR2).
 
 Room photos  -> `extract_dominant_colours`  returns 3-5 colours.
-Product shots -> `extract_product_colour`   returns the single main colour of the
-                 product after removing the plain screenshot/photo background.
+Product shots -> `extract_product_colours`  returns the product's 1-3 main colours
+                 after removing the plain screenshot/photo background.
 """
 
 import colorsys
@@ -88,14 +88,15 @@ def _kmeans(pixels: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray]:
     return model.cluster_centers_, counts
 
 
-def _merge_similar(centres: np.ndarray, counts: np.ndarray) -> tuple[list[np.ndarray], list[float]]:
+def _merge_similar(centres: np.ndarray, counts: np.ndarray,
+                   distance: float = MERGE_DISTANCE) -> tuple[list[np.ndarray], list[float]]:
     """Merge centroids that are visually the same colour (weighted by pixel count)."""
     merged_c: list[np.ndarray] = []
     merged_n: list[float] = []
     for idx in np.argsort(-counts):
         c, n = centres[idx], float(counts[idx])
         for j, existing in enumerate(merged_c):
-            if np.linalg.norm(existing - c) < MERGE_DISTANCE:
+            if np.linalg.norm(existing - c) < distance:
                 total = merged_n[j] + n
                 merged_c[j] = (existing * merged_n[j] + c * n) / total
                 merged_n[j] = total
@@ -148,7 +149,18 @@ def _border_colour(arr: np.ndarray) -> tuple[np.ndarray, float]:
     return median, uniform_ratio
 
 
+PRODUCT_MERGE_DISTANCE = 55.0   # looser than for rooms: shading on one fabric is not a second colour
+PRODUCT_MIN_SHARE_PCT = 10.0    # a colour covering less of the product than this is trim, not a colour
+PRODUCT_MAX_COLOURS = 3
+
+
 def extract_product_colour(image: Image.Image) -> ColourResult:
+    return extract_product_colours(image)[0]
+
+
+def extract_product_colours(image: Image.Image) -> list[ColourResult]:
+    """The product's main colours, largest first (1 to 3). A plain sofa gives one;
+    a two-tone wardrobe or a striped chair gives two or three."""
     small = image.copy()
     small.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
     arr = np.asarray(small, dtype=np.float32)
@@ -168,9 +180,14 @@ def extract_product_colour(image: Image.Image) -> ColourResult:
     if len(foreground) < MIN_FOREGROUND_RATIO * len(pixels) or len(foreground) < 50:
         raise AppError(ErrorCode.PRODUCT_NOT_DETECTED, 422)
 
-    centres, counts = _kmeans(foreground, 3)
-    best = int(np.argmax(counts))
-    return _make_result(centres[best], counts[best] / counts.sum() * 100)
+    centres, counts = _kmeans(foreground, 5)
+    merged_c, merged_n = _merge_similar(centres, counts, PRODUCT_MERGE_DISTANCE)
+    total = sum(merged_n)
+    ranked = sorted(zip(merged_c, merged_n), key=lambda item: item[1], reverse=True)
+    kept = [item for i, item in enumerate(ranked)
+            if i == 0 or item[1] / total * 100 >= PRODUCT_MIN_SHARE_PCT][:PRODUCT_MAX_COLOURS]
+    kept_total = sum(n for _, n in kept)
+    return [_make_result(c, n / kept_total * 100) for c, n in kept]
 
 
 # --------------------------------------------------------------------------

@@ -15,7 +15,9 @@ import '../../data/models/history.dart';
 import '../../data/models/room_analysis.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/widgets/colour_palette.dart';
+import '../../shared/widgets/detection_overlay.dart';
 import '../../shared/widgets/feedback.dart';
+import '../../shared/widgets/photo_viewer.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import '../analysis/current_analysis_controller.dart';
 import '../history/history_controller.dart';
@@ -195,7 +197,11 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
             if (_product != null) ...[
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.memory(_product!.bytes, height: 240, fit: BoxFit.contain),
+                child: TapToZoom(
+                  onOpen: () => showPhotoViewer(context,
+                      title: t.compProduct, builder: (_, _) => Image.memory(_product!.bytes, fit: BoxFit.contain)),
+                  child: Image.memory(_product!.bytes, height: 240, width: double.infinity, fit: BoxFit.contain),
+                ),
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
@@ -283,10 +289,18 @@ class _RoomCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(a.imageUrl, width: 56, height: 56, fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox(width: 56, height: 56, child: Icon(Icons.image))),
+              GestureDetector(
+                onTap: () => showPhotoViewer(
+                  context,
+                  title: a.title,
+                  hasBoxes: !a.isEmptyRoom,
+                  builder: (_, show) => DetectionOverlay(analysis: a, showBoxes: show, rounded: false),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.network(a.imageUrl, width: 56, height: 56, fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox(width: 56, height: 56, child: Icon(Icons.image))),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -366,6 +380,33 @@ class _RoomPicker extends ConsumerWidget {
   }
 }
 
+/// A network photo that opens the full-screen pinch-to-zoom viewer when tapped.
+class _ZoomablePhoto extends StatelessWidget {
+  const _ZoomablePhoto({required this.url, required this.title, this.height});
+  final String url;
+  final String title;
+  final double? height;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: TapToZoom(
+        onOpen: () => showPhotoViewer(context,
+            title: title,
+            builder: (_, _) => Image.network(url,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Icon(Icons.broken_image, color: Colors.white54, size: 64))),
+        child: Image.network(url,
+            height: height,
+            width: double.infinity,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => SizedBox(height: height, child: const Icon(Icons.image))),
+      ),
+    );
+  }
+}
+
 /// "View Compatibility Score (Percentage)": a plain-language verdict, the score,
 /// and the two colours that were compared.
 class CompatibilityReport extends StatelessWidget {
@@ -395,6 +436,10 @@ class CompatibilityReport extends StatelessWidget {
             ]),
             const SizedBox(height: 4),
             Align(alignment: Alignment.centerLeft, child: Text(hint, style: theme.textTheme.bodyMedium)),
+            if (result.productImageUrl.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _ZoomablePhoto(url: result.productImageUrl, title: t.compProduct, height: 180),
+            ],
             const SizedBox(height: 16),
             SizedBox(
               width: 120,
@@ -408,22 +453,44 @@ class CompatibilityReport extends StatelessWidget {
             const SizedBox(height: 8),
             Text(t.compScoreLabel, style: theme.textTheme.titleSmall),
             const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                Column(children: [
-                  Text(t.compProduct),
-                  const SizedBox(height: 4),
-                  ColourChip(hex: result.productColour.hexCode),
-                ]),
-                const Icon(Icons.compare_arrows),
-                Column(children: [
-                  Text(t.compYourRoomColour, textAlign: TextAlign.center),
-                  const SizedBox(height: 4),
-                  ColourChip(hex: result.matchedRoomHex),
-                ]),
-              ],
-            ),
+            if (result.productColours.length > 1) ...[
+              Align(alignment: Alignment.centerLeft, child: Text(t.compProductColours, style: theme.textTheme.titleSmall)),
+              const SizedBox(height: 4),
+              Align(alignment: Alignment.centerLeft, child: Text(t.compMultiHint, style: theme.textTheme.bodySmall)),
+              const SizedBox(height: 8),
+              for (final c in result.productColours)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(children: [
+                    ColourChip(hex: c.hexCode, size: 44),
+                    const Icon(Icons.compare_arrows),
+                    ColourChip(hex: c.matchedRoomHex, size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        t.compColourLine(c.proportionPct.round().toString(), c.scorePct.round().toString()),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                  ]),
+                ),
+            ] else
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Column(children: [
+                    Text(t.compProduct),
+                    const SizedBox(height: 4),
+                    ColourChip(hex: result.productColour.hexCode),
+                  ]),
+                  const Icon(Icons.compare_arrows),
+                  Column(children: [
+                    Text(t.compYourRoomColour, textAlign: TextAlign.center),
+                    const SizedBox(height: 4),
+                    ColourChip(hex: result.matchedRoomHex),
+                  ]),
+                ],
+              ),
           ],
         ),
       ),

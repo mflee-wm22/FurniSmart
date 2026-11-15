@@ -443,5 +443,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "compProductColours": "Warna yang ditemui pada produk ini",
+  "compMultiHint": "Produk ini mempunyai lebih daripada satu warna. Setiap warna disemak dengan bilik anda, dan skor ialah purata mengikut keluasan setiap warna pada produk.",
+  "compColourLine": "{share}% daripada produk • {score}% padanan"
 }

@@ -9,7 +9,9 @@ import '../../core/providers.dart';
 import '../../core/utils/colour_utils.dart';
 import '../../data/models/history.dart';
 import '../../l10n/l10n.dart';
+import '../../shared/widgets/detection_overlay.dart';
 import '../../shared/widgets/feedback.dart';
+import '../../shared/widgets/photo_viewer.dart';
 import '../analysis/current_analysis_controller.dart';
 import 'history_controller.dart';
 
@@ -88,6 +90,26 @@ class _HistoryTileState extends ConsumerState<_HistoryTile> {
     }
   }
 
+  /// Opens the photo full screen (pinch to zoom, boxes can be hidden) without
+  /// leaving History.
+  Future<void> _viewPhoto() async {
+    setState(() => _opening = true);
+    try {
+      final detail = await ref.read(furniSmartRepositoryProvider).analysisDetail(widget.item.id);
+      if (!mounted) return;
+      await showPhotoViewer(
+        context,
+        title: detail.analysis.title,
+        hasBoxes: !detail.analysis.isEmptyRoom,
+        builder: (_, show) => DetectionOverlay(analysis: detail.analysis, showBoxes: show, rounded: false),
+      );
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
   Future<void> _delete() async {
     final t = context.l10n;
     final ok = await confirmDialog(context, title: t.historyDeleteTitle, message: t.historyDeleteMessage(widget.item.title));
@@ -122,8 +144,23 @@ class _HistoryTileState extends ConsumerState<_HistoryTile> {
             SizedBox(
               width: 96,
               height: 96,
-              child: Image.network(item.imageUrl, fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black12, child: Icon(Icons.image))),
+              child: Stack(fit: StackFit.expand, children: [
+                Image.network(item.imageUrl, fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black12, child: Icon(Icons.image))),
+                // Tapping the photo enlarges it; tapping anywhere else opens the record.
+                Positioned(
+                  right: 4,
+                  bottom: 4,
+                  child: Tooltip(
+                    message: t.zoomTooltip,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                      child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.zoom_out_map, size: 14, color: Colors.white)),
+                    ),
+                  ),
+                ),
+                Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _opening ? null : _viewPhoto)),
+              ]),
             ),
             Expanded(
               child: Padding(

@@ -443,5 +443,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "compProductColours": "产品里找到的颜色",
+  "compMultiHint": "这件产品不止一种颜色。每种颜色都会和你的房间比对，总分按各颜色在产品上所占的比例平均。",
+  "compColourLine": "占产品 {share}% • 匹配 {score}%"
 }

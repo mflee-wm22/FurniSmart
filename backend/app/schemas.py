@@ -217,11 +217,19 @@ class RecolourRequest(BaseModel):
 
 # --- Compatibility (UD3) ----------------------------------------------------
 
+class ProductColourScore(BaseModel):
+    hex_code: str
+    proportion_pct: float
+    score_pct: float
+    matched_room_hex: str
+
+
 class CompatibilityResponse(BaseModel):
     id: str
     analysis_id: str
     product_image_url: str
     product_colour: DominantColour
+    product_colours: list[ProductColourScore] = []
     matched_room_hex: str
     compatibility_score_pct: float
     has_colour_clash: bool

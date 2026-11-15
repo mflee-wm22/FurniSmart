@@ -766,5 +766,18 @@
         "type": "String"
       }
     }
+  },
+  "compProductColours": "Colours found in this product",
+  "compMultiHint": "This product has more than one colour. Each is checked against your room, and the score averages them by how much of the product each one covers.",
+  "compColourLine": "{share}% of the product • {score}% match",
+  "@compColourLine": {
+    "placeholders": {
+      "share": {
+        "type": "String"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
   }
 }

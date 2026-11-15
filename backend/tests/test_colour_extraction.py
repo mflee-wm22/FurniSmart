@@ -52,6 +52,37 @@ def test_product_colour_ignores_white_background():
     assert product.hex_code == "#961E1E"
 
 
+def test_a_plain_product_with_shading_is_one_colour():
+    import numpy as np
+    from app.ai.colour_extraction import extract_product_colours
+    arr = np.full((200, 200, 3), 255, dtype=np.uint8)
+    for x in range(50, 150):                      # a sofa that is darker towards the right
+        arr[50:150, x] = (190 - (x - 50) // 3, 40, 40)
+    assert len(extract_product_colours(Image.fromarray(arr))) == 1
+
+
+def test_a_two_tone_product_gives_both_colours_with_their_share():
+    from app.ai.colour_extraction import extract_product_colours
+    img = Image.new("RGB", (200, 200), (255, 255, 255))
+    img.paste((150, 30, 30), (50, 50, 130, 150))    # 80 wide: red
+    img.paste((30, 60, 160), (130, 50, 150, 150))   # 20 wide: blue
+    colours = extract_product_colours(img)
+    assert [c.hex_code for c in colours] == ["#961E1E", "#1E3CA0"]
+    assert round(colours[0].proportion_pct) == 80
+
+
+def test_the_overall_score_is_weighted_by_how_much_of_the_product_each_colour_covers():
+    from app.ai.colour_extraction import ColourResult, _make_result
+    from app.ai.compatibility import calculate_product_compatibility
+    import numpy as np
+    room = [_make_result(np.array([200, 200, 200]), 100)]
+    grey, red = _make_result(np.array([200, 200, 200]), 90), _make_result(np.array([220, 0, 0]), 10)
+    out = calculate_product_compatibility([grey, red], room)
+    assert out.colours[0].score_pct == 100 and out.colours[1].score_pct < 70
+    assert out.compatibility_score_pct == 90 and not out.has_colour_clash
+    assert isinstance(grey, ColourResult)
+
+
 def test_product_without_subject_raises():
     with pytest.raises(AppError) as err:
         extract_product_colour(Image.new("RGB", (200, 200), (255, 255, 255)))

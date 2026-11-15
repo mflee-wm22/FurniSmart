@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import UploadFile
 
 from app.ai import colour_extraction
-from app.ai.compatibility import calculate_compatibility
+from app.ai.compatibility import calculate_product_compatibility
 from app.ai.image_utils import decode_image
 from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode
@@ -39,9 +39,10 @@ async def check_compatibility(
 
     async with ai_slots:
         decoded = await asyncio.to_thread(decode_image, data, settings.max_upload_bytes)
-        product = await asyncio.to_thread(colour_extraction.extract_product_colour, decoded.image)
+        products = await asyncio.to_thread(colour_extraction.extract_product_colours, decoded.image)
 
-    result = calculate_compatibility(product, room_colours, settings.colour_clash_threshold)
+    product = products[0]
+    result = calculate_product_compatibility(products, room_colours, settings.colour_clash_threshold)
 
     path = f"{user.id}/products/{uuid4()}.jpg"
     await db.upload(path, decoded.jpeg_bytes)
@@ -54,6 +55,11 @@ async def check_compatibility(
             "product_hue": product.hue,
             "product_saturation_pct": product.saturation_pct,
             "product_value_pct": product.value_pct,
+            "product_colours": [
+                {"hex_code": m.hex_code, "proportion_pct": m.proportion_pct,
+                 "score_pct": m.score_pct, "matched_room_hex": m.matched_room_hex}
+                for m in result.colours
+            ],
             "matched_room_hex": result.matched_room_hex,
             "compatibility_score_pct": result.compatibility_score_pct,
             "has_colour_clash": result.has_colour_clash,
