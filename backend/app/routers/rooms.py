@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, File, Form, Response, UploadFile
 
 from app.core.security import CurrentUserDep
-from app.deps import AiSlotsDep, DbDep, DetectorDep, SettingsDep
+from app.deps import AiSlotsDep, DbDep, DetectorDep, SegmenterDep, SettingsDep
 from app.schemas import (
     RecolourRequest, RecommendationRequest, RecommendationResponse, RoomAnalysisResponse,
     StyleKey, StyleOverview, StyleRecommendation,
@@ -51,11 +51,12 @@ async def recommendations(
 
 @router.post("/{analysis_id}/recolour", response_class=Response,
              responses={200: {"content": {"image/jpeg": {}}}})
-async def recolour(analysis_id: UUID, body: RecolourRequest, db: DbDep, ai_slots: AiSlotsDep) -> Response:
+async def recolour(analysis_id: UUID, body: RecolourRequest, db: DbDep, ai_slots: AiSlotsDep,
+                   segmenter: SegmenterDep) -> Response:
     """Preview: the room photo with one detected item repainted in `target_hex`."""
     jpeg = await room_service.recolour_preview(
         analysis_id=analysis_id, furniture_id=body.furniture_id, target_hex=body.target_hex,
-        db=db, ai_slots=ai_slots,
+        db=db, ai_slots=ai_slots, segmenter=segmenter,
     )
     return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=300"})
 

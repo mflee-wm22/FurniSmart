@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # 0.25 suits YOLO-World: its scores are lower than COCO YOLOv8 for the same object.
     yolo_confidence_threshold: float = Field(default=0.25, ge=0.05, le=0.95)
     yolo_iou_threshold: float = Field(default=0.45, ge=0.1, le=0.9)
+    # MobileSAM for the colour preview cut-out (GrabCut is used when these files are missing).
+    sam_encoder_path: str = "models/mobile_sam_image_encoder.onnx"
+    sam_decoder_path: str = "models/sam_mask_decoder_single.onnx"
     colour_clash_threshold: float = Field(default=50.0, ge=0, le=100)
     high_occupancy_threshold: float = Field(default=60.0, ge=10, le=100)
 

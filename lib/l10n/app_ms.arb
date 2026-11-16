@@ -88,6 +88,7 @@
   "layoutSuggested": "Dicadangkan",
   "layoutBackWall": "Dinding dalam foto anda",
   "layoutCamera": "Tempat anda mengambil foto",
+  "layoutPieceInfo": "{name}: {length} × {depth} m, {gap} m dari dinding terdekat",
   "layoutNote": "Kedudukan adalah anggaran: satu foto tidak mempunyai maklumat kedalaman.",
   "layoutLegacy": "Rekod ini disimpan sebelum pelan susun atur wujud. Ketik Jana semula untuk menciptanya.",
   "spaceTitle": "Ruang",

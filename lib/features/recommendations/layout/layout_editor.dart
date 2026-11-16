@@ -580,11 +580,27 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
         const SizedBox(height: 8),
         _toolbar(t, selected, selectedOpening),
         const SizedBox(height: 8),
-        Text(t.layoutBackWall, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
+        Text('${t.layoutBackWall} · ${_metres(_length)} m',
+            textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
         const SizedBox(height: 4),
-        _canvas(),
+        Row(
+          children: [
+            RotatedBox(
+              quarterTurns: 3,
+              child: Text('${_metres(_width)} m', style: Theme.of(context).textTheme.labelSmall),
+            ),
+            const SizedBox(width: 4),
+            Expanded(child: _canvas()),
+          ],
+        ),
         const SizedBox(height: 4),
         Text(t.layoutCamera, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
+        if (selected != null) ...[
+          const SizedBox(height: 4),
+          Text(_pieceInfo(t, selected),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600)),
+        ],
         const SizedBox(height: 8),
         PlanLegend(showOpenings: _openings.isNotEmpty),
         if (widget.colours.isNotEmpty) ...[
@@ -609,6 +625,16 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
         ),
       ],
     );
+  }
+
+  static String _metres(double m) => m.toStringAsFixed(m == m.roundToDouble() ? 1 : 2);
+
+  /// "Sofa: 2.10 × 0.90 m, 0.00 m from the nearest wall" for the selected piece.
+  String _pieceInfo(AppLocalizations t, int i) {
+    final b = Box.of(_items[i]);
+    final gap = [b.x, b.y, _length - b.x2, _width - b.y2].reduce(math.min).clamp(0.0, double.infinity);
+    return t.layoutPieceInfo(t.furniture(_items[i].furnitureType), b.w.toStringAsFixed(2),
+        b.d.toStringAsFixed(2), gap.toStringAsFixed(2));
   }
 
   Widget _toolbar(AppLocalizations t, int? selected, int? selectedOpening) {
@@ -665,6 +691,12 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              // A faint 1 m grid, so distances can be judged by eye.
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(painter: _MetreGrid(scale, scheme.outline.withValues(alpha: 0.18))),
+                ),
+              ),
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -731,6 +763,7 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
             status: _report.statusOf(i),
             selected: i == _selected,
             colour: _colourOf(item),
+            back: pieceBack(_items, i, _length, _width),
           ),
         ),
       ),
@@ -795,6 +828,30 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
     );
     return _saveState == _SaveState.failed ? InkWell(onTap: _saveNow, child: row) : row;
   }
+}
+
+class _MetreGrid extends CustomPainter {
+  _MetreGrid(this.pxPerMetre, this.colour);
+
+  final double pxPerMetre;
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (pxPerMetre < 8) return;
+    final paint = Paint()
+      ..color = colour
+      ..strokeWidth = 1;
+    for (var x = pxPerMetre; x < size.width - 1; x += pxPerMetre) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    for (var y = pxPerMetre; y < size.height - 1; y += pxPerMetre) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MetreGrid old) => old.pxPerMetre != pxPerMetre || old.colour != colour;
 }
 
 class _ToolButton extends StatelessWidget {

@@ -12,6 +12,7 @@ from PIL import Image
 
 from app.ai import colour_extraction, colour_harmony, recolour, space_planning, styles
 from app.ai.scene_rules import apply_scene_rules
+from app.ai.segmenter import ItemSegmenter
 from app.ai.furniture_classes import FURNITURE, OPENINGS, RECOLORABLE
 from app.ai.furniture_detection import FurnitureDetector
 from app.ai.image_utils import decode_image
@@ -164,7 +165,7 @@ async def generate_recommendations(
 
 async def recolour_preview(
     *, analysis_id: UUID, furniture_id: UUID, target_hex: str, db: SupabaseRest,
-    ai_slots: asyncio.Semaphore,
+    ai_slots: asyncio.Semaphore, segmenter: ItemSegmenter | None = None,
 ) -> bytes:
     """JPEG of the room photo with one item repainted. Not stored: generated on demand."""
     item = await repository.get_furniture_item(db, analysis_id, furniture_id)
@@ -178,7 +179,10 @@ async def recolour_preview(
 
     def work() -> bytes:
         with Image.open(io.BytesIO(photo)) as img:
-            out = recolour.recolour_item(img.convert("RGB"), box, target_hex.upper(), others)
+            rgb = img.convert("RGB")
+            mask = segmenter.mask(rgb, (box.x, box.y, box.x + box.width, box.y + box.height),
+                                  photo_key=str(analysis_id)) if segmenter else None
+            out = recolour.recolour_item(rgb, box, target_hex.upper(), others, object_mask=mask)
         buf = io.BytesIO()
         out.save(buf, format="JPEG", quality=85)
         return buf.getvalue()

@@ -1,11 +1,11 @@
 """Furniture colour preview: repaint one detected item in a recommended colour,
 directly on the user's own room photo.
 
-1. Segment the item inside its bounding box with OpenCV GrabCut (training-free,
-   no extra model download, CPU only). The centre of the box is marked "surely
-   the object"; other detected items that overlap the box (a coffee table in front
-   of the sofa, a lamp beside it) are marked "probably not", so they keep their
-   own colour.
+1. Cut the item out with MobileSAM (`segmenter.py`), prompted with its detection box.
+   Fallback when that model is unavailable or unsure: OpenCV GrabCut inside the box
+   (colour-only, training-free). The centre of the box is marked "surely the object";
+   other detected items that overlap the box (a coffee table in front of the sofa, a
+   lamp beside it) are marked "probably not", so they keep their own colour.
 2. Recolour in CIE Lab, the colour space that matches how people see colour:
    the item's average colour becomes exactly the chosen colour, while each
    pixel keeps its own light and shadow (so folds, seams and wood grain stay).
@@ -32,6 +32,7 @@ MIN_MASK_RATIO = 0.08      # mask must cover at least 8% of the box, else segmen
 EDGE_SIGMA = 1.0           # edge softening, in pixels of the full-size photo
 CHROMA_KEEP = 0.35         # share of the item's own colour variation that is kept (texture)
 OUTLIER_STD = 2.2          # pixels this many std darker than the item (legs, gaps) keep their look
+DARK_GAP = 25.0            # ... or this much darker (Lab L) and near-black: a sofa's dark legs
 
 
 @dataclass(frozen=True)
@@ -114,10 +115,34 @@ def segment(crop_rgb: np.ndarray, others: list[tuple[int, int, int, int]] | None
         # Smooth upscaling, then cut again at 0.5: a clean edge at full resolution.
         binary = (cv2.resize(binary.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR) >= 0.5)
         binary = binary.astype(np.uint8)
-    # Soften inwards only: the edge pixel is partly coloured, nothing outside is.
+    return _soften(binary)
+
+
+def _soften(binary: np.ndarray) -> np.ndarray:
+    """Soften inwards only: the edge pixel is partly coloured, nothing outside is."""
     eroded = cv2.erode(binary, np.ones((3, 3), np.uint8))
     soft = cv2.GaussianBlur(eroded.astype(np.float32), (0, 0), EDGE_SIGMA)
     return np.clip(np.minimum(soft * 1.4, binary.astype(np.float32)), 0.0, 1.0)
+
+
+def clean_model_mask(mask: np.ndarray, box: tuple[int, int, int, int]) -> np.ndarray | None:
+    """Tidy a mask from the segmentation model (crop size, bool) and soften its edge.
+
+    Keeps every part at least a tenth the size of the biggest one (a sofa split in two by a
+    coffee table in front of it stays whole, a stray speck goes), fills small holes. None when
+    the mask covers too little of the detection box `box` (crop pixels) to be this item."""
+    binary = mask.astype(np.uint8)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(binary, connectivity=8)
+    if count <= 1:
+        return None
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    keep = 1 + np.flatnonzero(areas >= 0.1 * areas.max())
+    binary = np.isin(labels, keep).astype(np.uint8)
+    binary = _fill_small_holes(binary, max_hole=0.02 * binary.size)
+    bx0, by0, bx1, by1 = box
+    if binary[max(by0, 0):by1, max(bx0, 0):bx1].mean() < MIN_MASK_RATIO:
+        return None
+    return _soften(binary)
 
 
 def _fill_small_holes(binary: np.ndarray, max_hole: float) -> np.ndarray:
@@ -169,20 +194,30 @@ def recolour_pixels(crop_rgb: np.ndarray, mask: np.ndarray, target_hex: str) -> 
     recoloured = np.clip(recoloured * 255.0, 0, 255)
 
     # Parts far darker than the item itself (metal legs, gaps between cushions) keep their look.
-    darkness = (m_l - lab[..., 0]) / s_l
-    keep_dark = np.clip((darkness - OUTLIER_STD) / 1.0, 0.0, 1.0) * (lab[..., 0] < 30)
+    # Far darker = many standard deviations below the item, or simply near-black on a lighter
+    # item (on a sofa with deep shadows the std is large, so the legs alone would not count).
+    darkness = np.maximum((m_l - lab[..., 0]) / s_l - OUTLIER_STD,
+                          (m_l - lab[..., 0] - DARK_GAP) / 10.0)
+    keep_dark = np.clip(darkness, 0.0, 1.0) * np.clip((40 - lab[..., 0]) / 8.0, 0.0, 1.0)
     alpha = (mask * (1 - 0.85 * keep_dark))[..., None]
     out = crop_rgb.astype(np.float32) * (1 - alpha) + recoloured * alpha
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-def recolour_item(image: Image.Image, box: Box, target_hex: str, others: list[Box] | None = None) -> Image.Image:
-    """`others`: boxes of the other detected items in the photo, so overlapping ones are left alone."""
+def recolour_item(image: Image.Image, box: Box, target_hex: str, others: list[Box] | None = None,
+                  object_mask: np.ndarray | None = None) -> Image.Image:
+    """`others`: boxes of the other detected items in the photo, so overlapping ones are left alone.
+    `object_mask`: the item's mask from the segmentation model (photo size, bool). When it is
+    missing or unusable, GrabCut cuts the item out instead."""
     arr = np.asarray(image.convert("RGB")).copy()
     x0, y0, x1, y1 = _crop_bounds(box, arr.shape[1], arr.shape[0], CROP_PAD)
     crop = arr[y0:y1, x0:x1]
     inner = (int(box.x) - x0, int(box.y) - y0, int(box.x + box.width) - x0, int(box.y + box.height) - y0)
-    mask = segment(crop, _overlapping(box, others or [], x0, y0, x1, y1), inner)
+    mask = None
+    if object_mask is not None and object_mask.shape == arr.shape[:2]:
+        mask = clean_model_mask(object_mask[y0:y1, x0:x1], inner)
+    if mask is None:
+        mask = segment(crop, _overlapping(box, others or [], x0, y0, x1, y1), inner)
     arr[y0:y1, x0:x1] = recolour_pixels(crop, mask, target_hex)
     return Image.fromarray(arr)
 

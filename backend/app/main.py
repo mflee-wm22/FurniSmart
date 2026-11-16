@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.ai.furniture_detection import FurnitureDetector
+from app.ai.segmenter import ItemSegmenter
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.db.supabase_rest import create_http_client
@@ -33,6 +34,8 @@ async def lifespan(app: FastAPI):
     app.state.detector = FurnitureDetector(
         settings.yolo_model_path, settings.yolo_confidence_threshold, settings.yolo_iou_threshold,
     )
+    # Loaded on the first colour preview only, to keep start-up memory low.
+    app.state.segmenter = ItemSegmenter(settings.sam_encoder_path, settings.sam_decoder_path)
     if settings.app_env != "test":
         # Load the model during startup so the first user request is not slow.
         await asyncio.to_thread(app.state.detector.warm_up)

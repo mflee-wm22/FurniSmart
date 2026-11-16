@@ -21,7 +21,7 @@ Supabase, so the database itself blocks any access to another user's data.
 |---------|--------------|
 | Room analysis | 3-5 dominant colours, wall and floor colour, furniture detection (20 types) |
 | Recommendations | Colour harmony, size suggestions, arrangement tips. Room size optional (estimated from the photo) |
-| 2D layout plan | Top-down plan: furniture already in the room + suggested new pieces |
+| 2D layout plan | Top-down plan: furniture already in the room + suggested new pieces, drawn as floor-plan symbols (sofa back and arms, bed pillows, wardrobe doors and rail, desk screen...). Each piece's back faces its wall; a chair faces its desk, a sofa faces the TV. 1 m grid, room size on the edges, and the selected piece's size and distance to the nearest wall |
 | Arrange for me | Places every piece by interior-design rules (see "Layout rules" below) and explains each choice; can be undone |
 | Layout editor | Drag, rotate, resize (real size in cm), add, remove, flip left/right, undo. Live fit score and checklist (overlaps, walkways, TV distance, coffee table reach, door swing, windows, ...). Saved automatically |
 | Doors and windows | Detected in the photo and drawn on the plan (with the door's swing area); added, moved, resized or removed by hand. Nothing is drawn if there are none |
@@ -70,7 +70,8 @@ FurniSmart/
 │  │  │  ├─ compatibility.py      Algorithm 4  score + clash (FR7)
 │  │  │  ├─ space_planning.py     Size (FR6), arrangement (FR5), size estimate, 2D layout
 │  │  │  ├─ styles.py             Style presets and colour picks
-│  │  │  ├─ recolour.py           Furniture colour preview (GrabCut + CIE Lab)
+│  │  │  ├─ recolour.py           Furniture colour preview (cut-out + CIE Lab recolour)
+│  │  │  ├─ segmenter.py          MobileSAM cut-out of one item, prompted with its box
 │  │  │  ├─ scene_rules.py        Fixes labels the detector mixes up, from what is around them
 │  │  │  └─ image_utils.py        Decode/validate JPG/PNG, strip EXIF
 │  │  ├─ db/                      supabase_rest.py (HTTP), repository.py (all queries)
@@ -196,7 +197,7 @@ flutter run
 |------|-----------|----------|
 | Dominant colours, wall/floor colour, product colour | K-Means clustering (scikit-learn) | No (fitted per photo) |
 | Furniture, door and window detection | YOLO-World v2 (open-vocabulary object detector, pre-trained) | Pre-trained, not trained by us |
-| Colour preview cut-out | GrabCut (classic computer vision, OpenCV), recoloured in CIE Lab | No |
+| Colour preview cut-out | MobileSAM (Segment Anything, mobile version, MIT licence; ONNX on CPU), prompted with the detection box; GrabCut as fallback. Recoloured in CIE Lab | Pre-trained, not trained by us |
 | Colour harmony, compatibility score, style match | HSV colour-theory rules (colour wheel, neutrals, 60-30-10) | No |
 | Scene rules, "please check" | Rules on the detections (a TV stand with no TV is a cabinet, a small cabinet by the bed is a bedside table); the detector's own second choice | No |
 | Room size estimate, arrangement tips, 2D plan | Rules (standard furniture sizes, a door as a 0.9 m scale reference) | No |
@@ -271,7 +272,7 @@ A piece that does not fit anywhere is reported, never piled on top of another. T
 - The free Render instance sleeps after 15 minutes idle; the first request after that takes 30-60 s. The app calls `/health` at start-up to wake it early.
 - Occupied floor area uses standard footprints per furniture type, because a single photo has no depth (RSW3 Objective 4). Without a typed room size, the size is estimated from furniture of known width and labelled "estimated" in the app.
 - The 2D layout is approximate. Pieces already in the room keep the arrangement of the photo: left/right from where the piece is across the picture, front/back from where it touches the floor (the lower in the photo, the nearer the camera; a piece within 40 cm of a wall is put against it). Only the added suggestions follow interior rules. "Arrange for me" re-plans every piece. A piece in the photo, or added by hand, is never dropped from the plan: if there is no free spot it stays where the photo puts it and the checker flags the overlap.
-- Colour preview cuts out the item with GrabCut. A surface of almost the same colour touching the item inside its box (a desk edge behind a chair, a wall socket beside a sofa) can be painted too. Patterned or multi-coloured fabric becomes one colour with its shading kept.
+- Colour preview cuts out the item with MobileSAM (about 2 s on a PC, longer on the free server; a second colour on the same item is instant because the cut-out is cached). If the server is short of memory or the model is unsure it falls back to GrabCut, which can miss parts that look like the wall. Patterned or multi-coloured fabric becomes one colour with its shading kept.
 - The layout checker is guidance, not a building code. Thresholds are in `LayoutRules`.
 - Detection is not perfect: doors and windows are found inconsistently, and a low-resolution bed can be called a sofa. That is why every detection, door and window can be corrected by hand. See "Accuracy (measured)" for the numbers.
 - Where a door or window sits on a side wall is a guess from where it appears in the photo (a photo mostly shows one wall); drag it to the right wall in the editor.

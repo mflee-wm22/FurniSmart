@@ -8,6 +8,7 @@ library;
 import 'dart:math' as math;
 
 import '../../../data/models/recommendations.dart';
+import 'piece_catalog.dart';
 
 enum Wall {
   top,
@@ -69,6 +70,70 @@ class Box {
 }
 
 double wallLength(Wall wall, double roomLength, double roomWidth) => wall.alongX ? roomLength : roomWidth;
+
+/// The wall piece [i] turns its back to (sofa back, bed headboard, wardrobe back).
+///
+/// * A chair faces the desk or dining table it stands at.
+/// * A sofa or armchair faces the TV when there is one in the room.
+/// * Anything else backs onto the nearest wall. A piece that is longer one way than the
+///   other (a sofa, a bed) can only back onto a wall along its long side as the catalogue
+///   defines it, so turning it with "Rotate" turns its symbol too.
+Wall pieceBack(List<LayoutItem> items, int i, double roomLength, double roomWidth) {
+  final item = items[i];
+  final b = Box.of(item);
+  Wall awayFrom(Box o) {
+    final dx = o.cx - b.cx, dy = o.cy - b.cy;
+    return dx.abs() > dy.abs() ? (dx > 0 ? Wall.left : Wall.right) : (dy > 0 ? Wall.top : Wall.bottom);
+  }
+
+  LayoutItem? nearest(Set<String> types, double within) {
+    LayoutItem? best;
+    var bestGap = within;
+    for (final o in items) {
+      if (identical(o, item) || !types.contains(o.furnitureType)) continue;
+      final gap = b.gapTo(Box.of(o));
+      if (gap <= bestGap) {
+        best = o;
+        bestGap = gap;
+      }
+    }
+    return best;
+  }
+
+  if (item.furnitureType == 'chair') {
+    final table = nearest({'desk', 'dining table'}, 0.6);
+    if (table != null) return awayFrom(Box.of(table));
+  }
+  if (item.furnitureType == 'sofa' || item.furnitureType == 'armchair') {
+    final tv = nearest({'tv stand'}, double.infinity);
+    if (tv != null) {
+      final away = awayFrom(Box.of(tv));
+      if (_fitsAlong(item, away)) return away;
+    }
+  }
+  final gaps = <Wall, double>{
+    Wall.top: b.y,
+    Wall.bottom: roomWidth - b.y2,
+    Wall.left: b.x,
+    Wall.right: roomLength - b.x2,
+  };
+  final allowed = Wall.values.where((w) => _fitsAlong(item, w)).toList();
+  final pool = allowed.isEmpty ? Wall.values : allowed;
+  return pool.reduce((a, c) => gaps[c]! < gaps[a]! ? c : a);
+}
+
+/// True if [item]'s long side (as the catalogue defines it: along its back wall) lies along [wall].
+bool _fitsAlong(LayoutItem item, Wall wall) {
+  final spec = pieceCatalog[item.furnitureType];
+  if (spec == null) return true;
+  final (along, depth) = spec;
+  if ((along - depth).abs() < 0.05 || (item.widthM - item.depthM).abs() < 0.05) return true;
+  final longAlongX = item.widthM > item.depthM;
+  final catalogueLongAlong = along > depth;
+  // The side along the back wall is the catalogue's "along" side.
+  final alongIsX = longAlongX == catalogueLongAlong;
+  return wall.alongX == alongIsX;
+}
 
 /// The floor in front of a door that must stay clear so the door can open.
 Box doorSwing(LayoutOpening o, double roomLength, double roomWidth) {

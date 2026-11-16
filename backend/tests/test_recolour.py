@@ -50,3 +50,54 @@ def test_another_item_in_front_keeps_its_colour():
     d.rectangle([170, 190, 230, 220], fill=(60, 60, 60))     # a dark grey stool in front of the sofa
     out = np.asarray(recolour_item(img, Box(80, 100, 240, 140), "#E8C547", others=[Box(170, 190, 60, 30)]))
     assert tuple(out[205, 200]) == (60, 60, 60)
+
+
+def test_a_model_mask_is_used_whole():
+    """The segmentation model's mask decides what is painted, even parts GrabCut would miss
+    (here the top band is the same colour as the wall, as on a beige sofa against a beige wall)."""
+    img = Image.new("RGB", (400, 300), (225, 215, 200))
+    d = ImageDraw.Draw(img)
+    d.rectangle([100, 120, 300, 160], fill=(222, 212, 198))   # sofa back: almost the wall colour
+    d.rectangle([100, 160, 300, 220], fill=(160, 150, 135))   # seat
+    mask = np.zeros((300, 400), bool)
+    mask[120:221, 100:301] = True
+    out = np.asarray(recolour_item(img, Box(95, 115, 210, 110), "#2E5A88", object_mask=mask)).astype(int)
+    assert out[130, 200][2] > out[130, 200][0] + 20          # the back is blue too
+    assert tuple(out[20, 20]) == (225, 215, 200)              # the wall is not
+
+
+def test_an_unusable_model_mask_falls_back_to_grabcut():
+    mask = np.zeros((300, 400), bool)                          # model found nothing
+    out = np.asarray(recolour_item(room_with_sofa(), Box(80, 100, 240, 140), "#2E5A88", object_mask=mask))
+    assert out[140, 200][2] > out[140, 200][0]                 # still recoloured, by GrabCut
+
+
+def test_dark_legs_keep_their_colour_on_a_light_target():
+    img = room_with_sofa()
+    d = ImageDraw.Draw(img)
+    d.rectangle([110, 210, 120, 220], fill=(25, 22, 20))      # a black leg
+    mask = np.zeros((300, 400), bool)
+    mask[120:221, 100:301] = True
+    out = np.asarray(recolour_item(img, Box(80, 100, 240, 140), "#F2F0E6", object_mask=mask)).astype(int)
+    assert out[215, 115].sum() < 200                           # leg still dark
+    assert out[150, 200].sum() > 600                           # sofa now near-white
+
+
+def test_segmenter_without_model_files_returns_none(tmp_path):
+    from app.ai.segmenter import ItemSegmenter
+    seg = ItemSegmenter(str(tmp_path / "enc.onnx"), str(tmp_path / "dec.onnx"))
+    assert seg.mask(room_with_sofa(), (100, 120, 300, 220), photo_key="x") is None
+
+
+def test_segmenter_skips_when_memory_is_short(monkeypatch):
+    from pathlib import Path
+
+    from app.ai import segmenter
+    models = Path(__file__).resolve().parents[1] / "models"
+    seg = segmenter.ItemSegmenter(str(models / "mobile_sam_image_encoder.onnx"),
+                                  str(models / "sam_mask_decoder_single.onnx"))
+    if not seg.available:
+        pytest.skip("MobileSAM model files not present")
+    monkeypatch.setattr(segmenter, "free_memory_mb", lambda: 100.0)
+    monkeypatch.setattr(seg, "_load", lambda: None)
+    assert seg.mask(room_with_sofa(), (100, 120, 300, 220), photo_key="y") is None

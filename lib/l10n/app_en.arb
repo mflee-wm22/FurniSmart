@@ -105,6 +105,23 @@
   "layoutSuggested": "Suggested",
   "layoutBackWall": "Wall in your photo",
   "layoutCamera": "Where you took the photo",
+  "layoutPieceInfo": "{name}: {length} × {depth} m, {gap} m from the nearest wall",
+  "@layoutPieceInfo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "length": {
+        "type": "String"
+      },
+      "depth": {
+        "type": "String"
+      },
+      "gap": {
+        "type": "String"
+      }
+    }
+  },
   "layoutNote": "Positions are approximate: a single photo has no depth.",
   "layoutLegacy": "This record was saved before layout plans existed. Tap Regenerate to create one.",
   "spaceTitle": "Space",

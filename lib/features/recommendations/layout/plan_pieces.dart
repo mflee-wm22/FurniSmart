@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/colour_utils.dart';
 import '../../../l10n/l10n.dart';
+import 'furniture_symbol.dart';
+import 'geometry.dart';
 import 'layout_checker.dart';
 
 /// Colour that tells the user how a piece is doing. Null = nothing to report.
@@ -25,12 +27,16 @@ class PlanPiece extends StatelessWidget {
     this.status,
     this.selected = false,
     this.colour,
+    this.back = Wall.top,
   });
 
   final String type;
   final bool suggested;
   final CheckStatus? status;
   final bool selected;
+
+  /// The wall the piece's back faces: the symbol (sofa back, bed headboard) is drawn on that side.
+  final Wall back;
 
   /// The piece's own colour (the one recommended or chosen for it). Null = the theme colours.
   final Color? colour;
@@ -69,13 +75,30 @@ class PlanPiece extends StatelessWidget {
             color: fill,
             boxShadow: selected ? [BoxShadow(color: outline.withValues(alpha: 0.35), blurRadius: 8)] : null,
           ),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(t.furniture(type),
-                    style: TextStyle(color: textColour, fontSize: 11, fontWeight: FontWeight.w600)),
+          child: CustomPaint(
+            painter: FurnitureSymbolPainter(
+              type: type,
+              back: back,
+              colour: textColour.withValues(alpha: 0.55),
+            ),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: DecoratedBox(
+                    // A soft tag behind the name keeps it readable over the symbol's lines.
+                    decoration: BoxDecoration(
+                      color: Color.alphaBlend(fill, scheme.surfaceContainerHighest).withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Text(t.furniture(type),
+                          style: TextStyle(color: textColour, fontSize: 11, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

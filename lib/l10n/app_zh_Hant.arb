@@ -88,6 +88,7 @@
   "layoutSuggested": "建議添加",
   "layoutBackWall": "相片中的牆面",
   "layoutCamera": "拍攝位置",
+  "layoutPieceInfo": "{name}：{length} × {depth} 米，離最近的牆 {gap} 米",
   "layoutNote": "位置僅供參考：單張相片無法判斷深度。",
   "layoutLegacy": "此記錄儲存於佈局圖功能推出之前。點擊「重新產生」即可建立。",
   "spaceTitle": "空間",
