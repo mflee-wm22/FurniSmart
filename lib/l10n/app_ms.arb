@@ -481,5 +481,20 @@
   "previewSaturation": "Kekuatan",
   "previewBrightness": "Kecerahan",
   "previewUse": "Guna warna ini",
-  "previewTip": "Warna purata item menjadi warna yang dipilih; cahaya dan bayangnya sendiri dikekalkan."
+  "previewTip": "Warna purata item menjadi warna yang dipilih; cahaya dan bayangnya sendiri dikekalkan.",
+  "reportButton": "Eksport laporan PDF",
+  "reportBusy": "Sedang menyediakan laporan...",
+  "reportFailed": "Laporan tidak dapat disediakan. Semak sambungan internet dan cuba lagi.",
+  "reportTitle": "Laporan bilik",
+  "reportFooter": "FurniSmart {version} · halaman {page} daripada {pages}",
+  "reportRoomTitle": "Bilik",
+  "reportMadeOn": "Disediakan pada {date}",
+  "reportRoomType": "Jenis bilik: {type}",
+  "reportStyle": "Gaya: {style}",
+  "reportNoRecommendations": "Belum ada cadangan. Buka tab Cadangan dan tekan Jana Cadangan untuk menambah nasihat warna dan pelan 2D ke laporan ini.",
+  "reportProductsTitle": "Produk yang disemak dengan bilik ini",
+  "reportHarmonyNote": "Nombor di bawah setiap warna = skor harmoni (0-100) dengan warna bilik.",
+  "reportRoomSize": "Saiz bilik: {length} × {width} m",
+  "reportEstimated": "dianggarkan daripada foto",
+  "reportPlanDepth": "kedalaman {width} m"
 }

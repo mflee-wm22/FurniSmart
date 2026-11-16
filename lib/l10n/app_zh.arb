@@ -481,5 +481,20 @@
   "previewSaturation": "浓淡",
   "previewBrightness": "明暗",
   "previewUse": "使用这个颜色",
-  "previewTip": "家具的平均颜色会变成你选的颜色，原本的光线和阴影会保留。"
+  "previewTip": "家具的平均颜色会变成你选的颜色，原本的光线和阴影会保留。",
+  "reportButton": "导出 PDF 报告",
+  "reportBusy": "正在生成报告...",
+  "reportFailed": "无法生成报告。请检查网络连接后再试。",
+  "reportTitle": "房间报告",
+  "reportFooter": "FurniSmart {version} · 第 {page} 页，共 {pages} 页",
+  "reportRoomTitle": "房间",
+  "reportMadeOn": "生成于 {date}",
+  "reportRoomType": "房间类型：{type}",
+  "reportStyle": "风格：{style}",
+  "reportNoRecommendations": "还没有推荐。打开“推荐”页并点“生成推荐”，报告就会包含颜色建议和 2D 平面图。",
+  "reportProductsTitle": "与这个房间比对过的产品",
+  "reportHarmonyNote": "每个颜色下的数字 = 与房间颜色的协调分数（0-100）。",
+  "reportRoomSize": "房间尺寸：{length} × {width} 米",
+  "reportEstimated": "根据照片估算",
+  "reportPlanDepth": "深 {width} 米"
 }

@@ -916,5 +916,71 @@
         "type": "int"
       }
     }
+  },
+  "reportButton": "Export PDF report",
+  "reportBusy": "Making the report...",
+  "reportFailed": "Could not make the report. Check the internet connection and try again.",
+  "reportTitle": "Room report",
+  "reportFooter": "FurniSmart {version} · page {page} of {pages}",
+  "@reportFooter": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "page": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "reportRoomTitle": "The room",
+  "reportMadeOn": "Made on {date}",
+  "@reportMadeOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "reportRoomType": "Room type: {type}",
+  "@reportRoomType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "reportStyle": "Style: {style}",
+  "@reportStyle": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "reportNoRecommendations": "No recommendations yet. Open the Recommendations tab and tap Generate Recommendations to add colour advice and the 2D plan to this report.",
+  "reportProductsTitle": "Products checked against this room",
+  "reportHarmonyNote": "Number under each colour = harmony score (0-100) with the room's colours.",
+  "reportRoomSize": "Room size: {length} × {width} m",
+  "@reportRoomSize": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      },
+      "width": {
+        "type": "String"
+      }
+    }
+  },
+  "reportEstimated": "estimated from the photo",
+  "reportPlanDepth": "depth {width} m",
+  "@reportPlanDepth": {
+    "placeholders": {
+      "width": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -36,6 +36,7 @@ Supabase, so the database itself blocks any access to another user's data.
 | Colours on the plan | New pieces are drawn in the best colour recommended for the room; any piece can take another recommended colour (saved with the plan) |
 | Plan follows corrections | Adding, removing or relabelling a detection, or changing the room type, updates the plan by itself and keeps everything the user arranged (`keep_edits`): new pieces go to the nearest free spot, surplus pieces are removed, a suggestion is dropped once the real piece exists |
 | Measure the room | One piece with a real width the user types sets the photo's scale, so the room size is measured instead of guessed |
+| PDF room report | One tap (PDF icon on the Room Analysis and Recommendations screens) makes an A4 report on the phone: the photo with the detected furniture boxed, wall/floor/main colours, the colour advice with harmony scores, room size and floor use, size suggestions, the 2D plan with its fit score and checklist, arrangement tips, and every product checked against the room. It opens the share sheet (save to Files, WhatsApp, e-mail, print). Built in the app with the `pdf` package; Noto Sans (and Noto Sans TC/SC for Chinese) is downloaded once from Google Fonts and kept on the phone |
 | History | Save, reopen, delete analyses |
 | Me | Name, avatar, language, theme, change password, delete account |
 
@@ -87,7 +88,7 @@ FurniSmart/
 │  ├─ core/                       config, network, settings (language/theme), storage, theme, utils
 │  ├─ data/                       models/ (JSON), repositories/ (auth + backend)
 │  ├─ l10n/                       app_en/ms/zh/zh_Hant.arb, message_text.dart (codes → text)
-│  ├─ features/                   auth, analysis (+ detection editor), recommendations, compatibility, history, settings
+│  ├─ features/                   auth, analysis (+ detection editor), recommendations, compatibility, history, settings, report (PDF)
 │  │  └─ recommendations/layout/  layout_checker.dart (judges a plan), layout_planner.dart (Arrange for me),
 │  │                              layout_editor.dart (drag UI), geometry.dart (walls, doors), piece_catalog.dart, ...
 │  └─ shared/widgets/             palette, detection overlay, banners, save button

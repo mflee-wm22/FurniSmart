@@ -16,6 +16,7 @@ import '../../shared/widgets/detection_overlay.dart';
 import '../../shared/widgets/feedback.dart';
 import '../../shared/widgets/photo_viewer.dart';
 import '../../shared/widgets/save_analysis_button.dart';
+import '../report/report_button.dart';
 import 'current_analysis_controller.dart';
 import 'detection_editor_screen.dart';
 import 'unsure_check.dart';
@@ -74,7 +75,7 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(t.analysisTitle),
-        actions: [if (_picked == null) const SaveAnalysisButton()],
+        actions: [if (_picked == null) ...const [ReportButton(), SaveAnalysisButton()]],
       ),
       body: BusyOverlay(
         busy: _busy,

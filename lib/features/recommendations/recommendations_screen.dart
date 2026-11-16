@@ -15,6 +15,7 @@ import '../../shared/widgets/feedback.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import '../analysis/current_analysis_controller.dart';
 import '../analysis/room_type_selector.dart';
+import '../report/report_button.dart';
 import 'layout/layout_editor.dart';
 import 'widgets/colour_preview_sheet.dart';
 import 'widgets/measure_dialog.dart';
@@ -174,7 +175,7 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(current.analysis.title),
-          actions: const [SaveAnalysisButton()],
+          actions: const [ReportButton(), SaveAnalysisButton()],
           bottom: recs == null
               ? null
               : TabBar(

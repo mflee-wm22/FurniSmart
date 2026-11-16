@@ -481,5 +481,20 @@
   "previewSaturation": "濃淡",
   "previewBrightness": "明暗",
   "previewUse": "使用這個顏色",
-  "previewTip": "家具的平均顏色會變成你選的顏色，原本的光線和陰影會保留。"
+  "previewTip": "家具的平均顏色會變成你選的顏色，原本的光線和陰影會保留。",
+  "reportButton": "匯出 PDF 報告",
+  "reportBusy": "正在產生報告...",
+  "reportFailed": "無法產生報告。請檢查網路連線後再試。",
+  "reportTitle": "房間報告",
+  "reportFooter": "FurniSmart {version} · 第 {page} 頁，共 {pages} 頁",
+  "reportRoomTitle": "房間",
+  "reportMadeOn": "產生於 {date}",
+  "reportRoomType": "房間類型：{type}",
+  "reportStyle": "風格：{style}",
+  "reportNoRecommendations": "還沒有推薦。打開「推薦」頁並點「產生推薦」，報告就會包含顏色建議和 2D 平面圖。",
+  "reportProductsTitle": "與這個房間比對過的產品",
+  "reportHarmonyNote": "每個顏色下的數字 = 與房間顏色的協調分數（0-100）。",
+  "reportRoomSize": "房間尺寸：{length} × {width} 米",
+  "reportEstimated": "根據照片估算",
+  "reportPlanDepth": "深 {width} 米"
 }

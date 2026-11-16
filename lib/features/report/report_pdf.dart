@@ -1,0 +1,457 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import '../../app/app_info.dart';
+import '../../data/models/compatibility_result.dart';
+import '../../data/models/recommendations.dart';
+import '../../data/models/room_analysis.dart';
+import '../../l10n/l10n.dart';
+import '../compatibility/compatibility_screen.dart' show reasonText;
+import '../recommendations/layout/layout_check_text.dart';
+import '../recommendations/layout/layout_checker.dart';
+import 'plan_image.dart';
+
+/// Everything that goes into one room report. Pictures are passed in already downloaded,
+/// so building the PDF itself needs no network (and can be tested).
+class ReportData {
+  const ReportData({
+    required this.analysis,
+    required this.madeAt,
+    this.recommendations,
+    this.checks = const [],
+    this.photo,
+    this.plan,
+    this.productPhotos = const {},
+  });
+
+  final RoomAnalysis analysis;
+  final Recommendations? recommendations;
+  final List<CompatibilityResult> checks;
+  final DateTime madeAt;
+
+  /// The room photo (JPEG/PNG). Null = left out.
+  final Uint8List? photo;
+
+  /// The 2D plan as a PNG (see renderPlanPng).
+  final Uint8List? plan;
+
+  /// Product photos by compatibility check id.
+  final Map<String, Uint8List> productPhotos;
+}
+
+/// Fonts for the report. Without them the PDF's built-in Helvetica is used (Latin letters only).
+class ReportFonts {
+  const ReportFonts({required this.base, required this.bold, this.fallback = const []});
+  final pw.Font base;
+  final pw.Font bold;
+
+  /// For letters the base font does not have (Chinese).
+  final List<pw.Font> fallback;
+}
+
+const _brown = PdfColor.fromInt(0xFF8B5E3C);
+const _grey = PdfColor.fromInt(0xFF6D6259);
+const _line = PdfColor.fromInt(0xFFE0D6CC);
+const _good = PdfColor.fromInt(0xFF2E7D32);
+const _warning = PdfColor.fromInt(0xFFED6C02);
+const _danger = PdfColor.fromInt(0xFFC62828);
+const _boxColour = PdfColor.fromInt(0xFF00B0FF);
+
+PdfColor _hex(String hex) {
+  final v = int.tryParse(hex.replaceFirst('#', ''), radix: 16);
+  return v == null ? PdfColors.grey : PdfColor.fromInt(0xFF000000 | v);
+}
+
+String _m(double v, [int digits = 1]) => v.toStringAsFixed(digits);
+
+/// "16 Nov 2026 10:30" in the app's language (same locale tag as History uses).
+String _date(DateTime when, String localeName) {
+  try {
+    return DateFormat.yMMMd(localeName.replaceAll('_', '-')).add_Hm().format(when);
+  } on Exception {
+    return DateFormat('yyyy-MM-dd HH:mm').format(when); // date names for this language not loaded
+  }
+}
+
+/// A one-file summary of a room: photo and colours, the colour advice, size and space,
+/// the 2D plan with its checks, and every product checked against the room.
+/// Sections without data (no recommendations yet, no product checks) are left out.
+Future<Uint8List> buildReportPdf(ReportData d, AppLocalizations t, {ReportFonts? fonts}) {
+  final theme = fonts == null
+      ? pw.ThemeData.base()
+      : pw.ThemeData.withFont(base: fonts.base, bold: fonts.bold, fontFallback: fonts.fallback);
+  final doc = pw.Document(
+    title: '${t.reportTitle}: ${d.analysis.title}',
+    author: 'FurniSmart',
+    creator: 'FurniSmart $appVersion',
+    theme: theme.copyWith(defaultTextStyle: theme.defaultTextStyle.copyWith(fontSize: 10, lineSpacing: 1.5)),
+  );
+  final recs = d.recommendations;
+  final date = _date(d.madeAt, t.localeName);
+
+  doc.addPage(pw.MultiPage(
+    pageFormat: PdfPageFormat.a4,
+    margin: const pw.EdgeInsets.fromLTRB(40, 36, 40, 36),
+    footer: (ctx) => pw.Container(
+      alignment: pw.Alignment.centerRight,
+      margin: const pw.EdgeInsets.only(top: 12),
+      child: pw.Text(t.reportFooter(appVersion, ctx.pageNumber, ctx.pagesCount),
+          style: const pw.TextStyle(fontSize: 8, color: _grey)),
+    ),
+    build: (ctx) => [
+      _header(t, d.analysis, date),
+      pw.SizedBox(height: 14),
+      if (d.photo != null) _photo(t, d.analysis, d.photo!),
+      ..._titled(t.reportRoomTitle, [
+        _roomColours(t, d.analysis),
+        pw.SizedBox(height: 10),
+        _furnitureList(t, d.analysis),
+      ]),
+      if (recs != null) ...[
+        ..._titled(t.coloursTitle, _colourAdvice(t, recs)),
+        ..._titled(t.spaceTitle, _space(t, recs)),
+        if (recs.layout != null) ..._titled(t.layoutTitle, _plan(t, recs.layout!, d.plan)),
+        if (recs.arrangementSuggestions.isNotEmpty)
+          ..._titled(recs.arrangementSuggestions.first.scenario == 'empty' ? t.tipsEmptyTitle : t.tipsTitle, [
+            for (final a in recs.arrangementSuggestions)
+              if (t.message(a.message.code, a.message.params) case final text when text.isNotEmpty) _bullet(text),
+          ]),
+      ] else
+        ..._titled(t.recTitle, [pw.Text(t.reportNoRecommendations, style: const pw.TextStyle(color: _grey))]),
+      if (d.checks.isNotEmpty)
+        ..._titled(t.reportProductsTitle, [for (final c in d.checks) _product(t, c, d.productPhotos[c.id])]),
+    ],
+  ));
+  return doc.save();
+}
+
+pw.Widget _header(AppLocalizations t, RoomAnalysis a, String date) {
+  final facts = [
+    t.reportMadeOn(date),
+    t.reportRoomType(t.roomTypeName(a.roomType)),
+    if (a.selectedStyle != null) t.reportStyle(t.styleName(a.selectedStyle!)),
+  ];
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      pw.Text('FurniSmart · ${t.reportTitle}',
+          style: pw.TextStyle(fontSize: 10, color: _brown, fontWeight: pw.FontWeight.bold)),
+      pw.SizedBox(height: 4),
+      pw.Text(a.title, style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold)),
+      pw.SizedBox(height: 4),
+      pw.Text(facts.join('   ·   '), style: const pw.TextStyle(color: _grey)),
+      pw.SizedBox(height: 8),
+      pw.Container(height: 2, color: _brown),
+    ],
+  );
+}
+
+pw.Widget _section(String title) => pw.Padding(
+      padding: const pw.EdgeInsets.only(top: 18, bottom: 8),
+      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Text(title, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: _brown)),
+        pw.SizedBox(height: 3),
+        pw.Container(height: 0.6, color: _line),
+      ]),
+    );
+
+/// A section: its title is kept on the same page as the first block under it, and each block
+/// moves to the next page whole instead of being split.
+List<pw.Widget> _titled(String title, List<pw.Widget> blocks) {
+  if (blocks.isEmpty) return const [];
+  pw.Widget whole(pw.Widget w) => pw.Inseparable(child: w);
+  return [
+    whole(pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [_section(title), blocks.first])),
+    for (final b in blocks.skip(1)) whole(b),
+  ];
+}
+
+pw.Widget _bullet(String text, {PdfColor colour = _brown}) => pw.Padding(
+      padding: const pw.EdgeInsets.only(bottom: 4),
+      child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Container(
+          width: 6,
+          height: 6,
+          margin: const pw.EdgeInsets.only(top: 4, right: 8),
+          decoration: pw.BoxDecoration(color: colour, shape: pw.BoxShape.circle),
+        ),
+        pw.Expanded(child: pw.Text(text)),
+      ]),
+    );
+
+pw.Widget _swatch(String hex, {String? caption, double size = 34}) => pw.Column(
+      mainAxisSize: pw.MainAxisSize.min,
+      children: [
+        pw.Container(
+          width: size,
+          height: size,
+          decoration: pw.BoxDecoration(
+            color: _hex(hex),
+            borderRadius: pw.BorderRadius.circular(6),
+            border: pw.Border.all(color: _line, width: 0.6),
+          ),
+        ),
+        pw.SizedBox(height: 2),
+        pw.Text(hex.toUpperCase(), style: const pw.TextStyle(fontSize: 7, color: _grey)),
+        if (caption != null) pw.Text(caption, style: const pw.TextStyle(fontSize: 8)),
+      ],
+    );
+
+/// The photo with the detected furniture boxed and named, as in the app.
+pw.Widget _photo(AppLocalizations t, RoomAnalysis a, Uint8List bytes) {
+  const maxW = 515.0, maxH = 300.0;
+  final aspect = a.imageWidth / math.max(1, a.imageHeight);
+  final w = math.min(maxW, maxH * aspect), h = w / aspect;
+  final k = w / a.imageWidth;
+  return pw.Center(
+    child: pw.SizedBox(
+      width: w,
+      height: h,
+      child: pw.Stack(children: [
+        pw.Positioned.fill(child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.fill)),
+        for (final f in a.detectedFurniture)
+          pw.Positioned(
+            left: f.bboxX * k,
+            top: f.bboxY * k,
+            child: pw.Container(
+              width: math.max(2, f.bboxWidth * k),
+              height: math.max(2, f.bboxHeight * k),
+              decoration: pw.BoxDecoration(border: pw.Border.all(color: _boxColour, width: 1.2)),
+              alignment: pw.Alignment.topLeft,
+              child: pw.Container(
+                color: _boxColour,
+                padding: const pw.EdgeInsets.symmetric(horizontal: 2),
+                child: pw.Text(t.furniture(f.className), style: const pw.TextStyle(fontSize: 6, color: PdfColors.white)),
+              ),
+            ),
+          ),
+      ]),
+    ),
+  );
+}
+
+pw.Widget _roomColours(AppLocalizations t, RoomAnalysis a) {
+  pw.Widget labelled(String label, DominantColour? c) => c == null
+      ? pw.SizedBox()
+      : pw.Padding(
+          padding: const pw.EdgeInsets.only(right: 18),
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Text(label, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 3),
+            _swatch(c.hexCode, size: 40),
+          ]),
+        );
+  return pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+    labelled(t.analysisWall, a.wallColour),
+    labelled(t.analysisFloor, a.floorColour),
+    pw.Expanded(
+      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Text(t.analysisDominantColours, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 3),
+        pw.Wrap(spacing: 8, runSpacing: 6, children: [
+          for (final c in a.dominantColours) _swatch(c.hexCode, caption: '${c.proportionPct.round()}%', size: 30),
+        ]),
+      ]),
+    ),
+  ]);
+}
+
+pw.Widget _furnitureList(AppLocalizations t, RoomAnalysis a) {
+  final counts = <String, int>{};
+  for (final f in a.detectedFurniture) {
+    counts[f.className] = (counts[f.className] ?? 0) + 1;
+  }
+  final text = counts.isEmpty
+      ? t.analysisEmptyMessage
+      : [for (final e in counts.entries) e.value > 1 ? '${t.furniture(e.key)} × ${e.value}' : t.furniture(e.key)].join(', ');
+  return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+    pw.Text(t.analysisDetected(a.detectedFurniture.length), style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+    pw.SizedBox(height: 2),
+    pw.Text(text),
+  ]);
+}
+
+List<pw.Widget> _colourAdvice(AppLocalizations t, Recommendations recs) {
+  final labels = {
+    HarmonyRule.complementary: (t.ruleComplementary, t.ruleComplementaryDesc),
+    HarmonyRule.analogous: (t.ruleAnalogous, t.ruleAnalogousDesc),
+    HarmonyRule.neutral: (t.ruleNeutral, t.ruleNeutralDesc),
+  };
+  return [
+    for (final rule in HarmonyRule.values)
+      if (recs.colourRecommendations.any((r) => r.ruleType == rule))
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(bottom: 10),
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.RichText(
+              text: pw.TextSpan(children: [
+                pw.TextSpan(text: '${labels[rule]!.$1}  ', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                pw.TextSpan(text: labels[rule]!.$2, style: const pw.TextStyle(color: _grey)),
+              ]),
+            ),
+            pw.SizedBox(height: 4),
+            pw.Wrap(spacing: 10, runSpacing: 6, children: [
+              for (final r in recs.colourRecommendations.where((r) => r.ruleType == rule))
+                _swatch(r.recommendedHex, caption: '${r.harmonyScore.round()}'),
+            ]),
+          ]),
+        ),
+    pw.Text(t.reportHarmonyNote, style: const pw.TextStyle(fontSize: 8, color: _grey)),
+  ];
+}
+
+List<pw.Widget> _space(AppLocalizations t, Recommendations recs) {
+  final s = recs.spaceSummary;
+  final ratio = (s.occupancyPct / 100).clamp(0.0, 1.0);
+  return [
+    pw.Text(t.reportRoomSize(_m(recs.roomLengthM, 2), _m(recs.roomWidthM, 2)) +
+        (recs.dimensionsEstimated ? '  (${t.reportEstimated})' : '')),
+    pw.SizedBox(height: 2),
+    pw.Text(t.spaceSummary(_m(s.roomAreaM2), _m(s.occupiedAreaM2), _m(s.remainingAreaM2))),
+    pw.SizedBox(height: 4),
+    pw.Container(
+      height: 7,
+      decoration: pw.BoxDecoration(color: _line, borderRadius: pw.BorderRadius.circular(3)),
+      child: pw.Row(children: [
+        pw.Expanded(
+          flex: math.max(1, (ratio * 1000).round()),
+          child: pw.Container(
+            decoration: pw.BoxDecoration(
+                color: s.highOccupancy ? _warning : _good, borderRadius: pw.BorderRadius.circular(3)),
+          ),
+        ),
+        if (ratio < 1) pw.Expanded(flex: math.max(1, ((1 - ratio) * 1000).round()), child: pw.SizedBox()),
+      ]),
+    ),
+    pw.SizedBox(height: 2),
+    pw.Text(t.spaceOccupied(s.occupancyPct.toStringAsFixed(0)), style: const pw.TextStyle(fontSize: 8, color: _grey)),
+    if (s.highOccupancy) ...[
+      pw.SizedBox(height: 4),
+      _bullet('${t.highOccupancyTitle}. ${t.highOccupancyMessage}', colour: _warning),
+    ],
+    if (recs.sizeSuggestions.isNotEmpty) ...[
+      pw.SizedBox(height: 8),
+      pw.Text(t.sizeTitle, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+      pw.SizedBox(height: 4),
+      for (final size in recs.sizeSuggestions)
+        _bullet(
+          '${size.sizeLabel == null ? t.furniture(size.furnitureType) : t.sizeLabel(size.sizeLabel!)}: '
+          '${t.message(size.message.code, size.message.params)}',
+          colour: size.fits ? _good : _danger,
+        ),
+    ],
+  ];
+}
+
+List<pw.Widget> _plan(AppLocalizations t, LayoutPlan plan, Uint8List? png) {
+  final report = checkLayout(plan);
+  final score = report.score;
+  final scoreColour = score >= 85 ? _good : (score >= 60 ? _warning : _danger);
+  final ordered = [...report.checks]..sort((a, b) => b.status.index.compareTo(a.status.index));
+  // A pale tint on white, as suggested pieces are drawn (15% colour).
+  PdfColor paleOf(PdfColor c) => PdfColor(0.85 + c.red * 0.15, 0.85 + c.green * 0.15, 0.85 + c.blue * 0.15);
+  pw.Widget key(PdfColor c, String label, {bool pale = false}) => pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
+        pw.Container(
+          width: 12,
+          height: 9,
+          decoration: pw.BoxDecoration(color: pale ? paleOf(c) : c, border: pw.Border.all(color: c, width: 0.8)),
+        ),
+        pw.SizedBox(width: 4),
+        pw.Text(label, style: const pw.TextStyle(fontSize: 8)),
+      ]);
+  return [
+    if (png != null)
+      pw.Column(children: [
+        pw.Text('${t.layoutBackWall} · ${_m(plan.roomLengthM, 2)} m', style: const pw.TextStyle(fontSize: 8, color: _grey)),
+        pw.SizedBox(height: 3),
+        pw.ConstrainedBox(
+          constraints: const pw.BoxConstraints(maxHeight: 340, maxWidth: 515),
+          child: pw.Image(pw.MemoryImage(png), fit: pw.BoxFit.contain),
+        ),
+        pw.SizedBox(height: 3),
+        pw.Text('${t.layoutCamera} · ${t.reportPlanDepth(_m(plan.roomWidthM, 2))}',
+            style: const pw.TextStyle(fontSize: 8, color: _grey)),
+        pw.SizedBox(height: 6),
+        pw.Wrap(spacing: 14, runSpacing: 4, alignment: pw.WrapAlignment.center, children: [
+          key(PdfColor.fromInt(planExistingColour.toARGB32()), t.layoutExisting),
+          key(PdfColor.fromInt(planSuggestedColour.toARGB32()), t.layoutSuggested, pale: true),
+          if (plan.openings.any((o) => o.isDoor)) key(const PdfColor.fromInt(0xFF8D6E63), t.furnDoor),
+          if (plan.openings.any((o) => !o.isDoor)) key(const PdfColor.fromInt(0xFF4FC3F7), t.furnWindow),
+        ]),
+      ]),
+    pw.SizedBox(height: 10),
+    pw.Row(children: [
+      pw.Container(
+        width: 44,
+        height: 44,
+        alignment: pw.Alignment.center,
+        decoration: pw.BoxDecoration(shape: pw.BoxShape.circle, border: pw.Border.all(color: scoreColour, width: 3)),
+        child: pw.Text('$score', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: scoreColour)),
+      ),
+      pw.SizedBox(width: 10),
+      pw.Expanded(
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Text(t.layoutChecksTitle, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          pw.Text(t.layoutScore('$score'), style: const pw.TextStyle(color: _grey)),
+        ]),
+      ),
+    ]),
+    pw.SizedBox(height: 6),
+    for (final c in ordered)
+      if (t.layoutCheckText(c) case final text when text.isNotEmpty)
+        _bullet(text,
+            colour: switch (c.status) {
+              CheckStatus.pass => _good,
+              CheckStatus.warning => _warning,
+              CheckStatus.error => _danger,
+            }),
+  ];
+}
+
+pw.Widget _product(AppLocalizations t, CompatibilityResult c, Uint8List? photo) {
+  final score = c.compatibilityScorePct;
+  final (colour, verdict, hint) = c.hasColourClash
+      ? (_danger, t.compVerdictClash, t.compVerdictClashHint)
+      : score >= 75
+          ? (_good, t.compVerdictGood, t.compVerdictGoodHint)
+          : (_warning, t.compVerdictOk, t.compVerdictOkHint);
+  final colours = c.productColours.isNotEmpty
+      ? [for (final p in c.productColours) (p.hexCode, '${p.proportionPct.round()}%', reasonText(t, p))]
+      : [(c.productColour.hexCode, null, null)];
+  return pw.Container(
+    margin: const pw.EdgeInsets.only(bottom: 10),
+    padding: const pw.EdgeInsets.all(10),
+    decoration: pw.BoxDecoration(border: pw.Border.all(color: _line), borderRadius: pw.BorderRadius.circular(6)),
+    child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      if (photo != null) ...[
+        pw.SizedBox(width: 80, height: 80, child: pw.Image(pw.MemoryImage(photo), fit: pw.BoxFit.contain)),
+        pw.SizedBox(width: 10),
+      ],
+      pw.Expanded(
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Row(children: [
+            pw.Text('${score.round()}%', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: colour)),
+            pw.SizedBox(width: 8),
+            pw.Expanded(child: pw.Text(verdict, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: colour))),
+          ]),
+          pw.Text(hint, style: const pw.TextStyle(fontSize: 8, color: _grey)),
+          pw.SizedBox(height: 6),
+          pw.Wrap(spacing: 10, runSpacing: 6, children: [
+            for (final (hex, caption, _) in colours) _swatch(hex, caption: caption, size: 26),
+          ]),
+          for (final why in {for (final (_, _, why) in colours) ?why})
+            pw.Text('· $why', style: const pw.TextStyle(fontSize: 8)),
+          if (c.roomEffect case final e?) ...[
+            pw.SizedBox(height: 4),
+            pw.Text(t.compRoomEffectHarmony(e.harmonyBefore.round().toString(), e.harmonyAfter.round().toString()),
+                style: const pw.TextStyle(fontSize: 8)),
+          ],
+        ]),
+      ),
+    ]),
+  );
+}
