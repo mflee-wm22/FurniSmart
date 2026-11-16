@@ -7,8 +7,10 @@ API docs:      http://localhost:8000/docs   (disabled in production)
 import asyncio
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
@@ -69,6 +71,25 @@ app.include_router(edits.router)
 app.include_router(compatibility.router)
 app.include_router(history.router)
 app.include_router(profile.router)
+
+
+# Public home page and privacy policy (needed to publish Google sign-in).
+_SITE = Path(__file__).parent / "site"
+
+
+@app.get("/", include_in_schema=False)
+async def home_page() -> FileResponse:
+    return FileResponse(_SITE / "index.html", media_type="text/html")
+
+
+@app.get("/privacy", include_in_schema=False)
+async def privacy_page() -> FileResponse:
+    return FileResponse(_SITE / "privacy.html", media_type="text/html")
+
+
+@app.get("/style.css", include_in_schema=False)
+async def site_style() -> FileResponse:
+    return FileResponse(_SITE / "style.css", media_type="text/css")
 
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
