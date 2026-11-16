@@ -9,7 +9,9 @@ python scripts/export_yolo_onnx.py
 and commit it (about 12 MB).
 
 The colour preview also uses MobileSAM (MIT licence, https://github.com/ChaoningZhang/MobileSAM),
-ONNX export from https://huggingface.co/Acly/MobileSAM:
-`mobile_sam_image_encoder.onnx` (28 MB) and `sam_mask_decoder_single.onnx` (16 MB).
+re-exported at 512 px input (the original 1024 px needs too much memory for the 512 MB server):
+`mobile_sam_encoder_512.onnx` (28 MB) and `mobile_sam_decoder_512.onnx` (16 MB). Re-create with
+`python scripts/export_mobile_sam_onnx.py mobile_sam.pt 512 models` in an environment with
+torch, timm and https://github.com/ChaoningZhang/MobileSAM installed (weights: weights/mobile_sam.pt there).
 Without them the preview falls back to GrabCut. Without this file the API still starts, but
 `/v1/rooms/analyze` returns `MODEL_UNAVAILABLE` (HTTP 503).

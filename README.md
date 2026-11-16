@@ -197,7 +197,7 @@ flutter run
 |------|-----------|----------|
 | Dominant colours, wall/floor colour, product colour | K-Means clustering (scikit-learn) | No (fitted per photo) |
 | Furniture, door and window detection | YOLO-World v2 (open-vocabulary object detector, pre-trained) | Pre-trained, not trained by us |
-| Colour preview cut-out | MobileSAM (Segment Anything, mobile version, MIT licence; ONNX on CPU), prompted with the detection box; GrabCut as fallback. Recoloured in CIE Lab | Pre-trained, not trained by us |
+| Colour preview cut-out | MobileSAM (Segment Anything, mobile version, MIT licence; re-exported to ONNX at 512 px to fit the 512 MB server), prompted with the detection box; GrabCut as fallback. Recoloured in CIE Lab | Pre-trained, not trained by us |
 | Colour harmony, compatibility score, style match | HSV colour-theory rules (colour wheel, neutrals, 60-30-10) | No |
 | Scene rules, "please check" | Rules on the detections (a TV stand with no TV is a cabinet, a small cabinet by the bed is a bedside table); the detector's own second choice | No |
 | Room size estimate, arrangement tips, 2D plan | Rules (standard furniture sizes, a door as a 0.9 m scale reference) | No |
@@ -272,7 +272,7 @@ A piece that does not fit anywhere is reported, never piled on top of another. T
 - The free Render instance sleeps after 15 minutes idle; the first request after that takes 30-60 s. The app calls `/health` at start-up to wake it early.
 - Occupied floor area uses standard footprints per furniture type, because a single photo has no depth (RSW3 Objective 4). Without a typed room size, the size is estimated from furniture of known width and labelled "estimated" in the app.
 - The 2D layout is approximate. Pieces already in the room keep the arrangement of the photo: left/right from where the piece is across the picture, front/back from where it touches the floor (the lower in the photo, the nearer the camera; a piece within 40 cm of a wall is put against it). Only the added suggestions follow interior rules. "Arrange for me" re-plans every piece. A piece in the photo, or added by hand, is never dropped from the plan: if there is no free spot it stays where the photo puts it and the checker flags the overlap.
-- Colour preview cuts out the item with MobileSAM (about 2 s on a PC, longer on the free server; a second colour on the same item is instant because the cut-out is cached). If the server is short of memory or the model is unsure it falls back to GrabCut, which can miss parts that look like the wall. Patterned or multi-coloured fabric becomes one colour with its shading kept.
+- Colour preview cuts out the item with MobileSAM at 512 px (under a second on a PC, a few seconds on the free server; a second colour on the same item is instant because the cut-out is cached). If the server is short of memory or the model is unsure it falls back to GrabCut, which can miss parts that look like the wall. Patterned or multi-coloured fabric becomes one colour with its shading kept.
 - The layout checker is guidance, not a building code. Thresholds are in `LayoutRules`.
 - Detection is not perfect: doors and windows are found inconsistently, and a low-resolution bed can be called a sofa. That is why every detection, door and window can be corrected by hand. See "Accuracy (measured)" for the numbers.
 - Where a door or window sits on a side wall is a guess from where it appears in the photo (a photo mostly shows one wall); drag it to the right wall in the editor.

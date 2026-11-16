@@ -94,8 +94,8 @@ def test_segmenter_skips_when_memory_is_short(monkeypatch):
 
     from app.ai import segmenter
     models = Path(__file__).resolve().parents[1] / "models"
-    seg = segmenter.ItemSegmenter(str(models / "mobile_sam_image_encoder.onnx"),
-                                  str(models / "sam_mask_decoder_single.onnx"))
+    seg = segmenter.ItemSegmenter(str(models / "mobile_sam_encoder_512.onnx"),
+                                  str(models / "mobile_sam_decoder_512.onnx"))
     if not seg.available:
         pytest.skip("MobileSAM model files not present")
     monkeypatch.setattr(segmenter, "free_memory_mb", lambda: 100.0)

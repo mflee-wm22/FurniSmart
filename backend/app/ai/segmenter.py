@@ -6,8 +6,8 @@ called the back cushions "wall", so the colour preview painted only part of the 
 Segment Anything was trained on 11 million photos to find whole objects, so it returns the
 complete sofa, cushions and arms included.
 
-Runs on CPU through onnxruntime: an image encoder (28 MB, about 2 s per photo) and a mask
-decoder (16 MB, 0.1 s per box). The encoder needs about 180 MB of working memory, so:
+Runs on CPU through onnxruntime: an image encoder (28 MB, about 0.4 s per photo on a PC) and a
+mask decoder (16 MB, 0.1 s per box). The encoder needs about 85 MB of working memory, so:
 - the models load only on the first colour preview, not at start-up;
 - onnxruntime's memory arena is off, so that memory is given back after each run;
 - if the server does not have that much free memory, `mask` returns None and the caller
@@ -29,10 +29,15 @@ from app.ai.furniture_detection import release_memory
 
 logger = logging.getLogger(__name__)
 
-SAM_SIZE = 1024                 # the encoder works on the photo scaled so its longer side is 1024
+# The original MobileSAM works at 1024 px and needs ~185 MB while running: that crashed the
+# 512 MB server. Re-exported at 512 px (scripts/export_mobile_sam_onnx.py, same weights) it
+# needs ~85 MB, runs 4x faster and gave the same whole-item masks on the test photos.
+SAM_SIZE = 512                  # the encoder works on the photo scaled so its longer side is 512
+PIXEL_MEAN = np.array([123.675, 116.28, 103.53], np.float32)
+PIXEL_STD = np.array([58.395, 57.12, 57.375], np.float32)
 BOX_PAD = 0.02                  # detection boxes often cut the item's edge; prompt a little wider
 MIN_PREDICTED_IOU = 0.6         # the decoder's own quality estimate; below this, use GrabCut
-NEEDED_MB = 400                 # free memory needed to run the 1024 px encoder (crashed the 512 MB server at 220)
+NEEDED_MB = 160                 # free memory needed to run the encoder (peak ~85 MB, plus margin)
 MASK_CACHE = 12
 
 
@@ -146,7 +151,11 @@ class ItemSegmenter:
         s = self._scale(image.size)
         resized = image.convert("RGB").resize((round(image.width * s), round(image.height * s)),
                                               Image.BILINEAR)
-        embedding = self._encoder.run(None, {"input_image": np.asarray(resized, np.float32)})[0]
+        # Normalise like SAM's training, pad to a square (bottom and right), channels first.
+        pixels = (np.asarray(resized, np.float32) - PIXEL_MEAN) / PIXEL_STD
+        square = np.zeros((SAM_SIZE, SAM_SIZE, 3), np.float32)
+        square[:pixels.shape[0], :pixels.shape[1]] = pixels
+        embedding = self._encoder.run(None, {"image": square.transpose(2, 0, 1)[None]})[0]
         release_memory()
         return embedding
 
@@ -160,7 +169,7 @@ class ItemSegmenter:
             "image_embeddings": self._embedding,
             "point_coords": np.array([[[x0 * s, y0 * s], [x1 * s, y1 * s]]], np.float32),
             "point_labels": np.array([[2, 3]], np.float32),        # 2, 3 = box corners
-            "mask_input": np.zeros((1, 1, 256, 256), np.float32),
+            "mask_input": np.zeros((1, 1, SAM_SIZE // 4, SAM_SIZE // 4), np.float32),
             "has_mask_input": np.zeros(1, np.float32),
             "orig_im_size": np.array([h, w], np.float32),
         })
