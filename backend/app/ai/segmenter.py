@@ -24,6 +24,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from app.ai.furniture_detection import release_memory
+
 logger = logging.getLogger(__name__)
 
 SAM_SIZE = 1024                 # the encoder works on the photo scaled so its longer side is 1024
@@ -138,7 +140,9 @@ class ItemSegmenter:
         s = self._scale(image.size)
         resized = image.convert("RGB").resize((round(image.width * s), round(image.height * s)),
                                               Image.BILINEAR)
-        return self._encoder.run(None, {"input_image": np.asarray(resized, np.float32)})[0]
+        embedding = self._encoder.run(None, {"input_image": np.asarray(resized, np.float32)})[0]
+        release_memory()
+        return embedding
 
     def _decode(self, size: tuple[int, int], box: tuple[float, float, float, float]) -> np.ndarray | None:
         w, h = size

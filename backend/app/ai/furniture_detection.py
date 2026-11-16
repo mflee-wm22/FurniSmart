@@ -88,6 +88,10 @@ class FurnitureDetector:
                 options = ort.SessionOptions()
                 options.intra_op_num_threads = 1  # free tier has a fraction of one vCPU
                 options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+                # No memory arena: the working memory of a run is given back afterwards instead
+                # of being kept for the next run, leaving room for the colour preview model.
+                options.enable_cpu_mem_arena = False
+                options.enable_mem_pattern = False
                 session = ort.InferenceSession(str(self.model_path), options,
                                                providers=["CPUExecutionProvider"])
                 channels = session.get_outputs()[0].shape[1]
@@ -116,10 +120,22 @@ class FurnitureDetector:
         session = self._load()
         tensor, scale, pad_x, pad_y = letterbox(image)
         output = session.run(None, {self._input_name: tensor})[0]
+        release_memory()
         return postprocess(
             output, scale, pad_x, pad_y, image.width, image.height,
             self.confidence_threshold, self.iou_threshold, class_bars=self.class_bars,
         )
+
+
+def release_memory() -> None:
+    """Hand memory freed by a model run back to the operating system (Linux glibc only).
+    Without this the C allocator keeps it for later, and the 512 MB server looks full."""
+    try:
+        import ctypes
+
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
 
 
 def letterbox(image: Image.Image) -> tuple[np.ndarray, float, float, float]:
