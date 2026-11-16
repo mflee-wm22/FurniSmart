@@ -216,10 +216,14 @@ def recolour_item(image: Image.Image, box: Box, target_hex: str, others: list[Bo
     mask = None
     if object_mask is not None and object_mask.shape == arr.shape[:2]:
         mask = clean_model_mask(object_mask[y0:y1, x0:x1], inner)
+    method = "model"
     if mask is None:
+        method = "grabcut"
         mask = segment(crop, _overlapping(box, others or [], x0, y0, x1, y1), inner)
     arr[y0:y1, x0:x1] = recolour_pixels(crop, mask, target_hex)
-    return Image.fromarray(arr)
+    out = Image.fromarray(arr)
+    out.info["cutout"] = method      # which cut-out was used, for the X-Cutout response header
+    return out
 
 
 def _overlapping(box: Box, others: list[Box], x0: int, y0: int, x1: int, y1: int

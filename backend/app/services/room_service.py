@@ -166,8 +166,9 @@ async def generate_recommendations(
 async def recolour_preview(
     *, analysis_id: UUID, furniture_id: UUID, target_hex: str, db: SupabaseRest,
     ai_slots: asyncio.Semaphore, segmenter: ItemSegmenter | None = None,
-) -> bytes:
-    """JPEG of the room photo with one item repainted. Not stored: generated on demand."""
+) -> tuple[bytes, str]:
+    """JPEG of the room photo with one item repainted, and the cut-out used ("model" or
+    "grabcut"). Not stored: generated on demand."""
     item = await repository.get_furniture_item(db, analysis_id, furniture_id)
     if item["class_name"] not in RECOLORABLE:
         raise AppError(ErrorCode.VALIDATION_ERROR, 422, "This item cannot be recoloured.")
@@ -177,7 +178,7 @@ async def recolour_preview(
     others = [recolour.Box(float(o["bbox_x"]), float(o["bbox_y"]), float(o["bbox_width"]), float(o["bbox_height"]))
               for o in await repository.list_furniture(db, analysis_id) if o["id"] != str(furniture_id)]
 
-    def work() -> bytes:
+    def work() -> tuple[bytes, str]:
         with Image.open(io.BytesIO(photo)) as img:
             rgb = img.convert("RGB")
             mask = segmenter.mask(rgb, (box.x, box.y, box.x + box.width, box.y + box.height),
@@ -185,7 +186,7 @@ async def recolour_preview(
             out = recolour.recolour_item(rgb, box, target_hex.upper(), others, object_mask=mask)
         buf = io.BytesIO()
         out.save(buf, format="JPEG", quality=85)
-        return buf.getvalue()
+        return buf.getvalue(), out.info.get("cutout", "grabcut")
 
     async with ai_slots:
         return await asyncio.to_thread(work)
