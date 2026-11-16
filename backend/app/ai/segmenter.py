@@ -41,14 +41,27 @@ def _read_int(path: str) -> int | None:
     return int(text) if text.isdigit() else None
 
 
+def _file_cache(stat_path: str) -> int:
+    """Bytes of file cache in the cgroup's memory.stat: the kernel frees it when memory is
+    needed (it is mostly the model files just read), so it does not count as used."""
+    try:
+        for line in Path(stat_path).read_text().splitlines():
+            key, _, value = line.partition(" ")
+            if key in ("file", "total_cache") and value.strip().isdigit():
+                return int(value)
+    except OSError:
+        pass
+    return 0
+
+
 def free_memory_mb() -> float | None:
     """Memory this container may still use, from the Linux cgroup (Render). None = unknown."""
-    for limit_file, used_file in (("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory.current"),
-                                  ("/sys/fs/cgroup/memory/memory.limit_in_bytes",
-                                   "/sys/fs/cgroup/memory/memory.usage_in_bytes")):
-        limit, used = _read_int(limit_file), _read_int(used_file)
+    for base, limit_name, used_name in (("/sys/fs/cgroup/", "memory.max", "memory.current"),
+                                        ("/sys/fs/cgroup/memory/", "memory.limit_in_bytes",
+                                         "memory.usage_in_bytes")):
+        limit, used = _read_int(base + limit_name), _read_int(base + used_name)
         if limit and used and limit < 1 << 50:
-            return (limit - used) / 2**20
+            return (limit - used + _file_cache(base + "memory.stat")) / 2**20
     return None
 
 
@@ -60,6 +73,8 @@ class ItemSegmenter:
         self._embedding_key: str | None = None
         self._embedding: np.ndarray | None = None
         self._masks: OrderedDict[tuple, np.ndarray] = OrderedDict()
+        # Why the last call returned None: "missing", "memory <n> MB", "unsure", "error".
+        self.last_reason = ""
 
     @property
     def available(self) -> bool:
@@ -85,11 +100,13 @@ class ItemSegmenter:
         """Bool mask (image size) of the object in `box` = (x0, y0, x1, y1), or None when the
         model is missing, memory is short or the model is unsure."""
         cache_key = (photo_key, tuple(round(v) for v in box))
+        self.last_reason = ""
         with self._lock:
             if cache_key in self._masks:
                 self._masks.move_to_end(cache_key)
                 return self._masks[cache_key]
             if not self.available:
+                self.last_reason = "missing"
                 return None
             try:
                 self._load()
@@ -97,14 +114,18 @@ class ItemSegmenter:
                     free = free_memory_mb()
                     if free is not None and free < NEEDED_MB:
                         logger.warning("Segmenter skipped: %.0f MB free, need %d", free, NEEDED_MB)
+                        self.last_reason = f"memory {free:.0f} MB"
                         return None
                     self._embedding = self._encode(image)
                     self._embedding_key = photo_key
                 result = self._decode(image.size, box)
             except Exception:  # noqa: BLE001 - a preview must never fail because of the model
                 logger.exception("Segmenter failed; falling back to GrabCut")
+                self.last_reason = "error"
                 return None
-            if result is not None:
+            if result is None:
+                self.last_reason = "unsure"
+            else:
                 self._masks[cache_key] = result
                 while len(self._masks) > MASK_CACHE:
                     self._masks.popitem(last=False)

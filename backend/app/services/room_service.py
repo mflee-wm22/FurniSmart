@@ -186,7 +186,10 @@ async def recolour_preview(
             out = recolour.recolour_item(rgb, box, target_hex.upper(), others, object_mask=mask)
         buf = io.BytesIO()
         out.save(buf, format="JPEG", quality=85)
-        return buf.getvalue(), out.info.get("cutout", "grabcut")
+        method = out.info.get("cutout", "grabcut")
+        if method == "grabcut" and segmenter and segmenter.last_reason:
+            method += f" ({segmenter.last_reason})"
+        return buf.getvalue(), method
 
     async with ai_slots:
         return await asyncio.to_thread(work)
