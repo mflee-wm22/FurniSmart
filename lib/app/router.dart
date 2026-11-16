@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../core/providers.dart';
 import '../features/analysis/room_analysis_screen.dart';
 import '../features/auth/auth_screen.dart';
+import '../features/auth/forgot_password_screen.dart';
+import '../features/auth/verify_email_screen.dart';
 import '../features/compatibility/compatibility_screen.dart';
 import '../features/history/history_screen.dart';
 import '../features/recommendations/recommendations_screen.dart';
@@ -22,16 +24,21 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     initialLocation: Routes.analysis,
-    refreshListenable: refresh,
+    refreshListenable: Listenable.merge([refresh, auth.recovering]),
     redirect: (context, state) {
       final signedIn = auth.currentSession != null;
-      final atAuth = state.matchedLocation == Routes.auth;
+      final atAuth = state.matchedLocation.startsWith(Routes.auth);
       if (!signedIn) return atAuth ? null : Routes.auth;
+      // The reset code signs the user in; stay until the new password is saved.
+      if (auth.recovering.value && state.matchedLocation == Routes.forgotPassword) return null;
       if (atAuth) return Routes.analysis;
       return null;
     },
     routes: [
-      GoRoute(path: Routes.auth, builder: (_, _) => const AuthScreen()),
+      GoRoute(path: Routes.auth, builder: (_, _) => const AuthScreen(), routes: [
+        GoRoute(path: 'forgot', builder: (_, s) => ForgotPasswordScreen(email: s.uri.queryParameters['email'] ?? '')),
+        GoRoute(path: 'verify', builder: (_, s) => VerifyEmailScreen(email: s.uri.queryParameters['email'] ?? '')),
+      ]),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => MainShell(navigationShell: shell),
         branches: [

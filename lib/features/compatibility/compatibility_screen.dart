@@ -148,6 +148,8 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            const _IntroCard(),
+            const SizedBox(height: 16),
             Text(t.compPickRoomHint, textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton.icon(onPressed: _chooseRoom, icon: const Icon(Icons.history), label: Text(t.compChangeRoom)),
@@ -173,6 +175,7 @@ class _CompatibilityScreenState extends ConsumerState<CompatibilityScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (latest == null) ...[const _IntroCard(), const SizedBox(height: 12)],
             _RoomCard(target: target, onChange: _chooseRoom),
             const SizedBox(height: 12),
             if (!target.analysis.isSaved)
@@ -556,6 +559,40 @@ class CompatibilityReport extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Explains the tab in plain words, so a new user knows what "Match" checks.
+class _IntroCard extends StatelessWidget {
+  const _IntroCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Card(
+      color: scheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          CircleAvatar(
+            backgroundColor: scheme.surface,
+            foregroundColor: scheme.primary,
+            child: const Icon(Icons.chair),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.compIntroTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(t.compIntroBody, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onPrimaryContainer)),
+            ]),
+          ),
+        ]),
       ),
     );
   }

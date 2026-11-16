@@ -1,8 +1,23 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../l10n/l10n.dart';
 
-enum AuthFailureCode { emailExists, invalidCredentials, emailNotConfirmed, weakPassword, rateLimited, network, other }
+/// Where Supabase sends the browser back after Google sign-in. Also listed in
+/// AndroidManifest.xml and in the Supabase project's redirect URL allow list.
+const oauthRedirect = 'furnismart://login-callback';
+
+enum AuthFailureCode {
+  emailExists,
+  invalidCredentials,
+  emailNotConfirmed,
+  weakPassword,
+  rateLimited,
+  network,
+  badCode,
+  googleFailed,
+  other,
+}
 
 /// Login/register failure (RSW3 UD4 A1/A2). Screens show [text] in the user's language.
 class AuthFailure implements Exception {
@@ -19,6 +34,8 @@ class AuthFailure implements Exception {
         AuthFailureCode.weakPassword => t.authErrWeakPassword,
         AuthFailureCode.rateLimited => t.authErrRateLimited,
         AuthFailureCode.network => t.authErrNetwork,
+        AuthFailureCode.badCode => t.authErrBadCode,
+        AuthFailureCode.googleFailed => t.authGoogleFailed,
         AuthFailureCode.other => serverMessage.isEmpty ? t.errGeneric : serverMessage,
       };
 
@@ -60,6 +77,63 @@ class AuthRepository {
     }
   }
 
+  /// Google sign-in in the browser (Supabase OAuth). Supabase sends the user back
+  /// to [oauthRedirect], which the Android manifest opens in the app; the session
+  /// then arrives through [authStateChanges] and the router moves on.
+  Future<void> signInWithGoogle() async {
+    try {
+      final opened = await _auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: oauthRedirect,
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+      if (!opened) throw const AuthFailure(AuthFailureCode.googleFailed);
+    } on AuthException catch (e) {
+      throw _failure(e);
+    }
+  }
+
+  /// Set while the user is in the "forgot password" flow. Verifying the code signs
+  /// the user in, and the router must not leave the screen before the new password is set.
+  final recovering = ValueNotifier<bool>(false);
+
+  /// Step 1 of "forgot password": Supabase emails a 6-digit code.
+  Future<void> sendResetCode(String email) async {
+    try {
+      await _auth.resetPasswordForEmail(email.trim());
+    } on AuthException catch (e) {
+      throw _failure(e);
+    }
+  }
+
+  /// Step 2: the code signs the user in for a short recovery session.
+  Future<void> verifyResetCode(String email, String code) async {
+    try {
+      await _auth.verifyOTP(email: email.trim(), token: code.trim(), type: OtpType.recovery);
+    } on AuthException catch (e) {
+      throw _failure(e);
+    }
+  }
+
+  /// Step 3 is [changePassword]. Afterwards the user stays logged in.
+
+  /// When email confirmation is on, sign-up sends a 6-digit code instead of a link.
+  Future<void> verifySignupCode(String email, String code) async {
+    try {
+      await _auth.verifyOTP(email: email.trim(), token: code.trim(), type: OtpType.email);
+    } on AuthException catch (e) {
+      throw _failure(e);
+    }
+  }
+
+  Future<void> resendSignupCode(String email) async {
+    try {
+      await _auth.resend(type: OtpType.signup, email: email.trim());
+    } on AuthException catch (e) {
+      throw _failure(e);
+    }
+  }
+
   Future<void> logout() async {
     try {
       await _auth.signOut();
@@ -79,6 +153,9 @@ class AuthRepository {
     }
     if (code == 'email_not_confirmed') return const AuthFailure(AuthFailureCode.emailNotConfirmed);
     if (code == 'weak_password') return const AuthFailure(AuthFailureCode.weakPassword);
+    if (code == 'otp_expired' || code == 'invalid_otp' || text.contains('token has expired or is invalid')) {
+      return const AuthFailure(AuthFailureCode.badCode);
+    }
     if (code == 'over_email_send_rate_limit' || code == 'over_request_rate_limit') {
       return const AuthFailure(AuthFailureCode.rateLimited);
     }

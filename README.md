@@ -19,6 +19,7 @@ Supabase, so the database itself blocks any access to another user's data.
 
 | Feature | What it does |
 |---------|--------------|
+| Account | Login / Register on one screen, **Continue with Google** (Supabase OAuth in the browser, back to the app through `furnismart://login-callback`), **Forgot password** in three steps (email → 6-digit code from the email → new password, with a 60 s resend timer). If the project turns on email confirmation, sign-up also asks for a 6-digit code |
 | Room analysis | 3-5 dominant colours, wall and floor colour, furniture detection (20 types) |
 | Recommendations | Colour harmony, size suggestions, arrangement tips. Room size optional (estimated from the photo) |
 | 2D layout plan | Top-down plan: furniture already in the room + suggested new pieces, drawn as floor-plan symbols (sofa back and arms, bed pillows, wardrobe doors and rail, desk screen...). Each piece's back faces its wall; a chair faces its desk, a sofa faces the TV. 1 m grid, room size on the edges, and the selected piece's size and distance to the nearest wall |
@@ -32,7 +33,7 @@ Supabase, so the database itself blocks any access to another user's data.
 | Photo zoom | Tap a photo to pinch-zoom it; boxes can be hidden |
 | Style presets | MUJI, Nordic, Modern, Industrial, Cream: match score + a colour for each furniture piece |
 | Colour preview | Repaints a detected item (e.g. the sofa) in a chosen colour on the user's own photo: a recommended colour, a common furniture colour or any custom colour. The item's average colour becomes exactly the chosen one (CIE Lab), its light and shadow are kept, items in front of it keep their colour, and a before/after slider compares the two |
-| Compatibility check | Product screenshot vs the palette of the room being worked on **or any room saved in History** → score, a verdict in words (matches / acceptable / may clash), the colours compared and **why** (close to your wall, a neutral that goes with anything, same colour family, opposite on the colour wheel, or a clash). Wall and floor count most, a neutral room accepts any colour, wood counts as a neutral. **Your room with it:** the room's colour harmony and number of main colours before and after, with the 60-30-10 rule (about 3 main colours). A product with **several colours** (two-tone, striped) gets up to three: each is scored against the room and the overall score is averaged by how much of the product each covers; shading on one fabric is merged, not counted as a second colour. Product, room and History photos open full screen with pinch-to-zoom. Every result is stored with its room (so it is in History as soon as the room is); an unsaved room offers "Save room to History" because drafts are deleted after 24 h; a result can be deleted |
+| Product match ("Match" tab) | Product screenshot vs the palette of the room being worked on **or any room saved in History** → score, a verdict in words (matches / acceptable / may clash), the colours compared and **why** (close to your wall, a neutral that goes with anything, same colour family, opposite on the colour wheel, or a clash). Wall and floor count most, a neutral room accepts any colour, wood counts as a neutral. **Your room with it:** the room's colour harmony and number of main colours before and after, with the 60-30-10 rule (about 3 main colours). A product with **several colours** (two-tone, striped) gets up to three: each is scored against the room and the overall score is averaged by how much of the product each covers; shading on one fabric is merged, not counted as a second colour. Product, room and History photos open full screen with pinch-to-zoom. Every result is stored with its room (so it is in History as soon as the room is); an unsaved room offers "Save room to History" because drafts are deleted after 24 h; a result can be deleted |
 | Colours on the plan | New pieces are drawn in the best colour recommended for the room; any piece can take another recommended colour (saved with the plan) |
 | Plan follows corrections | Adding, removing or relabelling a detection, or changing the room type, updates the plan by itself and keeps everything the user arranged (`keep_edits`): new pieces go to the nearest free spot, surplus pieces are removed, a suggestion is dropped once the real piece exists |
 | Measure the room | One piece with a real width the user types sets the photo's scale, so the room size is measured instead of guessed |
@@ -157,6 +158,11 @@ Unsaved drafts are deleted automatically after 24 hours.
    ```
 3. Dashboard > Project Settings > API Keys: copy the **publishable** key. Data API: copy the project URL.
 4. Put both into `.env` and `backend/.env`.
+5. Authentication settings (Dashboard > Authentication):
+   - URL Configuration > Redirect URLs: add `furnismart://login-callback`.
+   - Emails > SMTP Settings: a custom SMTP server (for example Gmail with an app password). The built-in sender only mails the project's team and cannot use custom templates.
+   - Emails > Templates: paste `supabase/templates/recovery.html` into "Reset password" (and `confirmation.html` into "Confirm signup"). They show the 6-digit code `{{ .Token }}` that the app asks for. Email OTP length: 6.
+   - Sign In / Providers > Google: turn on and paste the Client ID and Client secret of a Google Cloud OAuth client of type "Web application" whose authorised redirect URI is `https://<project-ref>.supabase.co/auth/v1/callback`.
 
 ### 2. Detection model (once; the file is already committed)
 ```

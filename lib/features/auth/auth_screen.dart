@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../app/routes.dart';
 import '../../core/providers.dart';
 import '../../core/utils/validators.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../l10n/l10n.dart';
-import '../../shared/widgets/feedback.dart';
+import 'auth_widgets.dart';
 
-/// Login and Register on one screen (RSW3 UD4 steps 1-2, FR10, FR11).
+/// Login and Register on one screen (RSW3 UD4 steps 1-2, FR10, FR11),
+/// plus Google sign-in and the way into "Forgot password".
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
 
@@ -22,7 +25,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _confirm = TextEditingController();
   bool _isRegister = false;
   bool _busy = false;
-  bool _obscure = true;
+  bool _googleBusy = false;
   String? _error;
 
   @override
@@ -44,109 +47,127 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     try {
       if (_isRegister) {
         final signedIn = await auth.register(_email.text, _password.text);
+        // Email confirmation on: Supabase emailed a 6-digit code.
         if (!signedIn && mounted) {
-          showSnack(context, context.l10n.authAccountCreated);
-          setState(() => _isRegister = false);
+          context.push(Uri(path: Routes.verifyEmail, queryParameters: {'email': _email.text.trim()}).toString());
         }
       } else {
         await auth.login(_email.text, _password.text);
       }
       // On success the router redirects to the dashboard automatically.
     } on AuthFailure catch (e) {
-      if (mounted) setState(() => _error = e.text(context.l10n));
+      if (!mounted) return;
+      if (e.code == AuthFailureCode.emailNotConfirmed) {
+        // Signed up earlier but never entered the code: send a new one.
+        await auth.resendSignupCode(_email.text).catchError((_) {});
+        if (mounted) context.push(Uri(path: Routes.verifyEmail, queryParameters: {'email': _email.text.trim()}).toString());
+      } else {
+        setState(() => _error = e.text(context.l10n));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  Future<void> _google() async {
+    setState(() {
+      _googleBusy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authRepositoryProvider).signInWithGoogle();
+    } on AuthFailure catch (e) {
+      if (mounted) setState(() => _error = e.text(context.l10n));
+    } finally {
+      // The browser is open now; the router takes over when the session arrives.
+      if (mounted) setState(() => _googleBusy = false);
+    }
+  }
+
+  void _setMode(bool register) {
+    if (register == _isRegister) return;
+    setState(() {
+      _isRegister = register;
+      _error = null;
+    });
+    _formKey.currentState?.reset();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final t = context.l10n;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Image.asset('assets/logo/logo.png', width: 96, height: 96, semanticLabel: t.appName),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(t.appName, textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
-                      Text(t.appTagline,
-                          textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
-                      const SizedBox(height: 32),
-                      TextFormField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
-                        textInputAction: TextInputAction.next,
-                        decoration: InputDecoration(labelText: t.authEmail, prefixIcon: const Icon(Icons.email_outlined)),
-                        validator: (v) => Validators.email(t, v),
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _password,
-                        obscureText: _obscure,
-                        autofillHints: [_isRegister ? AutofillHints.newPassword : AutofillHints.password],
-                        textInputAction: _isRegister ? TextInputAction.next : TextInputAction.done,
-                        onFieldSubmitted: (_) => _isRegister ? null : _submit(),
-                        decoration: InputDecoration(
-                          labelText: t.authPassword,
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: _obscure ? t.authShowPassword : t.authHidePassword,
-                            icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                            onPressed: () => setState(() => _obscure = !_obscure),
-                          ),
-                        ),
-                        validator: (v) => _isRegister ? Validators.password(t, v) : Validators.loginPassword(t, v),
-                      ),
-                      if (_isRegister) ...[
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _confirm,
-                          obscureText: _obscure,
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _submit(),
-                          decoration: InputDecoration(labelText: t.authConfirmPassword, prefixIcon: const Icon(Icons.lock_outline)),
-                          validator: (v) => v != _password.text ? t.valPasswordMismatch : null,
-                        ),
-                      ],
-                      if (_error != null) ...[
-                        const SizedBox(height: 16),
-                        Text(_error!, style: TextStyle(color: theme.colorScheme.error), textAlign: TextAlign.center),
-                      ],
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _busy ? null : _submit,
-                        child: _busy
-                            ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            : Text(_isRegister ? t.authRegister : t.authLogin),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => setState(() {
-                                  _isRegister = !_isRegister;
-                                  _error = null;
-                                }),
-                        child: Text(_isRegister ? t.authSwitchToLogin : t.authSwitchToRegister),
-                      ),
-                    ],
+    final busy = _busy || _googleBusy;
+    return AuthScaffold(
+      title: _isRegister ? t.authCreateTitle : t.authWelcomeBack,
+      subtitle: _isRegister ? t.authCreateSub : t.authLoginSub,
+      child: Form(
+        key: _formKey,
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(value: false, label: Text(t.authLogin), icon: const Icon(Icons.login)),
+                  ButtonSegment(value: true, label: Text(t.authRegister), icon: const Icon(Icons.person_add_alt)),
+                ],
+                selected: {_isRegister},
+                showSelectedIcon: false,
+                onSelectionChanged: busy ? null : (s) => _setMode(s.first),
+              ),
+              const SizedBox(height: 20),
+              TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(labelText: t.authEmail, prefixIcon: const Icon(Icons.email_outlined)),
+                validator: (v) => Validators.email(t, v),
+              ),
+              const SizedBox(height: 16),
+              PasswordField(
+                key: ValueKey('password-$_isRegister'),
+                controller: _password,
+                label: t.authPassword,
+                newPassword: _isRegister,
+                helper: _isRegister ? t.authPasswordRule : null,
+                textInputAction: _isRegister ? TextInputAction.next : TextInputAction.done,
+                onSubmitted: _isRegister ? null : (_) => _submit(),
+                validator: (v) => _isRegister ? Validators.password(t, v) : Validators.loginPassword(t, v),
+              ),
+              if (_isRegister) ...[
+                const SizedBox(height: 16),
+                PasswordField(
+                  controller: _confirm,
+                  label: t.authConfirmPassword,
+                  newPassword: true,
+                  onSubmitted: (_) => _submit(),
+                  validator: (v) => v != _password.text ? t.valPasswordMismatch : null,
+                ),
+              ] else
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: busy
+                        ? null
+                        : () => context.push(Uri(
+                              path: Routes.forgotPassword,
+                              queryParameters: {if (_email.text.trim().isNotEmpty) 'email': _email.text.trim()},
+                            ).toString()),
+                    child: Text(t.authForgot),
                   ),
                 ),
+              if (_error != null) AuthError(_error!),
+              SizedBox(height: _isRegister || _error != null ? 20 : 4),
+              BusyButton(label: _isRegister ? t.authRegister : t.authLogin, busy: _busy, onPressed: _submit),
+              const OrDivider(),
+              GoogleButton(onPressed: _google, busy: _googleBusy),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: busy ? null : () => _setMode(!_isRegister),
+                child: Text(_isRegister ? t.authSwitchToLogin : t.authSwitchToRegister),
               ),
-            ),
+            ],
           ),
         ),
       ),

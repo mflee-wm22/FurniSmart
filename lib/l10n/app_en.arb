@@ -33,9 +33,9 @@
   "valPasswordMismatch": "Passwords do not match.",
   "valDimension": "Please enter valid numeric room dimensions greater than 0 meters.",
   "valDimensionPair": "Enter both length and width, or leave both empty.",
-  "navAnalyse": "Analyse",
-  "navRecommend": "Recommend",
-  "navCheck": "Check",
+  "navAnalyse": "Room",
+  "navRecommend": "Ideas",
+  "navCheck": "Match",
   "navHistory": "History",
   "navMe": "Me",
   "errSession": "Your session has expired. Please log in again.",
@@ -197,7 +197,7 @@
   "styleModernDesc": "Clean lines, greys and one strong accent colour.",
   "styleIndustrialDesc": "Concrete grey, dark metal, leather and raw wood.",
   "styleCreamDesc": "Warm beige, cream and caramel. Soft and cosy.",
-  "compTitle": "Compatibility Check",
+  "compTitle": "Product Match",
   "compNeedPalette": "You need a room colour palette first. Analyse a room, or open one from History.",
   "compAgainst": "Comparing against: {title}",
   "@compAgainst": {
@@ -982,5 +982,58 @@
         "type": "String"
       }
     }
-  }
+  },
+  "navAnalyseHint": "Take or upload a photo of your room",
+  "navRecommendHint": "Colour, furniture and layout ideas for your room",
+  "navCheckHint": "Will a product you want to buy match your room?",
+  "navHistoryHint": "Your saved rooms",
+  "navMeHint": "Profile and settings",
+  "compIntroTitle": "Thinking of buying something?",
+  "compIntroBody": "Upload a photo of a sofa, rug, lamp or any other item. We compare its colours with this room and tell you if it will match.",
+  "authWelcomeBack": "Welcome back",
+  "authLoginSub": "Log in to see your rooms and ideas.",
+  "authCreateTitle": "Create your account",
+  "authCreateSub": "Your rooms and plans are saved to your account.",
+  "authForgot": "Forgot password?",
+  "authOr": "or",
+  "authGoogle": "Continue with Google",
+  "authGoogleFailed": "Google sign-in could not start. Please try again.",
+  "authPasswordRule": "At least 8 characters, with letters and numbers",
+  "authErrBadCode": "This code is wrong or has expired. Check the email or tap Resend code.",
+  "authResetTitle": "Reset password",
+  "authResetIntro": "Enter the email you signed up with. We will send you a 6-digit code.",
+  "authSendCode": "Send code",
+  "authCodeSent": "We sent a 6-digit code to {email}. It is valid for 10 minutes. Check the spam folder if you cannot find it.",
+  "@authCodeSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "authCodeLabel": "6-digit code",
+  "authCodeInvalid": "Enter the 6 digits from the email",
+  "authVerifyCode": "Verify code",
+  "authResend": "Resend code",
+  "authResendIn": "Resend code in {seconds}s",
+  "@authResendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "authCodeResent": "A new code is on its way.",
+  "authChangeEmail": "Use a different email",
+  "authNewPasswordTitle": "Choose a new password",
+  "authNewPassword": "New password",
+  "authSaveNewPassword": "Save and log in",
+  "authPasswordReset": "Password changed. You are now logged in.",
+  "authStepEmail": "Email",
+  "authStepCode": "Code",
+  "authStepPassword": "New password",
+  "authVerifyTitle": "Check your email",
+  "authVerifyIntro": "Enter the code to finish creating your account.",
+  "authVerify": "Verify and continue",
+  "authBackToLogin": "Back to login"
 }

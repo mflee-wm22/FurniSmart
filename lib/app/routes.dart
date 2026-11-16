@@ -2,6 +2,8 @@
 class Routes {
   Routes._();
   static const auth = '/auth';
+  static const forgotPassword = '/auth/forgot';
+  static const verifyEmail = '/auth/verify'; // ?email=...
   static const analysis = '/analysis';
   static const recommendations = '/recommendations';
   static const compatibility = '/compatibility';
