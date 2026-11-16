@@ -169,4 +169,12 @@ void main() {
     expect(const AuthFailure(AuthFailureCode.badCode).code, AuthFailureCode.badCode);
     expect(oauthRedirect, 'furnismart://login-callback');
   });
+
+  test('wrong password and existing email point Google users to the Google button', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final t = lookupAppLocalizations(locale);
+      expect(const AuthFailure(AuthFailureCode.invalidCredentials).text(t), contains('Google'), reason: '$locale');
+      expect(const AuthFailure(AuthFailureCode.emailExists).text(t), contains('Google'), reason: '$locale');
+    }
+  });
 }
