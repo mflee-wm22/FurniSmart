@@ -101,3 +101,31 @@ def test_segmenter_skips_when_memory_is_short(monkeypatch):
     monkeypatch.setattr(segmenter, "free_memory_mb", lambda: 100.0)
     monkeypatch.setattr(seg, "_load", lambda: None)
     assert seg.mask(room_with_sofa(), (100, 120, 300, 220), photo_key="y") is None
+    assert seg.last_reason == "memory 100 MB"
+
+
+def test_segmenter_asks_to_make_room_before_giving_up(monkeypatch):
+    from app.ai import segmenter
+    free = {"mb": 150.0}
+    calls = []
+
+    def make_room():
+        calls.append(1)
+        free["mb"] = 400.0
+
+    seg = segmenter.ItemSegmenter("enc.onnx", "dec.onnx", make_room=make_room)
+    monkeypatch.setattr(segmenter.ItemSegmenter, "available", property(lambda self: True))
+    monkeypatch.setattr(segmenter, "free_memory_mb", lambda: free["mb"])
+    monkeypatch.setattr(seg, "_load", lambda: None)
+    monkeypatch.setattr(seg, "_encode", lambda image: np.zeros(1))
+    monkeypatch.setattr(seg, "_decode", lambda size, box: np.ones((300, 400), bool))
+    assert seg.mask(room_with_sofa(), (100, 120, 300, 220), photo_key="z") is not None
+    assert calls == [1]
+
+
+def test_detector_unload_frees_the_session():
+    from app.ai.furniture_detection import FurnitureDetector
+    det = FurnitureDetector("missing.onnx")
+    det._session = object()
+    det.unload()
+    assert not det.is_loaded

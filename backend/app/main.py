@@ -35,7 +35,9 @@ async def lifespan(app: FastAPI):
         settings.yolo_model_path, settings.yolo_confidence_threshold, settings.yolo_iou_threshold,
     )
     # Loaded on the first colour preview only, to keep start-up memory low.
-    app.state.segmenter = ItemSegmenter(settings.sam_encoder_path, settings.sam_decoder_path)
+    # When memory is short it unloads the detector for a moment (reloaded on the next analysis).
+    app.state.segmenter = ItemSegmenter(settings.sam_encoder_path, settings.sam_decoder_path,
+                                        make_room=app.state.detector.unload)
     if settings.app_env != "test":
         # Load the model during startup so the first user request is not slow.
         await asyncio.to_thread(app.state.detector.warm_up)

@@ -106,6 +106,18 @@ class FurnitureDetector:
                 logger.info("Detector loaded from %s (%d classes)", self.model_path, len(CLASS_NAMES))
         return self._session
 
+    def unload(self) -> None:
+        """Free the model's memory (it loads again on the next detection, about a second).
+        Used to make room for the colour preview model on the 512 MB server; AI jobs run one
+        at a time, so no detection is running when this is called."""
+        with self._lock:
+            self._session = None
+        import gc
+
+        gc.collect()
+        release_memory()
+        logger.info("Detector unloaded to make room")
+
     @property
     def is_loaded(self) -> bool:
         return self._session is not None

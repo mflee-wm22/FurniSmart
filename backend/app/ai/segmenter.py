@@ -19,6 +19,7 @@ item is instant.
 import logging
 import threading
 from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -68,8 +69,10 @@ def free_memory_mb() -> float | None:
 
 
 class ItemSegmenter:
-    def __init__(self, encoder_path: str, decoder_path: str):
+    def __init__(self, encoder_path: str, decoder_path: str, make_room: Callable[[], None] | None = None):
+        """`make_room` is called when memory is short, before giving up (frees other models)."""
         self.encoder_path, self.decoder_path = Path(encoder_path), Path(decoder_path)
+        self.make_room = make_room
         self._encoder = self._decoder = None
         self._lock = threading.Lock()
         self._embedding_key: str | None = None
@@ -114,6 +117,9 @@ class ItemSegmenter:
                 self._load()
                 if self._embedding_key != photo_key:
                     free = free_memory_mb()
+                    if free is not None and free < NEEDED_MB and self.make_room is not None:
+                        self.make_room()          # e.g. unload the detector for a moment
+                        free = free_memory_mb()
                     if free is not None and free < NEEDED_MB:
                         logger.warning("Segmenter skipped: %.0f MB free, need %d", free, NEEDED_MB)
                         self.last_reason = f"memory {free:.0f} MB"
