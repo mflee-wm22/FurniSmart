@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 SAM_SIZE = 1024                 # the encoder works on the photo scaled so its longer side is 1024
 BOX_PAD = 0.02                  # detection boxes often cut the item's edge; prompt a little wider
 MIN_PREDICTED_IOU = 0.6         # the decoder's own quality estimate; below this, use GrabCut
-NEEDED_MB = 220                 # free memory needed to run the encoder safely (it peaks at ~185 MB)
+NEEDED_MB = 400                 # free memory needed to run the 1024 px encoder (crashed the 512 MB server at 220)
 MASK_CACHE = 12
 
 
