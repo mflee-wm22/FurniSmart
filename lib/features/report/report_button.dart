@@ -84,9 +84,12 @@ Future<Uint8List> makeRoomReport(CurrentAnalysis current, AppLocalizations t) as
           .toList();
   final photoF = fetch(current.analysis.imageUrl);
   final productF = Future.wait([for (final c in current.checks) fetch(c.productImageUrl)]);
+  final walls = current.analysis.extraPhotos;
+  final wallF = Future.wait([for (final w in walls) fetch(w.imageUrl)]);
   final fontsF = _loadFonts(t, current);
   final plan = recs?.layout == null ? null : await renderPlanPng(recs!.layout!, label: t.furniture, colours: colours);
   final products = await productF;
+  final wallBytes = await wallF;
 
   return buildReportPdf(
     ReportData(
@@ -99,6 +102,10 @@ Future<Uint8List> makeRoomReport(CurrentAnalysis current, AppLocalizations t) as
       productPhotos: {
         for (var i = 0; i < current.checks.length; i++)
           if (products[i] != null) current.checks[i].id: products[i]!,
+      },
+      wallPhotos: {
+        for (var i = 0; i < walls.length; i++)
+          if (wallBytes[i] != null) walls[i].wall: wallBytes[i]!,
       },
     ),
     t,

@@ -136,6 +136,7 @@ class RoomAnalysisResponse(BaseModel):
     # None = not corrected. method: auto | manual; warm: the light was yellow.
     lighting_fix: LightingFixInfo | None = None
     extra_photos: list[RoomPhotoResponse] = []
+    saved_plans: list["SavedPlan"] = []
 
 
 
@@ -208,6 +209,17 @@ class RecommendationResponse(BaseModel):
 class LayoutSaveRequest(BaseModel):
     """The whole plan, as edited by the user (at most 40 pieces)."""
     layout: LayoutPlan
+
+
+class SavedPlan(BaseModel):
+    """A 2D plan the user kept to compare with others (v1.14)."""
+    name: str = Field(min_length=1, max_length=30)
+    layout: LayoutPlan
+    saved_at: datetime
+
+
+class SavedPlansRequest(BaseModel):
+    plans: list[SavedPlan] = Field(max_length=3)
 
 
 class LayoutSaveResponse(BaseModel):

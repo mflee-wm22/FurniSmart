@@ -109,6 +109,36 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
     );
   }
 
+  /// Keep the current 2D plan as "Plan A/B/C" (at most 3; the caller checks there is room).
+  Future<void> savePlanForCompare(String name) async {
+    final current = state;
+    final plan = current?.recommendations?.layout;
+    if (current == null || plan == null) return;
+    await _setSavedPlans([...current.analysis.savedPlans, SavedPlan(name: name, plan: plan, savedAt: DateTime.now())]);
+  }
+
+  Future<void> deleteSavedPlan(int index) async {
+    final current = state;
+    if (current == null) return;
+    await _setSavedPlans([...current.analysis.savedPlans]..removeAt(index));
+  }
+
+  /// Make a saved plan the room's plan again (the current one is replaced, so save it first if wanted).
+  Future<void> useSavedPlan(int index) async {
+    final saved = state?.analysis.savedPlans[index];
+    if (saved != null) await saveLayout(saved.plan);
+  }
+
+  Future<void> _setSavedPlans(List<SavedPlan> plans) async {
+    final current = state;
+    if (current == null) return;
+    final stored = await _repo.saveSavedPlans(current.analysis.id, plans);
+    final now = state;
+    if (now != null && now.analysis.id == current.analysis.id) {
+      state = now.copyWith(analysis: now.analysis.withSavedPlans(stored));
+    }
+  }
+
   // Editing (v1.2): every call talks to the server first, then updates local state. -----
 
   /// Store the 2D layout as the user arranged it. Throws ApiException on failure.

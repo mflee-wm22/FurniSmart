@@ -44,6 +44,7 @@ void main() {
         photo: await _png(400, 300),
         plan: await renderPlanPng(sampleRecs().layout!, label: t.furniture, maxWidthPx: 400),
         productPhotos: {'c1': await _png(80, 80)},
+        wallPhotos: {'left': await _png(300, 200), 'bottom': await _png(300, 200)},
       ),
       t,
     );

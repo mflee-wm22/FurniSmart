@@ -17,6 +17,7 @@ ANALYSIS_DETAIL_SELECT = (
     "id,title,image_path,image_width,image_height,is_empty_room,is_saved,created_at,"
     "selected_style,room_type,layout_edited,recommendations_stale,"
     "wall_colour,floor_colour,room_length_m,room_width_m,dimensions_estimated,occupied_area_m2,occupancy_pct,high_occupancy,layout,"
+    "saved_plans,"
     "dominant_colours(rank,hex_code,proportion_pct,hue,saturation_pct,value_pct),"
     "detected_furniture(id,class_name,bbox_x,bbox_y,bbox_width,bbox_height,confidence_score,user_added,"
     "alt_class_name,alt_confidence,confirmed),"
@@ -210,6 +211,11 @@ async def delete_stale_drafts(db: SupabaseRest, older_than: timedelta) -> list[s
 
 
 # --- Editing (v1.2) ---------------------------------------------------------
+
+async def save_saved_plans(db: SupabaseRest, analysis_id: UUID, plans: list[dict[str, Any]]) -> bool:
+    rows = await db.update("room_analyses", {"id": f"eq.{analysis_id}"}, {"saved_plans": plans})
+    return bool(rows)
+
 
 async def save_layout(db: SupabaseRest, analysis_id: UUID, layout: dict[str, Any],
                       summary: dict[str, Any]) -> bool:

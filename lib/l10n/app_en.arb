@@ -1124,5 +1124,67 @@
     }
   },
   "wallBusy": "Looking at the photo...",
-  "wallAdded": "Added. The 2D plan in Ideas will be updated."
+  "wallAdded": "Added. The 2D plan in Ideas will be updated.",
+  "cmpTitle": "Compare plans",
+  "cmpHint": "Save this plan, try another arrangement (move pieces or tap Arrange for me), save that too, then compare them side by side.",
+  "cmpSave": "Save this plan as {name}",
+  "@cmpSave": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cmpFull": "You can keep 3 plans. Delete one to save another.",
+  "cmpPlanName": "Plan {letter}",
+  "@cmpPlanName": {
+    "placeholders": {
+      "letter": {
+        "type": "String"
+      }
+    }
+  },
+  "cmpCurrent": "Current plan",
+  "cmpCompare": "Compare",
+  "cmpSaved": "Saved as {name}.",
+  "@cmpSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cmpScore": "Fit score",
+  "cmpProblems": "Problems",
+  "cmpFree": "Free floor",
+  "cmpPieces": "Pieces",
+  "cmpBetter": "better",
+  "cmpUse": "Use this plan",
+  "cmpUseConfirm": "Your current plan will be replaced by {name}. Save the current plan first if you want to keep it.",
+  "@cmpUseConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cmpUsed": "{name} is now the room's plan.",
+  "@cmpUsed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cmpNoProblems": "No problems",
+  "cmpSizeChanged": "The room size has changed since this plan was saved, so it cannot be used now.",
+  "cmpSavedOn": "Saved {date}",
+  "@cmpSavedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "reportOtherWalls": "Other walls"
 }

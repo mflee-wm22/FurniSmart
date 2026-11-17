@@ -26,7 +26,11 @@ class ReportData {
     this.photo,
     this.plan,
     this.productPhotos = const {},
+    this.wallPhotos = const {},
   });
+
+  /// Photos of the other walls by wall (left, right, bottom), when the user added any.
+  final Map<String, Uint8List> wallPhotos;
 
   final RoomAnalysis analysis;
   final Recommendations? recommendations;
@@ -106,6 +110,7 @@ Future<Uint8List> buildReportPdf(ReportData d, AppLocalizations t, {ReportFonts?
       _header(t, d.analysis, date),
       pw.SizedBox(height: 14),
       if (d.photo != null) _photo(t, d.analysis, d.photo!),
+      if (d.wallPhotos.isNotEmpty) ..._titled(t.reportOtherWalls, [_wallPhotos(t, d.wallPhotos)]),
       ..._titled(t.reportRoomTitle, [
         _roomColours(t, d.analysis),
         pw.SizedBox(height: 10),
@@ -200,6 +205,25 @@ pw.Widget _swatch(String hex, {String? caption, double size = 34}) => pw.Column(
         if (caption != null) pw.Text(caption, style: const pw.TextStyle(fontSize: 8)),
       ],
     );
+
+/// The extra wall photos in one row, each with its wall's name.
+pw.Widget _wallPhotos(AppLocalizations t, Map<String, Uint8List> photos) {
+  String label(String wall) => switch (wall) { 'left' => t.wallSideLeft, 'right' => t.wallSideRight, _ => t.wallBehind };
+  return pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+    for (final wall in const ['left', 'right', 'bottom'])
+      if (photos[wall] case final bytes?)
+        pw.Expanded(
+          child: pw.Padding(
+            padding: const pw.EdgeInsets.only(right: 8),
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              pw.SizedBox(height: 110, child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.contain)),
+              pw.SizedBox(height: 3),
+              pw.Text(label(wall), style: const pw.TextStyle(fontSize: 9, color: _grey)),
+            ]),
+          ),
+        ),
+  ]);
+}
 
 /// The photo with the detected furniture boxed and named, as in the app.
 pw.Widget _photo(AppLocalizations t, RoomAnalysis a, Uint8List bytes) {

@@ -3,6 +3,7 @@
 library;
 
 import '../furniture_types.dart';
+import 'recommendations.dart';
 
 double _d(Object? v) => (v as num).toDouble();
 
@@ -120,6 +121,24 @@ class DetectedFurniture {
   final bool recolorable;
 }
 
+/// A 2D plan the user kept, to compare with the current one or another saved one.
+class SavedPlan {
+  const SavedPlan({required this.name, required this.plan, required this.savedAt});
+
+  factory SavedPlan.fromJson(Map<String, dynamic> j) => SavedPlan(
+        name: j['name'] as String,
+        plan: LayoutPlan.fromJson(j['layout'] as Map<String, dynamic>),
+        savedAt: DateTime.parse(j['saved_at'] as String).toLocal(),
+      );
+
+  final String name;
+  final LayoutPlan plan;
+  final DateTime savedAt;
+
+  Map<String, dynamic> toJson() =>
+      {'name': name, 'layout': plan.toJson(), 'saved_at': savedAt.toUtc().toIso8601String()};
+}
+
 /// An extra photo of one other wall of the room.
 class RoomPhoto {
   const RoomPhoto({required this.wall, required this.imageUrl, required this.detected});
@@ -172,6 +191,7 @@ class RoomAnalysis {
     this.recommendationsStale = false,
     this.lightingFix,
     this.extraPhotos = const [],
+    this.savedPlans = const [],
   });
 
   factory RoomAnalysis.fromJson(Map<String, dynamic> j) => RoomAnalysis(
@@ -199,7 +219,13 @@ class RoomAnalysis {
         extraPhotos: [
           for (final p in j['extra_photos'] as List? ?? const []) RoomPhoto.fromJson(p as Map<String, dynamic>),
         ],
+        savedPlans: [
+          for (final p in j['saved_plans'] as List? ?? const []) SavedPlan.fromJson(p as Map<String, dynamic>),
+        ],
       );
+
+  /// 2D plans the user kept to compare (at most 3).
+  final List<SavedPlan> savedPlans;
 
   /// Optional photos of the other walls (left, right, bottom); empty for a one-photo room.
   final List<RoomPhoto> extraPhotos;
@@ -252,6 +278,8 @@ class RoomAnalysis {
 
   RoomAnalysis withExtraPhotos(List<RoomPhoto> photos) => _copy(selectedStyle: selectedStyle, extraPhotos: photos);
 
+  RoomAnalysis withSavedPlans(List<SavedPlan> plans) => _copy(selectedStyle: selectedStyle, savedPlans: plans);
+
   /// Separate from copyWith because `null` is a valid value ("no style").
   RoomAnalysis withStyle(String? style) => _copy(selectedStyle: style);
 
@@ -267,6 +295,7 @@ class RoomAnalysis {
     String? roomType,
     bool? roomTypeChosen,
     List<RoomPhoto>? extraPhotos,
+    List<SavedPlan>? savedPlans,
   }) {
     final furniture = detectedFurniture ?? this.detectedFurniture;
     return RoomAnalysis(
@@ -288,6 +317,7 @@ class RoomAnalysis {
       roomTypeChosen: roomTypeChosen ?? this.roomTypeChosen,
       recommendationsStale: recommendationsStale ?? this.recommendationsStale,
       extraPhotos: extraPhotos ?? this.extraPhotos,
+      savedPlans: savedPlans ?? this.savedPlans,
     );
   }
 }

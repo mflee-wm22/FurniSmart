@@ -192,3 +192,34 @@ def test_openings_can_be_added_but_surfaces_and_ignored_names_cannot(repo):
         add(class_name="_surface")
     with pytest.raises(AppError):
         add(class_name="_ignore")
+
+
+def test_saved_plans_round_trip_through_the_response_model():
+    """v1.14: saved plans are validated and come back with the room."""
+    from datetime import datetime, timezone
+
+    from app.schemas import RoomAnalysisResponse, SavedPlan
+
+    plan = {"room_length_m": 4.0, "room_width_m": 3.0,
+            "items": [{"furniture_type": "sofa", "x_m": 1.0, "y_m": 0.0, "width_m": 2.1, "depth_m": 0.9,
+                       "status": "existing"}], "openings": []}
+    saved = SavedPlan.model_validate({"name": "Plan A", "layout": plan, "saved_at": datetime.now(timezone.utc)})
+    room = RoomAnalysisResponse(
+        id="a", title="t", image_url="", image_width=1, image_height=1, is_empty_room=False, is_saved=True,
+        dominant_colours=[], wall_colour=None, floor_colour=None, detected_furniture=[],
+        created_at=datetime.now(timezone.utc), saved_plans=[saved])
+    assert room.model_dump(mode="json")["saved_plans"][0]["layout"]["items"][0]["furniture_type"] == "sofa"
+
+
+def test_a_saved_plan_with_an_unknown_piece_is_refused():
+    import pytest
+
+    from app.core.errors import AppError
+    from app.schemas import LayoutPlan
+    from app.services.editing_service import _check_layout
+
+    bad = LayoutPlan.model_validate({"room_length_m": 4.0, "room_width_m": 3.0, "openings": [],
+                                     "items": [{"furniture_type": "spaceship", "x_m": 0, "y_m": 0,
+                                                "width_m": 1, "depth_m": 1, "status": "existing"}]})
+    with pytest.raises(AppError):
+        _check_layout(bad)

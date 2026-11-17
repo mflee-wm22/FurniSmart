@@ -13,7 +13,9 @@ from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode
 from app.db import repository
 from app.db.supabase_rest import SupabaseRest
-from app.schemas import DetectedFurniture, FurnitureAddRequest, LayoutPlan, LayoutSaveResponse, SpaceSummary
+from app.schemas import (
+    DetectedFurniture, FurnitureAddRequest, LayoutPlan, LayoutSaveResponse, SavedPlan, SpaceSummary,
+)
 from app.services import mappers
 
 MAX_LAYOUT_ITEMS = 40
@@ -43,6 +45,28 @@ async def save_layout(*, analysis_id: UUID, layout: LayoutPlan, db: SupabaseRest
     if (abs(layout.room_length_m - float(row["room_length_m"])) > TOLERANCE_M
             or abs(layout.room_width_m - float(row["room_width_m"])) > TOLERANCE_M):
         raise _invalid("The layout does not match the room size.")
+    _check_layout(layout)
+
+    # Resizing or removing pieces changes how full the room is, so keep that in step.
+    occupied = sum(i.width_m * i.depth_m for i in layout.items if i.furniture_type != "rug")
+    summary = summarise_area(occupied, layout.room_length_m, layout.room_width_m, settings.high_occupancy_threshold)
+    summary_payload = SpaceSummary(**summary.__dict__)
+    if not await repository.save_layout(db, analysis_id, layout.model_dump(mode="json"), summary_payload.model_dump()):
+        raise AppError(ErrorCode.NOT_FOUND, 404)
+    return LayoutSaveResponse(layout=layout, space_summary=summary_payload)
+
+
+async def save_saved_plans(*, analysis_id: UUID, plans: list[SavedPlan], db: SupabaseRest) -> list[SavedPlan]:
+    """Replace the room's saved plans (at most 3). Each must be a valid plan of its own size."""
+    for p in plans:
+        _check_layout(p.layout)
+    if not await repository.save_saved_plans(db, analysis_id, [p.model_dump(mode="json") for p in plans]):
+        raise AppError(ErrorCode.NOT_FOUND, 404)
+    return plans
+
+
+def _check_layout(layout: LayoutPlan) -> None:
+    """Shape checks shared by the live layout and the saved ones."""
     if len(layout.items) > MAX_LAYOUT_ITEMS:
         raise _invalid("Too many pieces in the layout.")
 
@@ -65,14 +89,6 @@ async def save_layout(*, analysis_id: UUID, layout: LayoutPlan, db: SupabaseRest
             raise _invalid("A door or window has an unrealistic width.")
         if o.offset_m + o.width_m > wall_length + TOLERANCE_M:
             raise _invalid("A door or window is longer than its wall.")
-
-    # Resizing or removing pieces changes how full the room is, so keep that in step.
-    occupied = sum(i.width_m * i.depth_m for i in layout.items if i.furniture_type != "rug")
-    summary = summarise_area(occupied, layout.room_length_m, layout.room_width_m, settings.high_occupancy_threshold)
-    summary_payload = SpaceSummary(**summary.__dict__)
-    if not await repository.save_layout(db, analysis_id, layout.model_dump(mode="json"), summary_payload.model_dump()):
-        raise AppError(ErrorCode.NOT_FOUND, 404)
-    return LayoutSaveResponse(layout=layout, space_summary=summary_payload)
 
 
 async def set_style(*, analysis_id: UUID, style: str | None, db: SupabaseRest) -> None:

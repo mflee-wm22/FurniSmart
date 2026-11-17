@@ -9,7 +9,7 @@ from app.ai.room_type import infer_room_type
 from app.schemas import (
     ArrangementSuggestion, ColourRecommendation, CompatibilityResponse, DetectedFurniture,
     DominantColour, LayoutPlan, Message, ProductColourScore, RecommendationResponse, RoomEffect,
-    RoomAnalysisResponse, RoomPhotoResponse, SizeSuggestion, SpaceSummary,
+    RoomAnalysisResponse, RoomPhotoResponse, SavedPlan, SizeSuggestion, SpaceSummary,
 )
 
 # Records saved before v1.1 may use COCO names that YOLO-World does not
@@ -136,6 +136,7 @@ def analysis_schema(row: dict[str, Any], image_url: str, photo_urls: dict[str, s
         created_at=row["created_at"],
         extra_photos=[room_photo_schema(p, (photo_urls or {}).get(p["image_path"], ""))
                       for p in sorted(row.get("room_photos") or [], key=lambda p: p["wall"])],
+        saved_plans=[SavedPlan.model_validate(p) for p in row.get("saved_plans") or []],
     )
 
 

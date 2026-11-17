@@ -86,6 +86,13 @@ class FurniSmartRepository {
     );
   }
 
+  Future<List<SavedPlan>> saveSavedPlans(String analysisId, List<SavedPlan> plans) async {
+    final json = await _api.putJson('/v1/rooms/$analysisId/saved-plans', {
+      'plans': [for (final p in plans) p.toJson()],
+    });
+    return [for (final p in json['plans'] as List) SavedPlan.fromJson(p as Map<String, dynamic>)];
+  }
+
   /// `null` clears the choice.
   Future<void> saveStyle(String analysisId, String? style) =>
       _api.putEmpty('/v1/rooms/$analysisId/style', {'style': style});
