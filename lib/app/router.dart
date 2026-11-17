@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/providers.dart';
+import '../core/settings/app_settings.dart';
 import '../features/analysis/room_analysis_screen.dart';
 import '../features/auth/auth_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/verify_email_screen.dart';
 import '../features/compatibility/compatibility_screen.dart';
 import '../features/history/history_screen.dart';
+import '../features/onboarding/onboarding_screen.dart';
 import '../features/recommendations/recommendations_screen.dart';
 import '../features/settings/settings_screen.dart';
 import 'main_shell.dart';
@@ -26,6 +28,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: Routes.analysis,
     refreshListenable: Listenable.merge([refresh, auth.recovering]),
     redirect: (context, state) {
+      if (state.matchedLocation == Routes.welcome) return null;
+      if (!(ref.read(sharedPreferencesProvider).getBool(OnboardingScreen.doneKey) ?? false)) return Routes.welcome;
       final signedIn = auth.currentSession != null;
       final atAuth = state.matchedLocation.startsWith(Routes.auth);
       if (!signedIn) return atAuth ? null : Routes.auth;
@@ -35,7 +39,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: Routes.auth, builder: (_, _) => const AuthScreen(), routes: [
+      GoRoute(path: Routes.welcome, builder: (_, _) => const OnboardingScreen()),
+      GoRoute(
+          path: Routes.auth,
+          builder: (_, s) => AuthScreen(
+                // A new key, so "Register with this email" from Forgot password re-opens on the Register tab.
+                key: ValueKey(s.uri.query),
+                register: s.uri.queryParameters['register'] == '1',
+                email: s.uri.queryParameters['email'] ?? '',
+              ),
+          routes: [
         GoRoute(path: 'forgot', builder: (_, s) => ForgotPasswordScreen(email: s.uri.queryParameters['email'] ?? '')),
         GoRoute(path: 'verify', builder: (_, s) => VerifyEmailScreen(email: s.uri.queryParameters['email'] ?? '')),
       ]),

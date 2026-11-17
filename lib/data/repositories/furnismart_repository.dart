@@ -15,7 +15,7 @@ class FurniSmartRepository {
 
   final ApiClient _api;
 
-  Future<void> wakeUpServer() => _api.wakeUp();
+  Future<bool> wakeUpServer() => _api.wakeUp();
 
   // UD1 ----------------------------------------------------------------------
   /// [emptyRoom]: the user says there is no furniture, so only doors and windows are looked for.

@@ -30,6 +30,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   _Step _step = _Step.email;
   bool _busy = false;
   String? _error;
+  AuthFailureCode? _errorCode;
 
   late final AuthRepository _auth = ref.read(authRepositoryProvider);
 
@@ -50,11 +51,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _errorCode = null;
     });
     try {
       await action();
     } on AuthFailure catch (e) {
-      if (mounted) setState(() => _error = e.text(context.l10n));
+      if (mounted) {
+        setState(() {
+          _error = e.text(context.l10n);
+          _errorCode = e.code;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -150,6 +157,18 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       validator: (v) => Validators.email(t, v),
                     ),
                     if (_error != null) AuthError(_error!),
+                    if (_errorCode == AuthFailureCode.notRegistered)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => context.go(Uri(
+                            path: Routes.auth,
+                            queryParameters: {'register': '1', 'email': _email.text.trim()},
+                          ).toString()),
+                          icon: const Icon(Icons.person_add_alt),
+                          label: Text(t.authRegisterThisEmail),
+                        ),
+                      ),
                     const SizedBox(height: 20),
                     BusyButton(label: t.authSendCode, busy: _busy, onPressed: _sendCode),
                   ],

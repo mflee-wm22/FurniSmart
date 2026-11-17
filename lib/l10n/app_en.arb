@@ -20,7 +20,7 @@
   "authHidePassword": "Hide password",
   "authAccountCreated": "Account created. Enter the 6-digit code we emailed you to finish.",
   "authErrEmailExists": "This email already has an account. Log in instead. If you used Google before, tap Continue with Google.",
-  "authErrInvalidCredentials": "Wrong email or password. If you signed up with Google, tap Continue with Google, or tap Forgot password? to set a password for this app.",
+  "authErrInvalidCredentials": "Wrong password. Tap Forgot password? if you don't remember it.",
   "authErrEmailNotConfirmed": "Please confirm your email first. Enter the 6-digit code we emailed you.",
   "authErrWeakPassword": "Password is too weak. Use at least 8 characters with letters and numbers.",
   "authErrRateLimited": "Too many attempts. Please wait a minute and try again.",
@@ -1035,5 +1035,50 @@
   "authVerifyTitle": "Check your email",
   "authVerifyIntro": "Enter the code to finish creating your account.",
   "authVerify": "Verify and continue",
-  "authBackToLogin": "Back to login"
+  "authBackToLogin": "Back to login",
+  "authErrNotRegistered": "This email is not registered yet. Tap Register to create an account.",
+  "authErrGoogleOnly": "This email signs in with Google and has no FurniSmart password. Tap Continue with Google, or tap Forgot password? to set one.",
+  "authRegisterThisEmail": "Register with this email",
+  "welcomeBack": "Welcome back, {name}!",
+  "@welcomeBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "welcomeNew": "Account created. Welcome, {name}!",
+  "@welcomeNew": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serverWaking": "Starting the server. The first analysis may take up to a minute; you can take your photo now.",
+  "serverOffline": "Cannot reach the server. Check the internet connection.",
+  "serverReady": "Server ready",
+  "obSkip": "Skip",
+  "obNext": "Next",
+  "obStart": "Get started",
+  "ob1Title": "Photograph your room",
+  "ob1Body": "Take or upload one photo. FurniSmart finds the wall, floor and main colours, and the furniture in the room.",
+  "ob2Title": "Get ideas",
+  "ob2Body": "Colour advice, furniture sizes that fit, and a 2D floor plan where you can move every piece.",
+  "ob3Title": "Will it match?",
+  "ob3Body": "Thinking of buying a sofa or a lamp? Upload its photo in Match to see if its colours suit your room.",
+  "ob4Title": "Save and share",
+  "ob4Body": "Your rooms are kept in History. Export a PDF report to share with family or a designer.",
+  "settingsTutorial": "How to use FurniSmart",
+  "settingsDeleting": "Deleting your account...",
+  "settingsDeleted": "Your account has been deleted.",
+  "settingsSignInMethods": "Sign-in methods",
+  "methodPassword": "Email and password",
+  "methodGoogle": "Google",
+  "methodSet": "Set",
+  "methodNotSet": "Not set",
+  "methodLinked": "Linked",
+  "methodNotLinked": "Not linked. Tap Continue with Google on the login screen with this email to link it.",
+  "settingsSetPassword": "Set a password",
+  "settingsSetPasswordHint": "So you can also log in with your email and password."
 }

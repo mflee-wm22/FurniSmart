@@ -27,13 +27,20 @@ class _FakeAuth extends Fake implements AuthRepository {
   }
 
   @override
-  Future<void> login(String email, String password) async => calls.add('login $email');
+  Future<void> login(String email, String password) async {
+    calls.add('login $email');
+    if (email == 'nobody@example.com') throw const AuthFailure(AuthFailureCode.notRegistered);
+    if (email == 'google@example.com') throw const AuthFailure(AuthFailureCode.googleOnly);
+  }
 
   @override
   Future<void> signInWithGoogle() async => calls.add('google');
 
   @override
-  Future<void> sendResetCode(String email) async => calls.add('send $email');
+  Future<void> sendResetCode(String email) async {
+    calls.add('send $email');
+    if (email == 'nobody@example.com') throw const AuthFailure(AuthFailureCode.notRegistered);
+  }
 
   @override
   Future<void> verifyResetCode(String email, String code) async {
@@ -56,7 +63,14 @@ Future<void> _pump(WidgetTester tester, _FakeAuth auth, {String start = Routes.a
   tester.view.devicePixelRatio = 2.5;
   addTearDown(tester.view.reset);
   final router = GoRouter(initialLocation: start, routes: [
-    GoRoute(path: Routes.auth, builder: (_, _) => const AuthScreen(), routes: [
+    GoRoute(
+        path: Routes.auth,
+        builder: (_, s) => AuthScreen(
+              key: ValueKey(s.uri.query),
+              register: s.uri.queryParameters['register'] == '1',
+              email: s.uri.queryParameters['email'] ?? '',
+            ),
+        routes: [
       GoRoute(path: 'forgot', builder: (_, s) => ForgotPasswordScreen(email: s.uri.queryParameters['email'] ?? '')),
       GoRoute(path: 'verify', builder: (_, s) => VerifyEmailScreen(email: s.uri.queryParameters['email'] ?? '')),
     ]),
@@ -170,11 +184,55 @@ void main() {
     expect(oauthRedirect, 'furnismart://login-callback');
   });
 
-  test('wrong password and existing email point Google users to the Google button', () {
+  test('Google-only and existing emails point to the Google button', () {
     for (final locale in AppLocalizations.supportedLocales) {
       final t = lookupAppLocalizations(locale);
-      expect(const AuthFailure(AuthFailureCode.invalidCredentials).text(t), contains('Google'), reason: '$locale');
+      expect(const AuthFailure(AuthFailureCode.googleOnly).text(t), contains('Google'), reason: '$locale');
       expect(const AuthFailure(AuthFailureCode.emailExists).text(t), contains('Google'), reason: '$locale');
     }
+  });
+
+  test('SignInMethods', () {
+    expect(const SignInMethods({}).registered, isFalse);
+    expect(const SignInMethods({'google'}).googleOnly, isTrue);
+    expect(const SignInMethods({'google', 'password'}).googleOnly, isFalse);
+  });
+
+  testWidgets('login with an unregistered email offers to register it', (tester) async {
+    final auth = _FakeAuth();
+    await _pump(tester, auth);
+    await tester.enterText(_field('Email'), 'nobody@example.com');
+    await tester.enterText(_field('Password'), 'whatever1');
+    await tester.tap(find.widgetWithText(FilledButton, 'Login'));
+    await tester.pumpAndSettle();
+    expect(find.text('This email is not registered yet. Tap Register to create an account.'), findsOneWidget);
+
+    await tester.tap(find.text('Register with this email'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.text('nobody@example.com'), findsOneWidget);
+  });
+
+  testWidgets('login with a Google-only email says so', (tester) async {
+    await _pump(tester, _FakeAuth());
+    await tester.enterText(_field('Email'), 'google@example.com');
+    await tester.enterText(_field('Password'), 'whatever1');
+    await tester.tap(find.widgetWithText(FilledButton, 'Login'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('signs in with Google'), findsOneWidget);
+  });
+
+  testWidgets('forgot password with an unregistered email stays on step 1', (tester) async {
+    final auth = _FakeAuth();
+    await _pump(tester, auth, start: '${Routes.forgotPassword}?email=nobody@example.com');
+    await tester.tap(find.text('Send code'));
+    await tester.pumpAndSettle();
+    expect(find.text('This email is not registered yet. Tap Register to create an account.'), findsOneWidget);
+    expect(find.textContaining('We sent a 6-digit code'), findsNothing);
+
+    await tester.tap(find.text('Register with this email'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.text('nobody@example.com'), findsOneWidget);
   });
 }

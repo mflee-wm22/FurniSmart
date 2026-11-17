@@ -12,7 +12,11 @@ import 'auth_widgets.dart';
 /// Login and Register on one screen (RSW3 UD4 steps 1-2, FR10, FR11),
 /// plus Google sign-in and the way into "Forgot password".
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({super.key, this.register = false, this.email = ''});
+
+  /// Open on the Register tab (from "Forgot password" when the email has no account).
+  final bool register;
+  final String email;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -20,13 +24,14 @@ class AuthScreen extends ConsumerStatefulWidget {
 
 class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  late final _email = TextEditingController(text: widget.email);
   final _password = TextEditingController();
   final _confirm = TextEditingController();
-  bool _isRegister = false;
+  late bool _isRegister = widget.register;
   bool _busy = false;
   bool _googleBusy = false;
   String? _error;
+  AuthFailureCode? _errorCode;
 
   @override
   void dispose() {
@@ -42,6 +47,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _errorCode = null;
     });
     final auth = ref.read(authRepositoryProvider);
     try {
@@ -62,7 +68,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         await auth.resendSignupCode(_email.text).catchError((_) {});
         if (mounted) context.push(Uri(path: Routes.verifyEmail, queryParameters: {'email': _email.text.trim()}).toString());
       } else {
-        setState(() => _error = e.text(context.l10n));
+        setState(() {
+          _error = e.text(context.l10n);
+          _errorCode = e.code;
+        });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -89,6 +98,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     setState(() {
       _isRegister = register;
       _error = null;
+      _errorCode = null;
     });
     _formKey.currentState?.reset();
   }
@@ -158,6 +168,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   ),
                 ),
               if (_error != null) AuthError(_error!),
+              if (_errorCode == AuthFailureCode.notRegistered)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => _setMode(true),
+                    icon: const Icon(Icons.person_add_alt),
+                    label: Text(t.authRegisterThisEmail),
+                  ),
+                ),
               SizedBox(height: _isRegister || _error != null ? 20 : 4),
               BusyButton(label: _isRegister ? t.authRegister : t.authLogin, busy: _busy, onPressed: _submit),
               const OrDivider(),

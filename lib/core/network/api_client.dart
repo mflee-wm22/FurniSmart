@@ -54,11 +54,14 @@ class ApiClient {
   final GoTrueClient _auth;
   final Dio _dio;
 
-  /// Wakes a sleeping free-tier server in the background. Errors are ignored.
-  Future<void> wakeUp() async {
+  /// Wakes a sleeping free-tier server. True when it answered.
+  Future<bool> wakeUp() async {
     try {
       await _dio.get<void>('/health', options: Options(receiveTimeout: const Duration(seconds: 90)));
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<Map<String, dynamic>> getJson(String path, {Map<String, dynamic>? query}) =>

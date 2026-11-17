@@ -2,15 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../app/app_info.dart';
+import '../../app/routes.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
 import '../../core/settings/app_settings.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/image_pick.dart';
 import '../../core/utils/validators.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/widgets/feedback.dart';
+import '../auth/auth_widgets.dart';
 import 'profile_controller.dart';
 
 /// "Me" tab: profile, language, theme, account actions.
@@ -50,12 +55,9 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 8),
+          _SectionHeader(t.settingsSignInMethods),
+          const _SignInMethods(),
           _SectionHeader(t.settingsAccount),
-          ListTile(
-            leading: const Icon(Icons.lock_reset),
-            title: Text(t.settingsChangePassword),
-            onTap: () => showDialog<void>(context: context, builder: (_) => const _ChangePasswordDialog()),
-          ),
           ListTile(
             leading: const Icon(Icons.logout),
             title: Text(t.settingsLogout),
@@ -71,6 +73,11 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => _deleteAccount(context, ref),
           ),
           _SectionHeader(t.settingsAbout),
+          ListTile(
+            leading: const Icon(Icons.school_outlined),
+            title: Text(t.settingsTutorial),
+            onTap: () => context.push(Routes.welcome),
+          ),
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: Text(t.appName),
@@ -112,12 +119,32 @@ class SettingsScreen extends ConsumerWidget {
     final t = context.l10n;
     final ok = await showDialog<bool>(context: context, builder: (_) => const _DeleteAccountDialog());
     if (ok != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final errorColour = Theme.of(context).colorScheme.error;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(children: [
+            const CircularProgressIndicator(),
+            const SizedBox(width: 20),
+            Expanded(child: Text(t.settingsDeleting)),
+          ]),
+        ),
+      ),
+    );
     try {
-      await ref.read(furniSmartRepositoryProvider).deleteAccount();
-      // The account no longer exists: clear the local session; the router goes to Login.
-      await ref.read(authRepositoryProvider).logout();
-    } on ApiException catch (e) {
-      if (context.mounted) showSnack(context, t.apiError(e), error: true);
+      // Straight to Supabase: no wait for the analysis server to wake up.
+      await ref.read(authRepositoryProvider).deleteAccount();
+      navigator.pop();
+      messenger.showSnackBar(SnackBar(content: Text(t.settingsDeleted)));
+      // The session is cleared; the router goes to Login.
+    } catch (_) {
+      navigator.pop();
+      messenger.showSnackBar(SnackBar(content: Text(t.errGeneric), backgroundColor: errorColour));
     }
   }
 }
@@ -224,7 +251,7 @@ class _ProfileCardState extends ConsumerState<_ProfileCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      (name == null || name.isEmpty) ? email.split('@').first : name,
+                      (name == null || name.isEmpty) ? (_googleName(ref) ?? email.split('@').first) : name,
                       style: theme.textTheme.titleMedium,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -246,6 +273,13 @@ class _ProfileCardState extends ConsumerState<_ProfileCard> {
         ),
       ),
     );
+  }
+
+  /// Name from the Google account, for users who have not set their own.
+  static String? _googleName(WidgetRef ref) {
+    final meta = ref.read(currentSessionProvider)?.user.userMetadata ?? const {};
+    final v = meta['full_name'] ?? meta['name'];
+    return v is String && v.trim().isNotEmpty ? v.trim() : null;
   }
 
   static String _initial(String? name, String email) {
@@ -291,7 +325,10 @@ class _NameDialogState extends State<_NameDialog> {
 }
 
 class _ChangePasswordDialog extends ConsumerStatefulWidget {
-  const _ChangePasswordDialog();
+  const _ChangePasswordDialog({this.firstPassword = false});
+
+  /// Google-only account: "Set a password" instead of "Change password".
+  final bool firstPassword;
 
   @override
   ConsumerState<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
@@ -321,6 +358,7 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
     try {
       await ref.read(authRepositoryProvider).changePassword(_password.text);
       if (!mounted) return;
+      ref.invalidate(signInMethodsProvider);
       Navigator.pop(context);
       showSnack(context, t.settingsPasswordChanged);
     } on AuthFailure catch (e) {
@@ -334,7 +372,7 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
   Widget build(BuildContext context) {
     final t = context.l10n;
     return AlertDialog(
-      title: Text(t.settingsChangePassword),
+      title: Text(widget.firstPassword ? t.settingsSetPassword : t.settingsChangePassword),
       content: Form(
         key: _formKey,
         child: Column(
@@ -420,5 +458,53 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
         ),
       ],
     );
+  }
+}
+
+/// How the signed-in account can log in, e.g. a Google user can add a password here.
+final signInMethodsProvider = FutureProvider<SignInMethods?>((ref) {
+  final email = ref.watch(currentSessionProvider.select((s) => s?.user.email));
+  if (email == null) return null;
+  return ref.read(authRepositoryProvider).signInMethods(email);
+});
+
+class _SignInMethods extends ConsumerWidget {
+  const _SignInMethods();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final methods = ref.watch(signInMethodsProvider).value;
+    // Unknown (offline): assume a password exists, as before.
+    final hasPassword = methods?.hasPassword ?? true;
+    final hasGoogle = methods?.hasGoogle ?? false;
+
+    Widget status(bool on, String yes, String no) => Text(
+          on ? yes : no,
+          style: TextStyle(color: on ? StatusColours.good : scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+        );
+
+    return Column(children: [
+      ListTile(
+        leading: const Icon(Icons.email_outlined),
+        title: Text(t.methodPassword),
+        subtitle: Text(hasPassword ? t.settingsChangePassword : t.settingsSetPasswordHint),
+        trailing: status(hasPassword, t.methodSet, t.methodNotSet),
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (_) => _ChangePasswordDialog(firstPassword: !hasPassword),
+        ),
+      ),
+      ListTile(
+        leading: const SizedBox.square(dimension: 24, child: Padding(
+          padding: EdgeInsets.all(2),
+          child: CustomPaint(painter: GoogleLogoPainter()),
+        )),
+        title: Text(t.methodGoogle),
+        subtitle: hasGoogle ? null : Text(t.methodNotLinked),
+        trailing: status(hasGoogle, t.methodLinked, ''),
+      ),
+    ]);
   }
 }

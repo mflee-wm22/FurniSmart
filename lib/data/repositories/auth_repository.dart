@@ -7,6 +7,23 @@ import '../../l10n/l10n.dart';
 /// AndroidManifest.xml and in the Supabase project's redirect URL allow list.
 const oauthRedirect = 'furnismart://login-callback';
 
+/// Storage bucket for room and product photos (same as the backend's setting).
+const imageBucket = 'furnismart-images';
+
+/// Result of [AuthRepository.signInMethods].
+class SignInMethods {
+  const SignInMethods(this.values);
+  final Set<String> values;
+
+  bool get registered => values.isNotEmpty;
+  bool get hasPassword => values.contains('password');
+  bool get hasGoogle => values.contains('google');
+  bool get unconfirmed => values.contains('unconfirmed');
+
+  /// Signed up with Google only, never set a FurniSmart password.
+  bool get googleOnly => hasGoogle && !hasPassword;
+}
+
 enum AuthFailureCode {
   emailExists,
   invalidCredentials,
@@ -16,6 +33,8 @@ enum AuthFailureCode {
   network,
   badCode,
   googleFailed,
+  notRegistered,
+  googleOnly,
   other,
 }
 
@@ -36,6 +55,8 @@ class AuthFailure implements Exception {
         AuthFailureCode.network => t.authErrNetwork,
         AuthFailureCode.badCode => t.authErrBadCode,
         AuthFailureCode.googleFailed => t.authGoogleFailed,
+        AuthFailureCode.notRegistered => t.authErrNotRegistered,
+        AuthFailureCode.googleOnly => t.authErrGoogleOnly,
         AuthFailureCode.other => serverMessage.isEmpty ? t.errGeneric : serverMessage,
       };
 
@@ -45,9 +66,12 @@ class AuthFailure implements Exception {
 
 /// Register / login / logout through Supabase Auth (FR10, FR11).
 class AuthRepository {
-  AuthRepository(this._auth);
+  AuthRepository(this._auth, [this._client]);
 
   final GoTrueClient _auth;
+
+  /// Database + storage access for [signInMethods] and [deleteAccount].
+  final SupabaseClient? _client;
 
   Session? get currentSession => _auth.currentSession;
   Stream<AuthState> get authStateChanges => _auth.onAuthStateChange;
@@ -73,7 +97,13 @@ class AuthRepository {
     try {
       await _auth.signInWithPassword(email: email.trim(), password: password);
     } on AuthException catch (e) {
-      throw _failure(e);
+      final failure = _failure(e);
+      if (failure.code != AuthFailureCode.invalidCredentials) throw failure;
+      // Say *why*: no account, a Google-only account, or just a wrong password.
+      final methods = await signInMethods(email);
+      if (methods != null && !methods.registered) throw const AuthFailure(AuthFailureCode.notRegistered);
+      if (methods != null && methods.googleOnly) throw const AuthFailure(AuthFailureCode.googleOnly);
+      throw failure;
     }
   }
 
@@ -99,6 +129,10 @@ class AuthRepository {
 
   /// Step 1 of "forgot password": Supabase emails a 6-digit code.
   Future<void> sendResetCode(String email) async {
+    // Supabase answers "sent" even when no account exists (so nobody can probe
+    // emails), which left users waiting for a code that never comes.
+    final methods = await signInMethods(email);
+    if (methods != null && !methods.registered) throw const AuthFailure(AuthFailureCode.notRegistered);
     try {
       await _auth.resetPasswordForEmail(email.trim());
     } on AuthException catch (e) {
@@ -132,6 +166,64 @@ class AuthRepository {
     } on AuthException catch (e) {
       throw _failure(e);
     }
+  }
+
+  /// How [email] can sign in: a subset of {password, google, unconfirmed}.
+  /// Empty = no account uses this email. Null = could not check (offline):
+  /// callers then fall back to the generic message.
+  Future<SignInMethods?> signInMethods(String email) async {
+    final client = _client;
+    if (client == null) return null;
+    try {
+      final res = await client.rpc<List<dynamic>>('email_sign_in_methods', params: {'p_email': email.trim()});
+      return SignInMethods(res.cast<String>().toSet());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Deletes the account straight through Supabase (photos first, then the
+  /// account; database rows cascade). Does not wait for the analysis server,
+  /// which may be asleep, so it takes about a second.
+  Future<void> deleteAccount() async {
+    final client = _client!;
+    final uid = _auth.currentUser?.id;
+    if (uid == null) return;
+    final rooms = await client.from('room_analyses').select('image_path');
+    final checks = await client.from('compatibility_checks').select('product_image_path');
+    final paths = <String>[
+      for (final r in rooms) r['image_path'] as String,
+      for (final c in checks) c['product_image_path'] as String,
+    ];
+    for (var i = 0; i < paths.length; i += 100) {
+      await client.storage.from(imageBucket).remove(paths.sublist(i, (i + 100).clamp(0, paths.length)));
+    }
+    try {
+      await client.storage.from('avatars').remove(['$uid/avatar.jpg']);
+    } catch (_) {
+      // No avatar.
+    }
+    await client.rpc<void>('delete_my_account');
+    await logout();
+  }
+
+  /// Name for "Welcome, ...": the profile name, else the Google name, else the email.
+  Future<String> greetingName() async {
+    final user = _auth.currentUser;
+    if (user == null) return '';
+    try {
+      final rows = await _client?.from('profiles').select('display_name').limit(1);
+      final name = (rows == null || rows.isEmpty) ? null : rows.first['display_name'] as String?;
+      if (name != null && name.trim().isNotEmpty) return name.trim();
+    } catch (_) {
+      // Offline: fall back below.
+    }
+    final meta = user.userMetadata ?? const {};
+    for (final key in const ['full_name', 'name']) {
+      final v = meta[key];
+      if (v is String && v.trim().isNotEmpty) return v.trim();
+    }
+    return user.email ?? '';
   }
 
   Future<void> logout() async {
