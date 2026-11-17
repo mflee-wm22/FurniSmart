@@ -590,5 +590,18 @@
   "lightingOffHint": "按照片原本的颜色测量。",
   "lightingFixedWarm": "已校正黄色灯光造成的偏色。",
   "lightingFixed": "已校正光线造成的偏色。",
-  "lightingFixedManual": "已用你点选的白色参考点校正颜色。"
+  "lightingFixedManual": "已用你点选的白色参考点校正颜色。",
+  "wallsTitle": "其他墙面（可选）",
+  "wallsHint": "拍一张就够了。想要的话可以加拍其他墙面：那边的家具、门和窗也会出现在 2D 平面图上，房间尺寸也会量得更准。",
+  "wallsHowTo": "站在拍第一张照片的位置，转身面向那面墙，然后拍照。",
+  "wallMain": "主照片",
+  "wallSideLeft": "左边的墙",
+  "wallSideRight": "右边的墙",
+  "wallBehind": "你背后的墙",
+  "wallAdd": "加拍",
+  "wallRetake": "重拍",
+  "wallRemove": "移除",
+  "wallFound": "{count, plural, =0{没有找到东西} other{找到 {count} 件}}",
+  "wallBusy": "正在分析照片…",
+  "wallAdded": "已加入。「推荐」里的 2D 平面图会更新。"
 }

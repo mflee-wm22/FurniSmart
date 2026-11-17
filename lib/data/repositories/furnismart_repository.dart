@@ -39,6 +39,15 @@ class FurniSmartRepository {
     return RoomAnalysis.fromJson(json);
   }
 
+  /// Optional photo of another wall: 'left', 'right' or 'bottom'. Replaces an earlier one.
+  Future<RoomAnalysis> addWallPhoto(String analysisId, String wall, Uint8List imageBytes,
+          {required String filename}) async =>
+      RoomAnalysis.fromJson(await _api.postImage('/v1/rooms/$analysisId/photos/$wall',
+          bytes: imageBytes, filename: filename, put: true));
+
+  Future<RoomAnalysis> removeWallPhoto(String analysisId, String wall) async =>
+      RoomAnalysis.fromJson(await _api.deleteJson('/v1/rooms/$analysisId/photos/$wall'));
+
   // UD2 ----------------------------------------------------------------------
   /// Pass both dimensions, or neither (the backend then estimates the size).
   /// [keepEdits]: keep the user's own layout and only add or remove the pieces that corrected

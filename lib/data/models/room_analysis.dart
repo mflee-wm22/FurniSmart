@@ -120,6 +120,24 @@ class DetectedFurniture {
   final bool recolorable;
 }
 
+/// An extra photo of one other wall of the room.
+class RoomPhoto {
+  const RoomPhoto({required this.wall, required this.imageUrl, required this.detected});
+
+  factory RoomPhoto.fromJson(Map<String, dynamic> j) => RoomPhoto(
+        wall: j['wall'] as String,
+        imageUrl: j['image_url'] as String? ?? '',
+        detected: (j['detected_furniture'] as List? ?? const []).cast<String>(),
+      );
+
+  /// left | right | bottom (the wall behind the person taking the main photo).
+  final String wall;
+  final String imageUrl;
+
+  /// Class names seen in it (doors and windows included).
+  final List<String> detected;
+}
+
 /// How the backend corrected the colours for the room's lighting (white balance).
 class LightingFix {
   const LightingFix({required this.manual, required this.warm});
@@ -153,6 +171,7 @@ class RoomAnalysis {
     this.roomTypeChosen = false,
     this.recommendationsStale = false,
     this.lightingFix,
+    this.extraPhotos = const [],
   });
 
   factory RoomAnalysis.fromJson(Map<String, dynamic> j) => RoomAnalysis(
@@ -177,7 +196,15 @@ class RoomAnalysis {
         roomTypeChosen: j['room_type_chosen'] as bool? ?? false,
         recommendationsStale: j['recommendations_stale'] as bool? ?? false,
         lightingFix: j['lighting_fix'] == null ? null : LightingFix.fromJson(j['lighting_fix'] as Map<String, dynamic>),
+        extraPhotos: [
+          for (final p in j['extra_photos'] as List? ?? const []) RoomPhoto.fromJson(p as Map<String, dynamic>),
+        ],
       );
+
+  /// Optional photos of the other walls (left, right, bottom); empty for a one-photo room.
+  final List<RoomPhoto> extraPhotos;
+
+  RoomPhoto? photoOf(String wall) => extraPhotos.where((p) => p.wall == wall).firstOrNull;
 
   /// Only in the answer to "analyse": how the colours were corrected for the lighting.
   /// Not stored, so a room opened from History has null here.
@@ -223,6 +250,8 @@ class RoomAnalysis {
         selectedStyle: selectedStyle,
       );
 
+  RoomAnalysis withExtraPhotos(List<RoomPhoto> photos) => _copy(selectedStyle: selectedStyle, extraPhotos: photos);
+
   /// Separate from copyWith because `null` is a valid value ("no style").
   RoomAnalysis withStyle(String? style) => _copy(selectedStyle: style);
 
@@ -237,6 +266,7 @@ class RoomAnalysis {
     required String? selectedStyle,
     String? roomType,
     bool? roomTypeChosen,
+    List<RoomPhoto>? extraPhotos,
   }) {
     final furniture = detectedFurniture ?? this.detectedFurniture;
     return RoomAnalysis(
@@ -257,6 +287,7 @@ class RoomAnalysis {
       roomType: roomType ?? this.roomType,
       roomTypeChosen: roomTypeChosen ?? this.roomTypeChosen,
       recommendationsStale: recommendationsStale ?? this.recommendationsStale,
+      extraPhotos: extraPhotos ?? this.extraPhotos,
     );
   }
 }

@@ -191,9 +191,11 @@ class AuthRepository {
     if (uid == null) return;
     final rooms = await client.from('room_analyses').select('image_path');
     final checks = await client.from('compatibility_checks').select('product_image_path');
+    final photos = await client.from('room_photos').select('image_path');
     final paths = <String>[
       for (final r in rooms) r['image_path'] as String,
       for (final c in checks) c['product_image_path'] as String,
+      for (final p in photos) p['image_path'] as String,
     ];
     for (var i = 0; i < paths.length; i += 100) {
       await client.storage.from(imageBucket).remove(paths.sublist(i, (i + 100).clamp(0, paths.length)));

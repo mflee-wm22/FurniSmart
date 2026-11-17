@@ -21,6 +21,7 @@ import '../../shared/widgets/save_analysis_button.dart';
 import '../report/report_button.dart';
 import 'current_analysis_controller.dart';
 import 'detection_editor_screen.dart';
+import 'other_walls_card.dart';
 import 'photo_check.dart';
 import 'photo_guide.dart';
 import 'unsure_check.dart';
@@ -214,6 +215,8 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
               Text(t.analysisBuiltInHint, style: theme.textTheme.bodySmall),
               const SizedBox(height: 16),
               const RoomTypeSelector(),
+              const SizedBox(height: 16),
+              const OtherWallsCard(),
               const SizedBox(height: 24),
               Text(t.analysisDominantColours, style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),

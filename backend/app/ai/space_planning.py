@@ -599,3 +599,102 @@ def reconcile_layout(old: LayoutPlan, fresh: LayoutPlan) -> LayoutPlan:
                     grown.add(ftype)
     items = [i for i in items if not (i.status == "suggested" and i.furniture_type in grown)]
     return LayoutPlan(L, W, items, list(old.openings))
+
+
+# ---------------------------------------------------------------------------
+# Extra photos of the other walls (v1.13)
+# ---------------------------------------------------------------------------
+
+DUPLICATE_DISTANCE_M = 1.0   # same type within this distance on the plan = the same piece seen twice
+
+
+@dataclass(frozen=True)
+class WallView:
+    """An extra photo of one other wall: left, right or bottom (behind the main photo's camera)."""
+    wall: str
+    detections: list[Detection]
+    image_width: int
+    image_height: int
+
+
+def _visible_width_m(detections: list[Detection], image_width: int) -> float | None:
+    """How many metres of wall the photo shows, from pieces of standard width (None: no clue)."""
+    scales = [ref / d.bbox_width for d in detections
+              if (ref := _reference_width_m(d.class_name)) and d.confidence_score >= SCALE_MIN_CONFIDENCE
+              and d.bbox_width >= 20]
+    return median(scales) * image_width if scales else None
+
+
+def refine_room_size(room: RoomSize, main_detections: list[Detection], main_width: int,
+                     views: list[WallView]) -> RoomSize:
+    """An estimated room size made better by the extra photos: a left or right photo shows the
+    room's width (y) directly, instead of guessing it as 85 % of the length; a bottom photo is a
+    second look at the length (x)."""
+    if not room.is_estimated or not views:
+        return room
+    length, width = room.length_m, room.width_m
+    sides = [w for v in views if v.wall in ("left", "right")
+             if (w := _visible_width_m(v.detections, v.image_width))]
+    if sides:
+        width = median(sides)
+    back = [w for v in views if v.wall == "bottom" if (w := _visible_width_m(v.detections, v.image_width))]
+    main = _visible_width_m(main_detections, main_width)
+    if back:
+        length = median(back + ([main] if main else []))
+    clamp = lambda m: round(min(max(m, MIN_ESTIMATE_M), MAX_ESTIMATE_M), 1)  # noqa: E731
+    return RoomSize(clamp(length), clamp(width), is_estimated=True)
+
+
+def _from_view(wall: str, L: float, W: float, x: float, y: float, w: float, d: float
+               ) -> tuple[float, float, float, float]:
+    """A rectangle in the photo's own frame (its wall on top, x from the viewer's left, y away from
+    the wall) to the main plan. Facing the left wall, the viewer's left is the plan's bottom;
+    facing the right wall, it is the plan's top."""
+    if wall == "bottom":
+        return L - x - w, W - y - d, w, d
+    if wall == "left":
+        return y, W - x - w, d, w
+    return L - y - d, x, d, w   # right
+
+
+def add_wall_view(plan: LayoutPlan, view: WallView) -> tuple[LayoutPlan, list[Detection]]:
+    """Put the furniture, doors and windows of an extra photo along its wall of the plan.
+    A piece that is already on the plan (same type, nearby) is not added twice.
+    Returns the new plan and the detections that were new pieces."""
+    L, W = plan.room_length_m, plan.room_width_m
+    run, depth = (W, L) if view.wall in ("left", "right") else (L, W)
+    local_room = RoomSize(run, depth, is_estimated=True)
+    furniture = [d for d in view.detections if d.class_name in FURNITURE]
+    local = build_layout(local_room, furniture, view.image_width, [], [], image_height=view.image_height)
+
+    items = list(plan.items)
+    added: list[Detection] = []
+    # build_layout keeps the order of the detections it places (largest first): pair them again.
+    order = sorted(furniture, key=lambda d: -FURNITURE[d.class_name].area_m2)
+    placeable = [d for d in order if FURNITURE[d.class_name].placement not in ("none", "flat")]
+    for det, li in zip(placeable, local.items):
+        x, y, w, d = _from_view(view.wall, L, W, li.x_m, li.y_m, li.width_m, li.depth_m)
+        cand = LayoutItem(li.furniture_type, round(x, 2), round(y, 2), round(w, 2), round(d, 2), "existing")
+        cx, cy = x + w / 2, y + d / 2
+        if any(i.furniture_type == cand.furniture_type and i.status == "existing"
+               and ((i.x_m + i.width_m / 2 - cx) ** 2 + (i.y_m + i.depth_m / 2 - cy) ** 2) ** 0.5 < DUPLICATE_DISTANCE_M
+               for i in items):
+            continue   # the same piece, also seen in another photo
+        cand = _clamp_item(cand, L, W)
+        if cand.furniture_type != "rug" and any(_overlaps(cand, i) for i in items if i.furniture_type != "rug"):
+            spot = _free_spot(cand, items, L, W, [])
+            cand = spot if spot is not None else cand
+        items.append(cand)
+        added.append(det)
+
+    openings = list(plan.openings)
+    wall_len = W if view.wall in ("left", "right") else L
+    for o in build_openings([d for d in view.detections if d.class_name in OPENINGS], view.image_width, local_room):
+        if o.wall != "top":
+            continue   # cut off at the photo's edge: which wall it is on is unclear
+        offset = o.offset_m if view.wall == "right" else wall_len - o.offset_m - o.width_m
+        new = Opening(o.kind, view.wall, round(max(offset, 0.0), 2), o.width_m)
+        if not any(e.wall == new.wall and e.offset_m < new.offset_m + new.width_m and new.offset_m < e.offset_m + e.width_m
+                   for e in openings):
+            openings.append(new)
+    return LayoutPlan(plan.room_length_m, plan.room_width_m, items, openings), added

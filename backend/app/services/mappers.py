@@ -9,7 +9,7 @@ from app.ai.room_type import infer_room_type
 from app.schemas import (
     ArrangementSuggestion, ColourRecommendation, CompatibilityResponse, DetectedFurniture,
     DominantColour, LayoutPlan, Message, ProductColourScore, RecommendationResponse, RoomEffect,
-    RoomAnalysisResponse, SizeSuggestion, SpaceSummary,
+    RoomAnalysisResponse, RoomPhotoResponse, SizeSuggestion, SpaceSummary,
 )
 
 # Records saved before v1.1 may use COCO names that YOLO-World does not
@@ -93,7 +93,26 @@ def room_type_of(row: dict[str, Any]) -> tuple[str, bool, float]:
     return guess.room_type, False, guess.confidence
 
 
-def analysis_schema(row: dict[str, Any], image_url: str) -> RoomAnalysisResponse:
+def room_photo_schema(p: dict[str, Any], image_url: str) -> RoomPhotoResponse:
+    return RoomPhotoResponse(
+        id=p["id"], wall=p["wall"], image_url=image_url, image_width=p["image_width"],
+        image_height=p["image_height"], detected_furniture=[d["class_name"] for d in p.get("detections") or []],
+        created_at=p["created_at"],
+    )
+
+
+def wall_views(row: dict[str, Any]):
+    """The extra wall photos of a stored analysis, as the planner's own type."""
+    from app.ai.space_planning import WallView
+    return [WallView(p["wall"], [Detection(d["class_name"], float(d["bbox_x"]), float(d["bbox_y"]),
+                                           float(d["bbox_width"]), float(d["bbox_height"]),
+                                           float(d["confidence_score"])) for d in p.get("detections") or []],
+                     int(p["image_width"]), int(p["image_height"]))
+            for p in sorted(row.get("room_photos") or [], key=lambda p: p["wall"])]
+
+
+def analysis_schema(row: dict[str, Any], image_url: str, photo_urls: dict[str, str] | None = None
+                    ) -> RoomAnalysisResponse:
     wall, floor = surfaces_from_row(row)
     room_type, chosen, confidence = room_type_of(row)
     furniture = sorted(row.get("detected_furniture") or [], key=lambda d: -float(d["confidence_score"]))
@@ -115,6 +134,8 @@ def analysis_schema(row: dict[str, Any], image_url: str) -> RoomAnalysisResponse
         floor_colour=dominant_colour_schema(floor) if floor else None,
         detected_furniture=[detection_schema(d) for d in furniture],
         created_at=row["created_at"],
+        extra_photos=[room_photo_schema(p, (photo_urls or {}).get(p["image_path"], ""))
+                      for p in sorted(row.get("room_photos") or [], key=lambda p: p["wall"])],
     )
 
 

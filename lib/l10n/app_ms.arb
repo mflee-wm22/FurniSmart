@@ -590,5 +590,18 @@
   "lightingOffHint": "Ukur warna tepat seperti dalam foto.",
   "lightingFixedWarm": "Warna dibetulkan untuk cahaya kuning.",
   "lightingFixed": "Warna dibetulkan untuk pencahayaan.",
-  "lightingFixedManual": "Warna dibetulkan menggunakan titik putih yang anda ketik."
+  "lightingFixedManual": "Warna dibetulkan menggunakan titik putih yang anda ketik.",
+  "wallsTitle": "Dinding lain (pilihan)",
+  "wallsHint": "Satu foto sudah memadai. Jika mahu, tambah dinding lain: perabot, pintu dan tingkapnya akan turut dipaparkan pada pelan 2D, dan saiz bilik diukur dengan lebih baik.",
+  "wallsHowTo": "Berdiri di tempat anda mengambil foto pertama, pusing menghadap dinding itu, dan ambil foto.",
+  "wallMain": "Foto utama",
+  "wallSideLeft": "Dinding kiri",
+  "wallSideRight": "Dinding kanan",
+  "wallBehind": "Dinding di belakang anda",
+  "wallAdd": "Tambah",
+  "wallRetake": "Ambil semula",
+  "wallRemove": "Buang",
+  "wallFound": "{count, plural, =0{tiada apa ditemui} =1{1 barang ditemui} other{{count} barang ditemui}}",
+  "wallBusy": "Sedang meneliti foto...",
+  "wallAdded": "Ditambah. Pelan 2D dalam Idea akan dikemas kini."
 }

@@ -103,6 +103,17 @@ class LightingFixInfo(BaseModel):
     warm: bool
 
 
+class RoomPhotoResponse(BaseModel):
+    """An extra photo of one other wall of the room (v1.13)."""
+    id: str
+    wall: Literal["left", "right", "bottom"]
+    image_url: str
+    image_width: int
+    image_height: int
+    detected_furniture: list[str]     # class names seen in it (doors and windows included)
+    created_at: datetime
+
+
 class RoomAnalysisResponse(BaseModel):
     id: str
     title: str
@@ -124,6 +135,7 @@ class RoomAnalysisResponse(BaseModel):
     # Only in the response to /analyze: how the colours were corrected for the lighting.
     # None = not corrected. method: auto | manual; warm: the light was yellow.
     lighting_fix: LightingFixInfo | None = None
+    extra_photos: list[RoomPhotoResponse] = []
 
 
 

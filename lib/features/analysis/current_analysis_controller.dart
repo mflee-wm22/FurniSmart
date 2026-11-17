@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -81,6 +82,31 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
       keepEdits: keepEdits,
     );
     setRecommendations(fresh);
+  }
+
+  /// Add (or replace) the photo of another wall. The plan then needs updating, so the
+  /// recommendations are marked out of date (the Ideas tab refreshes them, keeping edits).
+  Future<void> addWallPhoto(String wall, Uint8List bytes, String filename) async {
+    final current = state;
+    if (current == null) return;
+    final fresh = await _repo.addWallPhoto(current.analysis.id, wall, bytes, filename: filename);
+    _setPhotos(fresh);
+  }
+
+  Future<void> removeWallPhoto(String wall) async {
+    final current = state;
+    if (current == null) return;
+    _setPhotos(await _repo.removeWallPhoto(current.analysis.id, wall));
+  }
+
+  void _setPhotos(RoomAnalysis fresh) {
+    final now = state;
+    if (now == null || now.analysis.id != fresh.id) return;
+    state = now.copyWith(
+      analysis: now.analysis.withExtraPhotos(fresh.extraPhotos).copyWith(
+            recommendationsStale: now.recommendations != null ? true : null,
+          ),
+    );
   }
 
   // Editing (v1.2): every call talks to the server first, then updates local state. -----

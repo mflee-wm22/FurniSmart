@@ -86,6 +86,53 @@ async def analyse_room(
     return result
 
 
+async def add_wall_photo(
+    *, analysis_id: UUID, wall: str, file: UploadFile, user: CurrentUser, db: SupabaseRest,
+    detector: FurnitureDetector, ai_slots: asyncio.Semaphore, settings: Settings,
+) -> RoomAnalysisResponse:
+    """An extra photo of the left, right or bottom wall: furniture, doors and windows only (the
+    room's colours come from the main photo). Replaces an earlier photo of the same wall."""
+    data = await read_upload(file, settings.max_upload_bytes)
+    await repository.get_analysis(db, analysis_id)       # 404 before any AI work if not the user's
+    async with ai_slots:
+        decoded = await asyncio.to_thread(decode_image, data, settings.max_upload_bytes)
+        detections = apply_scene_rules(await asyncio.to_thread(detector.detect, decoded.image))
+
+    old = await repository.delete_room_photo(db, analysis_id, wall)
+    if old:
+        await db.remove([old])
+    path = f"{user.id}/rooms/{uuid4()}.jpg"
+    await db.upload(path, decoded.jpeg_bytes)
+    try:
+        await repository.insert_room_photo(db, {
+            "analysis_id": str(analysis_id), "wall": wall, "image_path": path,
+            "image_width": decoded.width, "image_height": decoded.height,
+            "detections": [{"class_name": d.class_name, "bbox_x": round(d.bbox_x, 1), "bbox_y": round(d.bbox_y, 1),
+                            "bbox_width": round(d.bbox_width, 1), "bbox_height": round(d.bbox_height, 1),
+                            "confidence_score": round(d.confidence_score, 4)} for d in detections],
+        })
+    except AppError:
+        await db.remove([path])
+        raise
+    return await _analysis_with_urls(db, settings, analysis_id)
+
+
+async def remove_wall_photo(*, analysis_id: UUID, wall: str, db: SupabaseRest,
+                            settings: Settings) -> RoomAnalysisResponse:
+    old = await repository.delete_room_photo(db, analysis_id, wall)
+    if old is None:
+        raise AppError(ErrorCode.NOT_FOUND, 404)
+    await db.remove([old])
+    return await _analysis_with_urls(db, settings, analysis_id)
+
+
+async def _analysis_with_urls(db: SupabaseRest, settings: Settings, analysis_id: UUID) -> RoomAnalysisResponse:
+    row = await repository.get_analysis(db, analysis_id)
+    paths = [row["image_path"], *(p["image_path"] for p in row.get("room_photos") or [])]
+    urls = await db.signed_urls(paths, settings.signed_url_ttl_seconds)
+    return mappers.analysis_schema(row, urls.get(row["image_path"], ""), urls)
+
+
 async def cleanup_stale_drafts(db: SupabaseRest) -> None:
     """Background task: unsaved analyses older than 24 h are removed with their images."""
     try:
@@ -133,14 +180,26 @@ async def generate_recommendations(
                                                   image_width)
     else:
         room = space_planning.resolve_room_size(length_m, width_m, seen, image_width)
+    views = mappers.wall_views(row)
+    room = space_planning.refine_room_size(room, seen, image_width, views)
+    if views:
+        # Pieces seen only in the extra photos count for the space summary and the size advice too.
+        probe = space_planning.LayoutPlan(room.length_m, room.width_m, space_planning.build_layout(
+            room, detections, image_width, [], [], image_height=row.get("image_height")).items)
+        for v in views:
+            probe, new = space_planning.add_wall_view(probe, v)
+            detections = detections + new
     summary = space_planning.summarise_space(room.length_m, room.width_m, detections,
                                              settings.high_occupancy_threshold)
     room_type, _, _ = mappers.room_type_of(row)
     known_type = room_type if room_type != "other" else None  # "other": keep the generic advice
     sizes = space_planning.suggest_sizes(room.length_m, room.width_m, detections, summary, known_type)
     openings = space_planning.build_openings(opening_boxes, image_width, room)
-    layout = space_planning.build_layout(room, detections, image_width, sizes, openings,
+    main_furniture = [d for d in seen if d.class_name in FURNITURE]
+    layout = space_planning.build_layout(room, main_furniture, image_width, sizes, openings,
                                          image_height=row.get("image_height"))
+    for v in views:
+        layout, _ = space_planning.add_wall_view(layout, v)
     if saved_layout:
         # Keep the user's own plan; only add or remove what the corrected detections changed.
         room = space_planning.RoomSize(room.length_m, room.width_m, bool(row.get("dimensions_estimated")))

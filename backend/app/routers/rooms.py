@@ -41,6 +41,31 @@ async def analyze_room(
     return result
 
 
+@router.put("/{analysis_id}/photos/{wall}", response_model=RoomAnalysisResponse)
+async def add_wall_photo(
+    analysis_id: UUID,
+    wall: Literal["left", "right", "bottom"],
+    user: CurrentUserDep,
+    db: DbDep,
+    detector: DetectorDep,
+    ai_slots: AiSlotsDep,
+    settings: SettingsDep,
+    image: Annotated[UploadFile, File(description="Photo of that wall, JPG or PNG")],
+) -> RoomAnalysisResponse:
+    """Optional extra photo of another wall (bottom = the wall behind you in the main photo).
+    Its furniture, doors and windows go on that wall of the 2D plan."""
+    return await room_service.add_wall_photo(
+        analysis_id=analysis_id, wall=wall, file=image, user=user, db=db, detector=detector,
+        ai_slots=ai_slots, settings=settings,
+    )
+
+
+@router.delete("/{analysis_id}/photos/{wall}", response_model=RoomAnalysisResponse)
+async def remove_wall_photo(analysis_id: UUID, wall: Literal["left", "right", "bottom"], db: DbDep,
+                            settings: SettingsDep) -> RoomAnalysisResponse:
+    return await room_service.remove_wall_photo(analysis_id=analysis_id, wall=wall, db=db, settings=settings)
+
+
 @router.post("/{analysis_id}/recommendations", response_model=RecommendationResponse)
 async def recommendations(
     analysis_id: UUID, body: RecommendationRequest, db: DbDep, settings: SettingsDep,

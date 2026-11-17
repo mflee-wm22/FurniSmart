@@ -109,6 +109,9 @@ class ApiClient {
     await _send(() => _dio.delete<void>(path));
   }
 
+  Future<Map<String, dynamic>> deleteJson(String path) =>
+      _send(() => _dio.delete<Map<String, dynamic>>(path));
+
   /// Multipart upload. A fresh token is fetched first because a FormData body
   /// cannot be re-sent by the 401 retry above.
   Future<Map<String, dynamic>> postImage(
@@ -116,15 +119,16 @@ class ApiClient {
     required Uint8List bytes,
     required String filename,
     Map<String, String> fields = const {},
+    bool put = false,
   }) async {
     await _ensureFreshToken();
-    return _send(() => _dio.post<Map<String, dynamic>>(
-          path,
-          data: FormData.fromMap({
-            ...fields,
-            'image': MultipartFile.fromBytes(bytes, filename: filename),
-          }),
-        ));
+    final data = FormData.fromMap({
+      ...fields,
+      'image': MultipartFile.fromBytes(bytes, filename: filename),
+    });
+    return _send(() => put
+        ? _dio.put<Map<String, dynamic>>(path, data: data)
+        : _dio.post<Map<String, dynamic>>(path, data: data));
   }
 
   Future<void> _ensureFreshToken() async {

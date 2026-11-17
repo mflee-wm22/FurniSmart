@@ -1104,5 +1104,25 @@
   "lightingOffHint": "Measure the colours exactly as they are in the photo.",
   "lightingFixedWarm": "Colours corrected for yellow lighting.",
   "lightingFixed": "Colours corrected for the lighting.",
-  "lightingFixedManual": "Colours corrected using the white spot you tapped."
+  "lightingFixedManual": "Colours corrected using the white spot you tapped.",
+  "wallsTitle": "Other walls (optional)",
+  "wallsHint": "One photo is enough. If you like, add the other walls: their furniture, doors and windows then appear on the 2D plan too, and the room size is measured better.",
+  "wallsHowTo": "Stand where you took the first photo, turn to face that wall, and take the photo.",
+  "wallMain": "Main photo",
+  "wallSideLeft": "Left wall",
+  "wallSideRight": "Right wall",
+  "wallBehind": "Wall behind you",
+  "wallAdd": "Add",
+  "wallRetake": "Take again",
+  "wallRemove": "Remove",
+  "wallFound": "{count, plural, =0{nothing found} =1{1 item found} other{{count} items found}}",
+  "@wallFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wallBusy": "Looking at the photo...",
+  "wallAdded": "Added. The 2D plan in Ideas will be updated."
 }

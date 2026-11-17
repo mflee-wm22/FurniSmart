@@ -25,7 +25,8 @@ ANALYSIS_DETAIL_SELECT = (
     "max_length_m,max_width_m,fits,sort_order),"
     "compatibility_checks(id,analysis_id,product_image_path,product_hex,product_hue,"
     "product_saturation_pct,product_value_pct,product_colours,room_effect,matched_room_hex,compatibility_score_pct,"
-    "has_colour_clash,created_at)"
+    "has_colour_clash,created_at),"
+    "room_photos(id,wall,image_path,image_width,image_height,detections,created_at)"
 )
 
 HISTORY_SELECT = (
@@ -127,10 +128,23 @@ async def delete_analysis(db: SupabaseRest, analysis_id: UUID) -> list[str]:
     checks = await db.select("compatibility_checks", {
         "select": "product_image_path", "analysis_id": f"eq.{analysis_id}",
     })
+    photos = await db.select("room_photos", {"select": "image_path", "analysis_id": f"eq.{analysis_id}"})
     deleted = await db.delete("room_analyses", {"id": f"eq.{analysis_id}", "select": "image_path"})
     if not deleted:
         return []
-    return [deleted[0]["image_path"], *(c["product_image_path"] for c in checks)]
+    return [deleted[0]["image_path"], *(c["product_image_path"] for c in checks),
+            *(p["image_path"] for p in photos)]
+
+
+async def insert_room_photo(db: SupabaseRest, row: dict[str, Any]) -> dict[str, Any]:
+    return await db.insert("room_photos", row)
+
+
+async def delete_room_photo(db: SupabaseRest, analysis_id: UUID, wall: str) -> str | None:
+    """Remove the extra photo of one wall; returns its storage path (None if there was none)."""
+    deleted = await db.delete("room_photos", {"analysis_id": f"eq.{analysis_id}", "wall": f"eq.{wall}",
+                                              "select": "image_path"})
+    return deleted[0]["image_path"] if deleted else None
 
 
 async def get_furniture_item(db: SupabaseRest, analysis_id: UUID, furniture_id: UUID) -> dict[str, Any]:
@@ -154,7 +168,9 @@ async def all_user_storage_paths(db: SupabaseRest) -> list[str]:
     """Every image the caller owns in the main bucket (for account deletion)."""
     rooms = await db.select("room_analyses", {"select": "image_path"})
     checks = await db.select("compatibility_checks", {"select": "product_image_path"})
-    return [r["image_path"] for r in rooms] + [c["product_image_path"] for c in checks]
+    photos = await db.select("room_photos", {"select": "image_path"})
+    return ([r["image_path"] for r in rooms] + [c["product_image_path"] for c in checks]
+            + [p["image_path"] for p in photos])
 
 
 # --- Profile ----------------------------------------------------------------
@@ -176,7 +192,7 @@ async def delete_stale_drafts(db: SupabaseRest, older_than: timedelta) -> list[s
     """Remove unsaved analyses older than `older_than`. Returns storage paths to remove."""
     cutoff = (datetime.now(timezone.utc) - older_than).isoformat()
     drafts = await db.select("room_analyses", {
-        "select": "id,image_path,compatibility_checks(product_image_path)",
+        "select": "id,image_path,compatibility_checks(product_image_path),room_photos(image_path)",
         "is_saved": "eq.false",
         "created_at": f"lt.{cutoff}",
         "limit": "50",
@@ -189,6 +205,7 @@ async def delete_stale_drafts(db: SupabaseRest, older_than: timedelta) -> list[s
     for d in drafts:
         paths.append(d["image_path"])
         paths.extend(c["product_image_path"] for c in d.get("compatibility_checks") or [])
+        paths.extend(p["image_path"] for p in d.get("room_photos") or [])
     return paths
 
 

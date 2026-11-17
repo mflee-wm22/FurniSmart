@@ -49,10 +49,11 @@ async def list_page(db: SupabaseRest, settings: Settings, limit: int, offset: in
 async def detail(db: SupabaseRest, settings: Settings, analysis_id: UUID) -> AnalysisDetail:
     row = await repository.get_analysis(db, analysis_id)
     checks = row.get("compatibility_checks") or []
-    paths = [row["image_path"], *(c["product_image_path"] for c in checks)]
+    photos = [p["image_path"] for p in row.get("room_photos") or []]
+    paths = [row["image_path"], *(c["product_image_path"] for c in checks), *photos]
     urls = await db.signed_urls(paths, settings.signed_url_ttl_seconds)
     return AnalysisDetail(
-        analysis=mappers.analysis_schema(row, urls.get(row["image_path"], "")),
+        analysis=mappers.analysis_schema(row, urls.get(row["image_path"], ""), urls),
         recommendations=mappers.recommendations_schema(row),
         compatibility_checks=[
             mappers.compatibility_schema(c, urls.get(c["product_image_path"], "")) for c in checks
