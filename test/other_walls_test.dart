@@ -106,6 +106,10 @@ void main() {
     expect(find.text('3 items found'), findsOneWidget);     // right wall
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
+    expect(find.text('Remove this photo?'), findsOneWidget);   // asks first
+    expect(repo.calls, isEmpty);
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
     expect(repo.calls, ['remove right']);
     expect(find.text('Add'), findsNWidgets(3));
   });

@@ -110,7 +110,16 @@ class _PlanCompareCardState extends ConsumerState<PlanCompareCard> {
               trailing: IconButton(
                 tooltip: t.actionDelete,
                 icon: const Icon(Icons.delete_outline),
-                onPressed: _busy ? null : () => _run(() => ref.read(currentAnalysisProvider.notifier).deleteSavedPlan(i)),
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        final ok = await confirmDialog(context,
+                            title: t.cmpDeleteTitle(saved[i].name), message: t.cmpDeleteMessage);
+                        if (ok && mounted) {
+                          await _run(() => ref.read(currentAnalysisProvider.notifier).deleteSavedPlan(i),
+                              done: t.msgDeleted);
+                        }
+                      },
               ),
             ),
           if (saved.isNotEmpty) ...[

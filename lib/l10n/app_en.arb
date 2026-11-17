@@ -1186,5 +1186,38 @@
       }
     }
   },
-  "reportOtherWalls": "Other walls"
+  "reportOtherWalls": "Other walls",
+  "errOffline": "No internet connection. Please check your network and try again.",
+  "errTimeout": "The server is taking too long to answer. Please try again in a moment.",
+  "errInvalidInput": "Some of the details are not valid. Please check them and try again.",
+  "saveDialogKeep": "Leave empty to keep \"{title}\".",
+  "@saveDialogKeep": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "cmpDeleteTitle": "Delete {name}?",
+  "@cmpDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cmpDeleteMessage": "This saved plan will be removed. The room's current plan does not change.",
+  "wallRemoveTitle": "Remove this photo?",
+  "wallRemoveMessage": "Its furniture, doors and windows will be taken off the 2D plan.",
+  "pwStrength": "Strength: {level}",
+  "@pwStrength": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "pwWeak": "weak",
+  "pwFair": "fair",
+  "pwStrong": "strong"
 }

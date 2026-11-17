@@ -52,7 +52,8 @@ class ApiException implements Exception {
         statusCode: statusCode,
       );
     }
-    if (statusCode >= 500) return ApiException(serviceUnavailable.code, serviceUnavailable.message, statusCode: statusCode);
+    // The server answered but is not working (e.g. 502/503 while Render restarts): not the user's connection.
+    if (statusCode >= 500) return ApiException(ApiErrorCode.modelUnavailable, serviceUnavailable.message, statusCode: statusCode);
     return ApiException(ApiErrorCode.internalError, 'Something went wrong. Please try again.', statusCode: statusCode);
   }
 

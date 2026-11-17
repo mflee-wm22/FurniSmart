@@ -30,7 +30,7 @@ class _ReportButtonState extends ConsumerState<ReportButton> {
     final current = ref.read(currentAnalysisProvider);
     if (current == null) return;
     setState(() => _busy = true);
-    showSnack(context, t.reportBusy);
+    showSnack(context, t.reportBusy, info: true);
     try {
       final bytes = await makeRoomReport(current, t);
       if (!mounted) return;

@@ -10,6 +10,7 @@ import '../core/providers.dart';
 import '../core/settings/app_settings.dart';
 import '../core/theme/app_theme.dart';
 import '../l10n/l10n.dart';
+import '../shared/widgets/feedback.dart';
 import 'router.dart';
 
 class FurniSmartApp extends ConsumerStatefulWidget {
@@ -55,12 +56,13 @@ class _FurniSmartAppState extends ConsumerState<FurniSmartApp> {
         DateTime.now().toUtc().difference(created.toUtc()) < const Duration(minutes: 15);
     if (!greeted.contains(user.id)) await prefs.setStringList(_greetedKey, [...greeted, user.id]);
     final name = await auth.greetingName();
-    final context = scaffoldMessengerKey.currentContext;
-    if (context == null || !context.mounted || name.isEmpty) return;
+    // Let the router move from Login to the app first, so the message lands on the new screen.
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final navigator = rootNavigatorKey.currentState;
+    final context = rootNavigatorKey.currentContext;
+    if (navigator == null || context == null || !context.mounted || name.isEmpty) return;
     final t = context.l10n;
-    scaffoldMessengerKey.currentState
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(isNew ? t.welcomeNew(name) : t.welcomeBack(name))));
+    showToast(navigator.overlay!, isNew ? t.welcomeNew(name) : t.welcomeBack(name));
   }
 
   static const _greetedKey = 'auth.greeted';

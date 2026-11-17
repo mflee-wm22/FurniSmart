@@ -123,7 +123,7 @@ class _DetectionEditorScreenState extends ConsumerState<DetectionEditorScreen> {
     if (from == null || to == null) return;
     final rect = Rect.fromPoints(from, to);
     if (rect.width * scale < _minBoxPx || rect.height * scale < _minBoxPx) {
-      if (mounted) showSnack(context, context.l10n.detTooSmall);
+      if (mounted) showSnack(context, context.l10n.detTooSmall, info: true);
       return;
     }
     final type = await _pickType();

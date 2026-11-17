@@ -31,6 +31,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   bool _busy = false;
   String? _error;
   AuthFailureCode? _errorCode;
+  bool _tried = false;
 
   late final AuthRepository _auth = ref.read(authRepositoryProvider);
 
@@ -47,6 +48,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   Future<void> _run(Future<void> Function() action) async {
     FocusScope.of(context).unfocus();
+    setState(() => _tried = true);
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _busy = true;
@@ -136,6 +138,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         onBack: _step == _Step.password ? null : _back,
         child: Form(
           key: _formKey,
+          autovalidateMode: _tried ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -188,6 +191,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       controller: _password,
                       label: t.authNewPassword,
                       newPassword: true,
+                      showStrength: true,
                       textInputAction: TextInputAction.next,
                       validator: (v) => Validators.password(t, v),
                     ),

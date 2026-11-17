@@ -623,5 +623,17 @@
   "cmpNoProblems": "Tiada masalah",
   "cmpSizeChanged": "Saiz bilik telah berubah sejak pelan ini disimpan, jadi ia tidak boleh digunakan sekarang.",
   "cmpSavedOn": "Disimpan {date}",
-  "reportOtherWalls": "Dinding lain"
+  "reportOtherWalls": "Dinding lain",
+  "errOffline": "Tiada sambungan internet. Sila semak rangkaian anda dan cuba lagi.",
+  "errTimeout": "Pelayan mengambil masa terlalu lama untuk menjawab. Sila cuba lagi sebentar nanti.",
+  "errInvalidInput": "Sesetengah maklumat tidak sah. Sila semak dan cuba lagi.",
+  "saveDialogKeep": "Biarkan kosong untuk mengekalkan \"{title}\".",
+  "cmpDeleteTitle": "Padam {name}?",
+  "cmpDeleteMessage": "Pelan yang disimpan ini akan dibuang. Pelan semasa bilik tidak berubah.",
+  "wallRemoveTitle": "Buang foto ini?",
+  "wallRemoveMessage": "Perabot, pintu dan tingkapnya akan dikeluarkan daripada pelan 2D.",
+  "pwStrength": "Kekuatan: {level}",
+  "pwWeak": "lemah",
+  "pwFair": "sederhana",
+  "pwStrong": "kuat"
 }

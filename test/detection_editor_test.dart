@@ -139,7 +139,8 @@ void main() {
     final repo = _FakeRepo();
     final container = await _pump(tester, repo);
     await tester.tap(find.byTooltip('Remove'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500)); // the top notification is showing
     expect(repo.calls, ['delete:f1']);
     expect(container.read(currentAnalysisProvider)!.analysis.detectedFurniture, isEmpty);
     expect(container.read(currentAnalysisProvider)!.analysis.isEmptyRoom, isTrue);
@@ -204,7 +205,8 @@ void main() {
     await tester.pumpAndSettle();
     final topLeft = tester.getTopLeft(find.byType(DetectionOverlay));
     await tester.dragFrom(topLeft + const Offset(300, 200), const Offset(8, 8));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500)); // the top notification is showing
     expect(find.byType(BottomSheet), findsNothing);
     expect(repo.calls, isEmpty);
     expect(find.text('The box is too small. Drag a bigger area.'), findsOneWidget);
@@ -214,8 +216,10 @@ void main() {
     final repo = _FakeRepo()..failNext = true;
     final container = await _pump(tester, repo);
     await tester.tap(find.byTooltip('Remove'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('unavailable'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500)); // the top notification is showing
+    // No connection: says so, instead of blaming the AI service.
+    expect(find.textContaining('No internet connection'), findsOneWidget);
     expect(container.read(currentAnalysisProvider)!.analysis.detectedFurniture, hasLength(1));
   });
 

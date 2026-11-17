@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../l10n/l10n.dart';
 
 /// Shared layout for the login, register, reset-password and verify screens:
@@ -140,8 +141,11 @@ class PasswordField extends StatefulWidget {
     this.newPassword = false,
     this.onSubmitted,
     this.textInputAction = TextInputAction.done,
+    this.showStrength = false,
   });
 
+  /// Show a weak / fair / strong meter while typing (for new passwords).
+  final bool showStrength;
   final TextEditingController controller;
   final String label;
   final String? helper;
@@ -158,7 +162,31 @@ class _PasswordFieldState extends State<PasswordField> {
   bool _obscure = true;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.showStrength) widget.controller.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  @override
   Widget build(BuildContext context) {
+    final field = _field(context);
+    if (!widget.showStrength || widget.controller.text.isEmpty) return field;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      field,
+      const SizedBox(height: 6),
+      PasswordStrengthMeter(password: widget.controller.text),
+    ]);
+  }
+
+  Widget _field(BuildContext context) {
     final t = context.l10n;
     return TextFormField(
       controller: widget.controller,
@@ -179,6 +207,46 @@ class _PasswordFieldState extends State<PasswordField> {
       ),
       validator: widget.validator,
     );
+  }
+}
+
+/// 0 = weak, 1 = fair, 2 = strong. Length counts most; mixing kinds of characters helps.
+int passwordStrength(String p) {
+  var points = 0;
+  if (p.length >= 8) points++;
+  if (p.length >= 12) points++;
+  if (RegExp(r'[A-Za-z]').hasMatch(p) && RegExp(r'\d').hasMatch(p)) points++;
+  if (RegExp(r'[a-z]').hasMatch(p) && RegExp(r'[A-Z]').hasMatch(p)) points++;
+  if (RegExp(r'[^A-Za-z0-9]').hasMatch(p)) points++;
+  return points <= 2 ? 0 : (points == 3 ? 1 : 2);
+}
+
+/// Three bars and a word: weak (red), fair (orange), strong (green).
+class PasswordStrengthMeter extends StatelessWidget {
+  const PasswordStrengthMeter({super.key, required this.password});
+  final String password;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final level = passwordStrength(password);
+    final colour = [StatusColours.danger, StatusColours.warning, StatusColours.good][level];
+    final word = [t.pwWeak, t.pwFair, t.pwStrong][level];
+    final off = Theme.of(context).colorScheme.outlineVariant;
+    return Row(children: [
+      for (var i = 0; i < 3; i++) ...[
+        Expanded(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            height: 4,
+            decoration: BoxDecoration(color: i <= level ? colour : off, borderRadius: BorderRadius.circular(2)),
+          ),
+        ),
+        const SizedBox(width: 4),
+      ],
+      const SizedBox(width: 4),
+      Text(t.pwStrength(word), style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colour)),
+    ]);
   }
 }
 

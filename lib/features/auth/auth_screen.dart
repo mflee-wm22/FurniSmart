@@ -32,6 +32,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   bool _googleBusy = false;
   String? _error;
   AuthFailureCode? _errorCode;
+  bool _tried = false; // after the first try, errors update while typing
 
   @override
   void dispose() {
@@ -43,6 +44,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
+    setState(() => _tried = true);
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _busy = true;
@@ -99,6 +101,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       _isRegister = register;
       _error = null;
       _errorCode = null;
+      _tried = false;
     });
     _formKey.currentState?.reset();
   }
@@ -112,6 +115,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       subtitle: _isRegister ? t.authCreateSub : t.authLoginSub,
       child: Form(
         key: _formKey,
+        autovalidateMode: _tried ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
         child: AutofillGroup(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -140,6 +144,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 controller: _password,
                 label: t.authPassword,
                 newPassword: _isRegister,
+                showStrength: _isRegister,
                 helper: _isRegister ? t.authPasswordRule : null,
                 textInputAction: _isRegister ? TextInputAction.next : TextInputAction.done,
                 onSubmitted: _isRegister ? null : (_) => _submit(),

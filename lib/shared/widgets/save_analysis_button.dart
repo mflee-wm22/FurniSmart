@@ -24,7 +24,7 @@ class SaveAnalysisButton extends ConsumerWidget {
       tooltip: saved ? t.savedTooltip : t.saveTooltip,
       icon: Icon(saved ? Icons.bookmark : Icons.bookmark_add_outlined),
       onPressed: saved
-          ? () => showSnack(context, t.savedInfo) // not locked: edits go to the same record
+          ? () => showSnack(context, t.savedInfo, info: true) // not locked: edits go to the same record
           : () => promptSaveAnalysis(context, ref),
     );
   }
@@ -75,7 +75,12 @@ class _TitleDialogState extends State<_TitleDialog> {
         controller: _controller,
         autofocus: true,
         maxLength: 100,
-        decoration: InputDecoration(labelText: t.saveDialogLabel, hintText: t.saveDialogHint),
+        decoration: InputDecoration(
+          labelText: t.saveDialogLabel,
+          hintText: t.saveDialogHint,
+          helperText: t.saveDialogKeep(widget.initial),
+          helperMaxLines: 2,
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(t.actionCancel)),

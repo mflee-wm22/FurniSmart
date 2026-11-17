@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -18,6 +18,9 @@ import '../features/settings/settings_screen.dart';
 import 'main_shell.dart';
 import 'routes.dart';
 
+/// The app's top navigator; its overlay shows the top notifications (showToast).
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
 /// Signed-out users can only see /auth; signed-in users never see /auth.
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authRepositoryProvider);
@@ -25,6 +28,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: Routes.analysis,
     refreshListenable: Listenable.merge([refresh, auth.recovering]),
     redirect: (context, state) {

@@ -623,5 +623,17 @@
   "cmpNoProblems": "没有问题",
   "cmpSizeChanged": "保存这个方案后房间尺寸改变了，所以现在不能使用。",
   "cmpSavedOn": "保存于 {date}",
-  "reportOtherWalls": "其他墙面"
+  "reportOtherWalls": "其他墙面",
+  "errOffline": "没有网络连接，请检查网络后再试。",
+  "errTimeout": "服务器回应太久了，请稍后再试。",
+  "errInvalidInput": "有些资料不正确，请检查后再试。",
+  "saveDialogKeep": "留空则保留「{title}」。",
+  "cmpDeleteTitle": "删除{name}？",
+  "cmpDeleteMessage": "这个保存的方案会被删除，房间目前的方案不会改变。",
+  "wallRemoveTitle": "移除这张照片？",
+  "wallRemoveMessage": "照片里的家具、门和窗会从 2D 平面图上移除。",
+  "pwStrength": "强度：{level}",
+  "pwWeak": "弱",
+  "pwFair": "中",
+  "pwStrong": "强"
 }

@@ -119,9 +119,8 @@ class SettingsScreen extends ConsumerWidget {
     final t = context.l10n;
     final ok = await showDialog<bool>(context: context, builder: (_) => const _DeleteAccountDialog());
     if (ok != true || !context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context, rootNavigator: true);
-    final errorColour = Theme.of(context).colorScheme.error;
+    final overlay = navigator.overlay!;
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -140,11 +139,11 @@ class SettingsScreen extends ConsumerWidget {
       // Straight to Supabase: no wait for the analysis server to wake up.
       await ref.read(authRepositoryProvider).deleteAccount();
       navigator.pop();
-      messenger.showSnackBar(SnackBar(content: Text(t.settingsDeleted)));
+      showToast(overlay, t.settingsDeleted);
       // The session is cleared; the router goes to Login.
     } catch (_) {
       navigator.pop();
-      messenger.showSnackBar(SnackBar(content: Text(t.errGeneric), backgroundColor: errorColour));
+      showToast(overlay, t.errGeneric, kind: ToastKind.error);
     }
   }
 }
@@ -340,6 +339,7 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
   final _confirm = TextEditingController();
   bool _busy = false;
   String? _error;
+  bool _tried = false;
 
   @override
   void dispose() {
@@ -350,6 +350,7 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
 
   Future<void> _submit() async {
     final t = context.l10n;
+    setState(() => _tried = true);
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _busy = true;
@@ -375,14 +376,17 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
       title: Text(widget.firstPassword ? t.settingsSetPassword : t.settingsChangePassword),
       content: Form(
         key: _formKey,
+        autovalidateMode: _tried ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextFormField(
+            PasswordField(
               controller: _password,
-              obscureText: true,
-              autofillHints: const [AutofillHints.newPassword],
-              decoration: InputDecoration(labelText: t.settingsNewPassword, errorMaxLines: 2),
+              label: t.settingsNewPassword,
+              newPassword: true,
+              showStrength: true,
+              helper: t.authPasswordRule,
+              textInputAction: TextInputAction.next,
               validator: (v) => Validators.password(t, v),
             ),
             const SizedBox(height: 12),

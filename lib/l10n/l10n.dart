@@ -23,9 +23,12 @@ extension ApiErrorText on AppLocalizations {
       ApiErrorCode.productNotDetected => errProductNotDetected,
       ApiErrorCode.invalidDimensions => valDimension,
       ApiErrorCode.notFound => errNotFound,
-      ApiErrorCode.modelUnavailable || ApiErrorCode.network || ApiErrorCode.timeout => errService,
+      ApiErrorCode.modelUnavailable => errService,
+      ApiErrorCode.network => errOffline,
+      ApiErrorCode.timeout => errTimeout,
       ApiErrorCode.storageError || ApiErrorCode.databaseError => errSaveFailed,
-      ApiErrorCode.validationError || ApiErrorCode.internalError => errGeneric,
+      ApiErrorCode.validationError => errInvalidInput,
+      ApiErrorCode.internalError => errGeneric,
     };
   }
 }
