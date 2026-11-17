@@ -1,6 +1,6 @@
 # FurniSmart accuracy report
 
-Match rule: IoU >= 0.5; objects smaller than 1.5% of the photo are ignored. Scored exactly as the app ships: confidence bar 0.25, the app's own bars {'tv': 0.4, 'window': 0.3, 'door': 0.3, 'bookshelf': 0.2}, then the scene rules (app/ai/scene_rules.py). Cabinet and wardrobe are scored together as "storage"; armchair counts as chair.
+Match rule: IoU >= 0.5; objects smaller than 1.5% of the photo are ignored. Scored exactly as the app ships: confidence bar 0.25, the app's own bars {'tv': 0.4, 'window': 0.15, 'door': 0.3, 'bookshelf': 0.2}, then the scene rules (app/ai/scene_rules.py). Cabinet and wardrobe are scored together as "storage"; armchair counts as chair.
 
 ## Detection: COCO val2017 (7 classes labelled) - 57 photos
 
@@ -19,12 +19,12 @@ Match rule: IoU >= 0.5; objects smaller than 1.5% of the photo are ignored. Scor
 
 | class | real objects | found | wrong | missed | precision | recall | F1 |
 |---|---|---|---|---|---|---|---|
-| bed | 123 | 103 | 10 | 20 | 91% | 84% | 0.87 |
-| bookshelf | 25 | 4 | 6 | 21 | 40% | 16% | 0.23 |
+| bed | 123 | 104 | 10 | 19 | 91% | 85% | 0.88 |
+| bookshelf | 25 | 4 | 7 | 21 | 36% | 16% | 0.22 |
 | chair | 237 | 200 | 53 | 37 | 79% | 84% | 0.82 |
 | coffee table | 50 | 36 | 5 | 14 | 88% | 72% | 0.79 |
 | curtain | 65 | 31 | 17 | 34 | 65% | 48% | 0.55 |
-| desk | 175 | 45 | 8 | 130 | 85% | 26% | 0.39 |
+| desk | 175 | 42 | 8 | 133 | 84% | 24% | 0.37 |
 | dining table | 19 | 11 | 2 | 8 | 85% | 58% | 0.69 |
 | door | 47 | 14 | 12 | 33 | 54% | 30% | 0.38 |
 | lamp | 5 | 4 | 31 | 1 | 11% | 80% | 0.20 |
@@ -32,23 +32,23 @@ Match rule: IoU >= 0.5; objects smaller than 1.5% of the photo are ignored. Scor
 | potted plant | 42 | 24 | 10 | 18 | 71% | 57% | 0.63 |
 | refrigerator | 19 | 17 | 3 | 2 | 85% | 89% | 0.87 |
 | rug | 0 | 0 | 10 | 0 | 0% | 0% | 0.00 |
-| side table | 92 | 29 | 19 | 63 | 60% | 32% | 0.41 |
+| side table | 92 | 36 | 25 | 56 | 59% | 39% | 0.47 |
 | sofa | 108 | 53 | 0 | 55 | 100% | 49% | 0.66 |
-| storage | 334 | 85 | 59 | 249 | 59% | 25% | 0.36 |
+| storage | 334 | 95 | 67 | 239 | 59% | 28% | 0.38 |
 | tv | 19 | 18 | 16 | 1 | 53% | 95% | 0.68 |
-| window | 125 | 26 | 12 | 99 | 68% | 21% | 0.32 |
-| **all** | 1488 | 703 | 281 | 785 | **71%** | **47%** | **0.57** |
+| window | 125 | 54 | 29 | 71 | 65% | 43% | 0.52 |
+| **all** | 1488 | 746 | 313 | 742 | **70%** | **50%** | **0.59** |
 
 ## Detection: both sets together - 357 photos
 
 | class | real objects | found | wrong | missed | precision | recall | F1 |
 |---|---|---|---|---|---|---|---|
-| bed | 137 | 115 | 12 | 22 | 91% | 84% | 0.87 |
-| bookshelf | 25 | 4 | 6 | 21 | 40% | 16% | 0.23 |
+| bed | 137 | 116 | 12 | 21 | 91% | 85% | 0.88 |
+| bookshelf | 25 | 4 | 7 | 21 | 36% | 16% | 0.22 |
 | chair | 299 | 246 | 62 | 53 | 80% | 82% | 0.81 |
 | coffee table | 50 | 36 | 5 | 14 | 88% | 72% | 0.79 |
 | curtain | 65 | 31 | 17 | 34 | 65% | 48% | 0.55 |
-| desk | 175 | 45 | 8 | 130 | 85% | 26% | 0.39 |
+| desk | 175 | 42 | 8 | 133 | 84% | 24% | 0.37 |
 | dining table | 34 | 19 | 4 | 15 | 83% | 56% | 0.67 |
 | door | 47 | 14 | 12 | 33 | 54% | 30% | 0.38 |
 | lamp | 5 | 4 | 31 | 1 | 11% | 80% | 0.20 |
@@ -56,12 +56,12 @@ Match rule: IoU >= 0.5; objects smaller than 1.5% of the photo are ignored. Scor
 | potted plant | 57 | 34 | 14 | 23 | 71% | 60% | 0.65 |
 | refrigerator | 29 | 23 | 3 | 6 | 88% | 79% | 0.84 |
 | rug | 0 | 0 | 10 | 0 | 0% | 0% | 0.00 |
-| side table | 92 | 29 | 19 | 63 | 60% | 32% | 0.41 |
+| side table | 92 | 36 | 25 | 56 | 59% | 39% | 0.47 |
 | sofa | 124 | 63 | 6 | 61 | 91% | 51% | 0.65 |
-| storage | 334 | 85 | 59 | 249 | 59% | 25% | 0.36 |
+| storage | 334 | 95 | 67 | 239 | 59% | 28% | 0.38 |
 | tv | 42 | 37 | 22 | 5 | 63% | 88% | 0.73 |
-| window | 125 | 26 | 12 | 99 | 68% | 21% | 0.32 |
-| **all** | 1643 | 814 | 310 | 829 | **72%** | **50%** | **0.59** |
+| window | 125 | 54 | 29 | 71 | 65% | 43% | 0.52 |
+| **all** | 1643 | 857 | 342 | 786 | **71%** | **52%** | **0.60** |
 
 ## How reliable is a detection, by its confidence
 
@@ -69,10 +69,10 @@ Share of detections that were right, in each confidence band (both box sets). Th
 
 | confidence | right | wrong | right share |
 |---|---|---|---|
-| 0.25-0.35 | 71 | 85 | 46% |
-| 0.35-0.45 | 96 | 60 | 62% |
-| 0.45-0.60 | 168 | 82 | 67% |
-| 0.60-1.00 | 477 | 83 | 85% |
+| 0.25-0.35 | 79 | 92 | 46% |
+| 0.35-0.45 | 91 | 58 | 61% |
+| 0.45-0.60 | 163 | 92 | 64% |
+| 0.60-1.00 | 505 | 85 | 86% |
 
 ## Which confidence bar is best for each class
 
@@ -80,24 +80,24 @@ Best F1 over bars 0.10 to 0.60 on both box sets (a tuning hint).
 
 | class | F1 as shipped | best bar | best F1 |
 |---|---|---|---|
-| bed | 0.87 | 0.25 | 0.87 |
-| bookshelf | 0.23 | 0.20 | 0.23 |
+| bed | 0.88 | 0.25 | 0.88 |
+| bookshelf | 0.22 | 0.20 | 0.22 |
 | chair | 0.81 | 0.25 | 0.81 |
 | coffee table | 0.79 | 0.30 | 0.80 |
 | curtain | 0.55 | 0.10 | 0.62 |
-| desk | 0.39 | 0.15 | 0.41 |
-| dining table | 0.67 | 0.10 | 0.67 |
+| desk | 0.37 | 0.15 | 0.39 |
+| dining table | 0.67 | 0.10 | 0.69 |
 | door | 0.38 | 0.15 | 0.44 |
 | lamp | 0.20 | 0.40 | 0.24 |
 | mirror | 0.43 | 0.20 | 0.43 |
 | potted plant | 0.65 | 0.30 | 0.66 |
 | refrigerator | 0.84 | 0.25 | 0.84 |
 | rug | 0.00 | 0.10 | 0.00 |
-| side table | 0.41 | 0.10 | 0.39 |
+| side table | 0.47 | 0.40 | 0.41 |
 | sofa | 0.65 | 0.30 | 0.66 |
-| storage | 0.36 | 0.10 | 0.38 |
+| storage | 0.38 | 0.15 | 0.41 |
 | tv | 0.73 | 0.30 | 0.73 |
-| window | 0.32 | 0.10 | 0.53 |
+| window | 0.52 | 0.10 | 0.53 |
 
 ## Asking the user to check unsure items
 
@@ -105,10 +105,10 @@ An item is shown as "please check" when its confidence is under 0.45, or the det
 
 | | count |
 |---|---|
-| wrong detections that get asked about | 226/457 = 49% |
-| right detections that get asked about (one extra tap) | 243/844 = 29% |
-| questions per photo | 1.3 |
-| wrong type where the offered second choice is the right one | 12 |
+| wrong detections that get asked about | 251/496 = 51% |
+| right detections that get asked about (one extra tap) | 274/895 = 31% |
+| questions per photo | 1.5 |
+| wrong type where the offered second choice is the right one | 13 |
 
 ## Detection: the owner's own photos - 6 photos
 
@@ -146,11 +146,11 @@ Rows = the truth (COCO: the human captions), columns = the app's guess.
 
 ### coco
 
-Correct: 41/57 = 72% (always answering the most common type would score 25%).
+Correct: 42/57 = 74% (always answering the most common type would score 25%).
 
 | truth \ guess | bedroom | dining_room | kitchen | living_room | study | other |
 |---|---|---|---|---|---|---|
-| bedroom | 11 | 0 | 0 | 1 | 1 | 1 |
+| bedroom | 12 | 0 | 0 | 1 | 0 | 1 |
 | dining_room | 0 | 2 | 0 | 0 | 0 | 0 |
 | kitchen | 0 | 2 | 5 | 1 | 0 | 6 |
 | living_room | 0 | 0 | 0 | 14 | 0 | 0 |

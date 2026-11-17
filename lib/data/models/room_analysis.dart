@@ -120,6 +120,20 @@ class DetectedFurniture {
   final bool recolorable;
 }
 
+/// How the backend corrected the colours for the room's lighting (white balance).
+class LightingFix {
+  const LightingFix({required this.manual, required this.warm});
+
+  factory LightingFix.fromJson(Map<String, dynamic> j) =>
+      LightingFix(manual: j['method'] == 'manual', warm: j['warm'] as bool? ?? false);
+
+  /// The user tapped a white spot (else automatic).
+  final bool manual;
+
+  /// The light was yellow.
+  final bool warm;
+}
+
 class RoomAnalysis {
   const RoomAnalysis({
     required this.id,
@@ -138,6 +152,7 @@ class RoomAnalysis {
     this.roomType = 'other',
     this.roomTypeChosen = false,
     this.recommendationsStale = false,
+    this.lightingFix,
   });
 
   factory RoomAnalysis.fromJson(Map<String, dynamic> j) => RoomAnalysis(
@@ -161,7 +176,12 @@ class RoomAnalysis {
         roomType: j['room_type'] as String? ?? 'other',
         roomTypeChosen: j['room_type_chosen'] as bool? ?? false,
         recommendationsStale: j['recommendations_stale'] as bool? ?? false,
+        lightingFix: j['lighting_fix'] == null ? null : LightingFix.fromJson(j['lighting_fix'] as Map<String, dynamic>),
       );
+
+  /// Only in the answer to "analyse": how the colours were corrected for the lighting.
+  /// Not stored, so a room opened from History has null here.
+  final LightingFix? lightingFix;
 
   final String id;
   final String title;

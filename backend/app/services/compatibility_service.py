@@ -1,12 +1,16 @@
 """Compatibility Check Module (UD3) business logic."""
 
 import asyncio
+import hashlib
+import logging
 from uuid import UUID, uuid4
 
 from fastapi import UploadFile
 
 from app.ai import colour_extraction
 from app.ai.compatibility import RoomColours, assess_product
+from app.ai.furniture_detection import FurnitureDetector
+from app.ai.segmenter import ItemSegmenter
 from app.ai.image_utils import decode_image
 from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode
@@ -16,6 +20,8 @@ from app.db.supabase_rest import SupabaseRest
 from app.schemas import CompatibilityResponse
 from app.services import mappers
 from app.services.room_service import read_upload
+
+logger = logging.getLogger(__name__)
 
 
 async def delete_check(*, check_id: UUID, db: SupabaseRest) -> None:
@@ -28,6 +34,7 @@ async def delete_check(*, check_id: UUID, db: SupabaseRest) -> None:
 async def check_compatibility(
     *, analysis_id: UUID, file: UploadFile, user: CurrentUser, db: SupabaseRest,
     ai_slots: asyncio.Semaphore, settings: Settings,
+    segmenter: ItemSegmenter | None = None, detector: FurnitureDetector | None = None,
 ) -> CompatibilityResponse:
     data = await read_upload(file, settings.max_upload_bytes)
 
@@ -40,7 +47,15 @@ async def check_compatibility(
 
     async with ai_slots:
         decoded = await asyncio.to_thread(decode_image, data, settings.max_upload_bytes)
-        products = await asyncio.to_thread(colour_extraction.extract_product_colours, decoded.image)
+        segment = None
+        if segmenter is not None and segmenter.available:
+            key = "product:" + hashlib.sha1(data).hexdigest()
+            segment = lambda img, box: segmenter.mask(img, box, photo_key=key)  # noqa: E731
+        products, method = await asyncio.to_thread(
+            colour_extraction.extract_product_colours_cut, decoded.image, segment,
+            detector.detect if detector is not None else None)
+    logger.info("Product colours via %s%s", method,
+                f" (cut-out skipped: {segmenter.last_reason})" if segmenter and method != "model" and segmenter.last_reason else "")
 
     product = products[0]
     result = assess_product(products, RoomColours(wall, floor, room_colours), settings.colour_clash_threshold)

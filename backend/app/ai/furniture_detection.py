@@ -46,7 +46,7 @@ SURFACE_VETO_IOU = 0.6         # a furniture box this close to a floor/wall/ceil
 # Per-class confidence bars (classes not listed use the detector's default, 0.25).
 # Chosen with `python eval/evaluate.py tune`: best F1 on the tuning photos (COCO + Open Images
 # validation), then checked on photos the tuning never saw (Open Images test). See eval/REPORT.md.
-CLASS_MIN_CONFIDENCE: dict[str, float] = {"tv": 0.40, "window": 0.30, "door": 0.30, "bookshelf": 0.20}
+CLASS_MIN_CONFIDENCE: dict[str, float] = {"tv": 0.40, "window": 0.15, "door": 0.30, "bookshelf": 0.20}
 
 
 @dataclass(frozen=True)

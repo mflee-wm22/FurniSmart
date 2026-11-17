@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, File, Form, Response, UploadFile
 
 from app.core.security import CurrentUserDep
-from app.deps import AiSlotsDep, DbDep, SettingsDep
+from app.deps import AiSlotsDep, DbDep, DetectorDep, SegmenterDep, SettingsDep
 from app.schemas import CompatibilityResponse
 from app.services import compatibility_service
 
@@ -26,10 +26,13 @@ async def check(
     db: DbDep,
     ai_slots: AiSlotsDep,
     settings: SettingsDep,
+    segmenter: SegmenterDep,
+    detector: DetectorDep,
     analysis_id: Annotated[UUID, Form(description="Room analysis whose palette to compare against")],
     image: Annotated[UploadFile, File(description="Product photo or screenshot, JPG or PNG")],
 ) -> CompatibilityResponse:
     """FR7: percentage colour compatibility of a product against a room palette."""
     return await compatibility_service.check_compatibility(
         analysis_id=analysis_id, file=image, user=user, db=db, ai_slots=ai_slots, settings=settings,
+        segmenter=segmenter, detector=detector,
     )

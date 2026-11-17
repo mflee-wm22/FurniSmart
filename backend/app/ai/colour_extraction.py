@@ -175,9 +175,35 @@ def extract_product_colours(image: Image.Image) -> list[ColourResult]:
         h, w, _ = arr.shape
         yy, xx = np.mgrid[0:h, 0:w]
         mask = ((np.abs(yy - h / 2) <= h * 0.3) & (np.abs(xx - w / 2) <= w * 0.3)).reshape(-1)
+    return _product_colours(pixels[mask], len(pixels))
 
-    foreground = pixels[mask]
-    if len(foreground) < MIN_FOREGROUND_RATIO * len(pixels) or len(foreground) < 50:
+
+CUTOUT_SIDE = 512   # the cut-out model works at 512 px anyway
+
+
+def extract_product_colours_cut(image: Image.Image, segment=None, detect=None
+                                ) -> tuple[list[ColourResult], str]:
+    """Like `extract_product_colours`, but first cuts the product out with the segmentation
+    model (app/ai/product_cutout.py). Returns (colours, method): "model" when the cut-out was
+    used, otherwise the old way ("background" removal or "centre" crop)."""
+    from app.ai.product_cutout import cut_out
+
+    work = image.convert("RGB")
+    work.thumbnail((CUTOUT_SIDE, CUTOUT_SIDE), Image.Resampling.LANCZOS)
+    arr = np.asarray(work, dtype=np.float32)
+    bg, uniform_ratio = _border_colour(arr)
+    background = (np.linalg.norm(arr - bg, axis=2) < BACKGROUND_DISTANCE) if uniform_ratio >= 0.6 else None
+
+    found = cut_out(work, background, segment, detect)
+    if found is None:
+        method = "background" if background is not None else "centre"
+        return extract_product_colours(image), method
+    pixels = arr.reshape(-1, 3)
+    return _product_colours(pixels[found.mask.reshape(-1)], len(pixels)), found.method
+
+
+def _product_colours(foreground: np.ndarray, total_pixels: int) -> list[ColourResult]:
+    if len(foreground) < MIN_FOREGROUND_RATIO * total_pixels or len(foreground) < 50:
         raise AppError(ErrorCode.PRODUCT_NOT_DETECTED, 422)
 
     centres, counts = _kmeans(foreground, 5)

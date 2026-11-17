@@ -11,6 +11,7 @@ from fastapi import UploadFile
 from PIL import Image
 
 from app.ai import colour_extraction, colour_harmony, recolour, space_planning, styles
+from app.ai import lighting as lighting_mod
 from app.ai.scene_rules import apply_scene_rules
 from app.ai.segmenter import ItemSegmenter
 from app.ai.furniture_classes import FURNITURE, OPENINGS, RECOLORABLE
@@ -22,7 +23,7 @@ from app.core.security import CurrentUser
 from app.db import repository
 from app.db.supabase_rest import SupabaseRest
 from app.schemas import (
-    ArrangementSuggestion, ColourRecommendation, LayoutPlan, RecommendationResponse,
+    ArrangementSuggestion, ColourRecommendation, LayoutPlan, LightingFixInfo, RecommendationResponse,
     RoomAnalysisResponse, SizeSuggestion, SpaceSummary, StyleMatch, StyleOverview, StylePick,
     StyleRecommendation,
 )
@@ -44,15 +45,19 @@ async def read_upload(file: UploadFile, max_bytes: int) -> bytes:
 async def analyse_room(
     *, file: UploadFile, title: str | None, user: CurrentUser, db: SupabaseRest,
     detector: FurnitureDetector, ai_slots: asyncio.Semaphore, settings: Settings,
-    empty_room: bool = False,
+    empty_room: bool = False, lighting: str = "auto", white_point: tuple[float, float] | None = None,
 ) -> RoomAnalysisResponse:
     data = await read_upload(file, settings.max_upload_bytes)
 
     async with ai_slots:
         decoded = await asyncio.to_thread(decode_image, data, settings.max_upload_bytes)
+        # Colours are measured on a white-balanced copy; detection and the stored photo use the original.
+        fix = (lighting_mod.from_white_point(decoded.image, *white_point) if white_point
+               else lighting_mod.estimate_auto(decoded.image) if lighting == "auto" else None)
+        colour_image = await asyncio.to_thread(lighting_mod.apply, decoded.image, fix)
         # UD1 steps 5 and 6 run concurrently.
         colours, detections = await asyncio.gather(
-            asyncio.to_thread(colour_extraction.extract_dominant_colours, decoded.image),
+            asyncio.to_thread(colour_extraction.extract_dominant_colours, colour_image),
             asyncio.to_thread(detector.detect, decoded.image),
         )
         detections = apply_scene_rules(detections)
@@ -60,7 +65,7 @@ async def analyse_room(
             # The user says the room is empty: keep doors and windows, drop any furniture claim.
             detections = [d for d in detections if d.class_name in OPENINGS]
         boxes = [(d.bbox_x, d.bbox_y, d.bbox_width, d.bbox_height) for d in detections]
-        wall, floor = await asyncio.to_thread(colour_extraction.extract_surface_colours, decoded.image, boxes)
+        wall, floor = await asyncio.to_thread(colour_extraction.extract_surface_colours, colour_image, boxes)
 
     path = f"{user.id}/rooms/{uuid4()}.jpg"
     await db.upload(path, decoded.jpeg_bytes)
@@ -75,7 +80,10 @@ async def analyse_room(
 
     row = await repository.get_analysis(db, analysis_id)
     urls = await db.signed_urls([path], settings.signed_url_ttl_seconds)
-    return mappers.analysis_schema(row, urls.get(path, ""))
+    result = mappers.analysis_schema(row, urls.get(path, ""))
+    if fix is not None:
+        result.lighting_fix = LightingFixInfo(method=fix.method, warm=fix.warm)
+    return result
 
 
 async def cleanup_stale_drafts(db: SupabaseRest) -> None:

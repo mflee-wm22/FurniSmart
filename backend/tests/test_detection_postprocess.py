@@ -102,12 +102,16 @@ def test_surfaces_are_never_reported():
     assert run([(320, 480, 640, 320, FLOOR, 0.9), (320, 60, 640, 120, WALL, 0.9)]) == []
 
 
-def test_windows_and_doors_are_reported_as_openings_with_a_stricter_bar():
+def test_windows_and_doors_are_reported_as_openings_with_their_own_bars():
     kept = run([(100, 200, 80, 200, WINDOW, 0.35), (500, 300, 90, 280, DOOR, 0.31)])
     assert sorted(d.class_name for d in kept) == ["door", "window"]
-    # 0.27 is fine for furniture but not enough for an opening.
-    assert run([(100, 200, 80, 200, WINDOW, 0.27), (400, 400, 100, 100, CHAIR, 0.27)])[0].class_name == "chair"
-    assert [d.class_name for d in run([(100, 200, 80, 200, WINDOW, 0.27)])] == []
+    # 0.27 is fine for furniture but not enough for a door.
+    assert run([(100, 200, 80, 200, DOOR, 0.27), (400, 400, 100, 100, CHAIR, 0.27)])[0].class_name == "chair"
+    assert [d.class_name for d in run([(100, 200, 80, 200, DOOR, 0.27)])] == []
+    # Windows are kept from 0.15: on unseen test photos that doubled window recall at the same
+    # precision (F1 0.32 -> 0.51, eval/REPORT.md), but nothing weaker than that.
+    assert [d.class_name for d in run([(100, 200, 80, 200, WINDOW, 0.17)])] == ["window"]
+    assert [d.class_name for d in run([(100, 200, 80, 200, WINDOW, 0.12)])] == []
 
 
 def test_a_big_window_is_not_vetoed_by_the_wall_behind_it():

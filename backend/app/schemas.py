@@ -98,6 +98,11 @@ class LayoutPlan(BaseModel):
 
 # --- Room analysis (UD1) ----------------------------------------------------
 
+class LightingFixInfo(BaseModel):
+    method: Literal["auto", "manual"]
+    warm: bool
+
+
 class RoomAnalysisResponse(BaseModel):
     id: str
     title: str
@@ -116,6 +121,10 @@ class RoomAnalysisResponse(BaseModel):
     floor_colour: DominantColour | None
     detected_furniture: list[DetectedFurniture]
     created_at: datetime
+    # Only in the response to /analyze: how the colours were corrected for the lighting.
+    # None = not corrected. method: auto | manual; warm: the light was yellow.
+    lighting_fix: LightingFixInfo | None = None
+
 
 
 # --- Style presets ------------------------------------------------------------

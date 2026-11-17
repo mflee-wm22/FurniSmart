@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../app/routes.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
+import '../../core/settings/app_settings.dart';
 import '../../core/utils/colour_utils.dart';
 import '../../core/utils/image_pick.dart';
 import '../../data/furniture_types.dart';
@@ -19,6 +21,8 @@ import '../../shared/widgets/save_analysis_button.dart';
 import '../report/report_button.dart';
 import 'current_analysis_controller.dart';
 import 'detection_editor_screen.dart';
+import 'photo_check.dart';
+import 'photo_guide.dart';
 import 'unsure_check.dart';
 import 'room_type_selector.dart';
 
@@ -30,19 +34,51 @@ class RoomAnalysisScreen extends ConsumerStatefulWidget {
   ConsumerState<RoomAnalysisScreen> createState() => _RoomAnalysisScreenState();
 }
 
+enum _Lighting { auto, tap, off }
+
 class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
   PickedImage? _picked;
+  ImageSource _source = ImageSource.camera;
+  PhotoCheck? _check;
   bool _emptyRoom = false;
   bool _busy = false;
+  _Lighting _lighting = _Lighting.auto;
+  ({double x, double y})? _white;
+  // The correction the backend made for the analysis with this id (not stored with the room).
+  LightingFix? _fix;
+  String? _fixFor;
+
+  static const _guideHiddenKey = 'photo.guide.hidden';
 
   Future<void> _pick(ImageSource source) async {
+    if (source == ImageSource.camera && !(ref.read(sharedPreferencesProvider).getBool(_guideHiddenKey) ?? false)) {
+      final open = await showPhotoGuide(context, ref, hideKey: _guideHiddenKey);
+      if (!open || !mounted) return;
+    }
     try {
       final img = await ImagePick.pick(source);
-      if (img != null) setState(() => _picked = img);
+      if (img == null) return;
+      setState(() {
+        _picked = img;
+        _source = source;
+        _check = null;
+        _white = null;
+        if (_lighting == _Lighting.tap) _lighting = _Lighting.auto;
+      });
+      final check = await PhotoCheck.run(img.bytes);
+      if (mounted && identical(_picked, img)) setState(() => _check = check);
     } on ImagePickFailure catch (e) {
       if (mounted) showSnack(context, e.text(context.l10n), error: true);
     }
   }
+
+  void _reset() => setState(() {
+        _picked = null;
+        _check = null;
+        _emptyRoom = false;
+        _white = null;
+        _lighting = _Lighting.auto;
+      });
 
   Future<void> _analyse() async {
     final img = _picked;
@@ -51,14 +87,15 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
     try {
       final result = await ref
           .read(furniSmartRepositoryProvider)
-          .analyseRoom(img.bytes, filename: img.filename, emptyRoom: _emptyRoom);
+          .analyseRoom(img.bytes,
+              filename: img.filename,
+              emptyRoom: _emptyRoom,
+              correctLighting: _lighting != _Lighting.off,
+              whitePoint: _lighting == _Lighting.tap ? _white : null);
       ref.read(currentAnalysisProvider.notifier).setAnalysis(result);
-      if (mounted) {
-        setState(() {
-          _picked = null;
-          _emptyRoom = false;
-        });
-      }
+      _fix = result.lightingFix;
+      _fixFor = result.id;
+      if (mounted) _reset();
     } on ApiException catch (e) {
       if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
     } finally {
@@ -84,9 +121,39 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             if (_picked != null) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.memory(_picked!.bytes, fit: BoxFit.contain),
+              if (_check != null && _check!.issues.isNotEmpty) ...[
+                _PhotoIssues(issues: _check!.issues, onRetake: () => _pick(_source)),
+                const SizedBox(height: 12),
+              ],
+              _WhitePointPhoto(
+                bytes: _picked!.bytes,
+                aspect: _check == null ? null : _check!.width / _check!.height,
+                tapping: _lighting == _Lighting.tap,
+                point: _white,
+                onTap: (p) => setState(() => _white = p),
+              ),
+              const SizedBox(height: 16),
+              Text(t.lightingTitle, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              SegmentedButton<_Lighting>(
+                segments: [
+                  ButtonSegment(value: _Lighting.auto, label: Text(t.lightingAuto), icon: const Icon(Icons.auto_fix_high)),
+                  ButtonSegment(value: _Lighting.tap, label: Text(t.lightingTap), icon: const Icon(Icons.touch_app_outlined)),
+                  ButtonSegment(value: _Lighting.off, label: Text(t.lightingOff), icon: const Icon(Icons.block)),
+                ],
+                selected: {_lighting},
+                showSelectedIcon: false,
+                onSelectionChanged: (v) => setState(() => _lighting = v.first),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                switch (_lighting) {
+                  _Lighting.auto => t.lightingAutoHint,
+                  _Lighting.tap => _white == null ? t.lightingTapHint : t.lightingTapDone,
+                  _Lighting.off => t.lightingOffHint,
+                },
+                style: theme.textTheme.bodySmall?.copyWith(
+                    color: _lighting == _Lighting.tap && _white == null ? theme.colorScheme.primary : null),
               ),
               const SizedBox(height: 8),
               SwitchListTile(
@@ -97,15 +164,14 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
                 subtitle: Text(t.analysisEmptySwitchHint),
               ),
               const SizedBox(height: 8),
-              FilledButton.icon(onPressed: _analyse, icon: const Icon(Icons.auto_awesome), label: Text(t.analysisAnalyze)),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => setState(() {
-                  _picked = null;
-                  _emptyRoom = false;
-                }),
-                child: Text(t.actionCancel),
+              FilledButton.icon(
+                // "Tap white" needs a spot first.
+                onPressed: _lighting == _Lighting.tap && _white == null ? null : _analyse,
+                icon: const Icon(Icons.auto_awesome),
+                label: Text(t.analysisAnalyze),
               ),
+              const SizedBox(height: 8),
+              TextButton(onPressed: _reset, child: Text(t.actionCancel)),
             ] else if (current != null) ...[
               TapToZoom(
                 onOpen: () => showPhotoViewer(
@@ -152,6 +218,20 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
               Text(t.analysisDominantColours, style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               ColourPalette(colours: current.analysis.dominantColours),
+              if (_fix != null && _fixFor == current.analysis.id) ...[
+                const SizedBox(height: 8),
+                Row(children: [
+                  Icon(_fix!.warm ? Icons.wb_incandescent_outlined : Icons.auto_fix_high,
+                      size: 18, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _fix!.manual ? t.lightingFixedManual : (_fix!.warm ? t.lightingFixedWarm : t.lightingFixed),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ]),
+              ],
               if (current.analysis.wallColour != null || current.analysis.floorColour != null) ...[
                 const SizedBox(height: 16),
                 Row(
@@ -186,10 +266,10 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
               Icon(Icons.photo_camera_back_outlined, size: 72, color: theme.colorScheme.primary),
               const SizedBox(height: 16),
               Text(t.analysisIntro, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
-              const SizedBox(height: 8),
-              Text(t.analysisTip, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
               _PickButtons(onPick: _pick),
+              const SizedBox(height: 24),
+              const PhotoTipsCard(),
             ],
           ],
         ),
@@ -254,6 +334,127 @@ class _PickButtons extends StatelessWidget {
           label: Text(t.analysisGallery),
         ),
       ],
+    );
+  }
+}
+
+/// Warnings from [PhotoCheck] with a Retake button.
+class _PhotoIssues extends StatelessWidget {
+  const _PhotoIssues({required this.issues, required this.onRetake});
+  final List<PhotoIssue> issues;
+  final VoidCallback onRetake;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final serious = issues.any((i) => i != PhotoIssue.portrait);
+    return Card(
+      color: serious ? scheme.errorContainer : scheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 4, 4),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final issue in issues)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6, right: 8),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(
+                  switch (issue) {
+                    PhotoIssue.dark => Icons.brightness_low,
+                    PhotoIssue.bright => Icons.brightness_high,
+                    PhotoIssue.blurry => Icons.blur_on,
+                    PhotoIssue.portrait => Icons.screen_rotation,
+                  },
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(switch (issue) {
+                    PhotoIssue.dark => t.checkDark,
+                    PhotoIssue.bright => t.checkBright,
+                    PhotoIssue.blurry => t.checkBlurry,
+                    PhotoIssue.portrait => t.checkPortrait,
+                  }),
+                ),
+              ]),
+            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(onPressed: onRetake, icon: const Icon(Icons.replay), label: Text(t.checkRetake)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The picked photo. In "Tap white" mode a tap marks the white reference spot.
+class _WhitePointPhoto extends StatelessWidget {
+  const _WhitePointPhoto({
+    required this.bytes,
+    required this.aspect,
+    required this.tapping,
+    required this.point,
+    required this.onTap,
+  });
+
+  final Uint8List bytes;
+  final double? aspect;
+  final bool tapping;
+  final ({double x, double y})? point;
+  final ValueChanged<({double x, double y})> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.memory(bytes, fit: aspect == null ? BoxFit.contain : BoxFit.fill, gaplessPlayback: true),
+    );
+    if (aspect == null) return photo;
+    final scheme = Theme.of(context).colorScheme;
+    return AspectRatio(
+      aspectRatio: aspect!,
+      child: LayoutBuilder(builder: (context, box) {
+        final p = point;
+        return GestureDetector(
+          onTapDown: tapping
+              ? (d) => onTap((
+                    x: (d.localPosition.dx / box.maxWidth).clamp(0.0, 1.0),
+                    y: (d.localPosition.dy / box.maxHeight).clamp(0.0, 1.0),
+                  ))
+              : null,
+          child: Stack(fit: StackFit.expand, children: [
+            photo,
+            if (tapping)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: scheme.primary, width: 3),
+                ),
+              ),
+            if (tapping && p != null)
+              Positioned(
+                left: p.x * box.maxWidth - 16,
+                top: p.y * box.maxHeight - 16,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
+                      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
+                    ),
+                    child: Center(
+                      child: Container(
+                          width: 6, height: 6, decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle)),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        );
+      }),
     );
   }
 }

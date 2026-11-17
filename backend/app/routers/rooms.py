@@ -1,6 +1,6 @@
 """Room Analysis (UD1), Recommendations (UD2) and colour preview endpoints."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Response, UploadFile
@@ -27,11 +27,15 @@ async def analyze_room(
     image: Annotated[UploadFile, File(description="Room photo, JPG or PNG")],
     title: Annotated[str | None, Form(max_length=100)] = None,
     empty_room: Annotated[bool, Form(description="The room has no furniture: skip furniture detection")] = False,
+    lighting: Annotated[Literal["auto", "off"], Form(description="auto: correct a clear colour cast")] = "auto",
+    white_x: Annotated[float | None, Form(ge=0, le=1, description="Tapped white spot, fraction of width")] = None,
+    white_y: Annotated[float | None, Form(ge=0, le=1, description="Tapped white spot, fraction of height")] = None,
 ) -> RoomAnalysisResponse:
     """FR1, FR2, FR4: extract dominant colours and detect furniture (stored as a draft)."""
     result = await room_service.analyse_room(
         file=image, title=title, user=user, db=db, detector=detector, ai_slots=ai_slots, settings=settings,
-        empty_room=empty_room,
+        empty_room=empty_room, lighting=lighting,
+        white_point=(white_x, white_y) if white_x is not None and white_y is not None else None,
     )
     background.add_task(room_service.cleanup_stale_drafts, db)
     return result

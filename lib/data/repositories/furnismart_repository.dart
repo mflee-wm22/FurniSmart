@@ -20,7 +20,8 @@ class FurniSmartRepository {
   // UD1 ----------------------------------------------------------------------
   /// [emptyRoom]: the user says there is no furniture, so only doors and windows are looked for.
   Future<RoomAnalysis> analyseRoom(Uint8List imageBytes,
-      {required String filename, String? title, bool emptyRoom = false}) async {
+      {required String filename, String? title, bool emptyRoom = false, bool correctLighting = true,
+      ({double x, double y})? whitePoint}) async {
     final json = await _api.postImage(
       '/v1/rooms/analyze',
       bytes: imageBytes,
@@ -28,6 +29,11 @@ class FurniSmartRepository {
       fields: {
         if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
         if (emptyRoom) 'empty_room': 'true',
+        if (!correctLighting) 'lighting': 'off',
+        if (whitePoint != null) ...{
+          'white_x': whitePoint.x.toStringAsFixed(4),
+          'white_y': whitePoint.y.toStringAsFixed(4),
+        },
       },
     );
     return RoomAnalysis.fromJson(json);
