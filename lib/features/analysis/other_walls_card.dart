@@ -67,7 +67,8 @@ class _OtherWallsCardState extends ConsumerState<OtherWallsCard> {
 
   Future<void> _remove(String wall) async {
     final t = context.l10n;
-    final ok = await confirmDialog(context, title: t.wallRemoveTitle, message: t.wallRemoveMessage, confirmLabel: t.wallRemove);
+    final ok = await confirmDialog(context,
+        title: t.wallRemoveTitle, message: t.wallRemoveMessage, confirmLabel: t.wallRemove, destructive: true);
     if (!ok || !mounted) return;
     setState(() => _busyWall = wall);
     try {

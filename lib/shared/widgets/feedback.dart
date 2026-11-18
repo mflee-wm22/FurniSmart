@@ -137,11 +137,67 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
   }
 }
 
+/// The buttons at the bottom of every dialog: Cancel and the main action side by side, the same
+/// width. (App buttons are full-width by default, which in a dialog pushed Cancel onto its own
+/// line in the bottom-right corner.) [destructive] paints the main action red (delete, remove).
+class DialogActions extends StatelessWidget {
+  const DialogActions({
+    super.key,
+    required this.confirmLabel,
+    required this.onConfirm,
+    this.onCancel,
+    this.cancelLabel,
+    this.destructive = false,
+    this.busy = false,
+  });
+
+  final String confirmLabel;
+  final VoidCallback? onConfirm;
+
+  /// Default: close the dialog.
+  final VoidCallback? onCancel;
+  final String? cancelLabel;
+  final bool destructive;
+
+  /// Shows a spinner in the main button and disables both.
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const size = Size(0, 46);
+    return Row(children: [
+      Expanded(
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: size),
+          onPressed: busy ? null : (onCancel ?? () => Navigator.pop(context)),
+          child: Text(cancelLabel ?? context.l10n.actionCancel),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: size,
+            backgroundColor: destructive ? scheme.error : null,
+            foregroundColor: destructive ? scheme.onError : null,
+          ),
+          onPressed: busy ? null : onConfirm,
+          child: busy
+              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : Text(confirmLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ),
+    ]);
+  }
+}
+
 Future<bool> confirmDialog(
   BuildContext context, {
   required String title,
   required String message,
   String? confirmLabel,
+  bool? destructive,
 }) async {
   final result = await showDialog<bool>(
     context: context,
@@ -149,8 +205,13 @@ Future<bool> confirmDialog(
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l10n.actionCancel)),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(confirmLabel ?? ctx.l10n.actionDelete)),
+        DialogActions(
+          confirmLabel: confirmLabel ?? ctx.l10n.actionDelete,
+          onConfirm: () => Navigator.pop(ctx, true),
+          onCancel: () => Navigator.pop(ctx, false),
+          // A plain "Delete" is destructive unless the caller says otherwise.
+          destructive: destructive ?? confirmLabel == null,
+        ),
       ],
     ),
   );

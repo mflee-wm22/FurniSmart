@@ -53,6 +53,10 @@ class AppTheme {
         ),
       ),
       snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: rounded12),
+      dialogTheme: DialogThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+      ),
       navigationBarTheme: NavigationBarThemeData(
         height: 68,
         backgroundColor: scheme.surfaceContainer,

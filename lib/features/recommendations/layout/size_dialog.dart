@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../shared/widgets/feedback.dart';
 
 /// Asks for a real size in centimetres.
 ///
@@ -125,8 +126,7 @@ class _SizeDialogState extends State<_SizeDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.actionCancel)),
-        FilledButton(onPressed: _submit, child: Text(t.actionSave)),
+        DialogActions(confirmLabel: t.actionSave, onConfirm: _submit),
       ],
     );
   }

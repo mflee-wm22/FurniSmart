@@ -178,11 +178,21 @@ class _PasswordFieldState extends State<PasswordField> {
   @override
   Widget build(BuildContext context) {
     final field = _field(context);
-    if (!widget.showStrength || widget.controller.text.isEmpty) return field;
+    if (!widget.showStrength) return field;
+    // Always the same Column, with the meter hidden while empty: changing the widget tree around
+    // the text field on the first letter made Flutter rebuild it and the focus jumped away.
+    final empty = widget.controller.text.isEmpty;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       field,
-      const SizedBox(height: 6),
-      PasswordStrengthMeter(password: widget.controller.text),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 150),
+        child: empty
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: PasswordStrengthMeter(password: widget.controller.text),
+              ),
+      ),
     ]);
   }
 

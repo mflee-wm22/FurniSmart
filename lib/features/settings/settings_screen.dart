@@ -63,7 +63,8 @@ class SettingsScreen extends ConsumerWidget {
             title: Text(t.settingsLogout),
             onTap: () async {
               final ok = await confirmDialog(context,
-                  title: t.settingsLogout, message: t.settingsLogoutConfirm, confirmLabel: t.settingsLogout);
+                  title: t.settingsLogout, message: t.settingsLogoutConfirm, confirmLabel: t.settingsLogout,
+                  destructive: false);
               if (ok) await ref.read(authRepositoryProvider).logout();
             },
           ),
@@ -316,8 +317,7 @@ class _NameDialogState extends State<_NameDialog> {
         decoration: InputDecoration(hintText: t.profileNameHint),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.actionCancel)),
-        FilledButton(onPressed: () => Navigator.pop(context, _controller.text), child: Text(t.actionSave)),
+        DialogActions(confirmLabel: t.actionSave, onConfirm: () => Navigator.pop(context, _controller.text)),
       ],
     );
   }
@@ -404,13 +404,7 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: Text(t.actionCancel)),
-        FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy
-              ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(t.actionSave),
-        ),
+        DialogActions(confirmLabel: t.actionSave, onConfirm: _submit, busy: _busy),
       ],
     );
   }
@@ -454,11 +448,11 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t.actionCancel)),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: error),
-          onPressed: _controller.text.trim() == 'DELETE' ? () => Navigator.pop(context, true) : null,
-          child: Text(t.actionDelete),
+        DialogActions(
+          confirmLabel: t.actionDelete,
+          destructive: true,
+          onCancel: () => Navigator.pop(context, false),
+          onConfirm: _controller.text.trim() == 'DELETE' ? () => Navigator.pop(context, true) : null,
         ),
       ],
     );

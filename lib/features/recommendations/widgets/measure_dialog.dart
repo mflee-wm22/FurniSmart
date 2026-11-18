@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../data/furniture_types.dart';
 import '../../../data/models/room_analysis.dart';
 import '../../../l10n/l10n.dart';
+import '../../../shared/widgets/feedback.dart';
 
 /// "Measure the room from one piece": the user picks a piece in the photo and types its real width;
 /// the server turns that into the room size. Returns (piece id, width in metres), or null.
@@ -87,8 +88,10 @@ class _MeasureDialogState extends State<_MeasureDialog> {
               ),
             ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.actionCancel)),
-        if (widget.pieces.isNotEmpty) FilledButton(onPressed: () => _apply(t), child: Text(t.recMeasureApply)),
+        if (widget.pieces.isNotEmpty)
+          DialogActions(confirmLabel: t.recMeasureApply, onConfirm: () => _apply(t))
+        else
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t.actionCancel)),
       ],
     );
   }

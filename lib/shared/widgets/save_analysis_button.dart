@@ -83,8 +83,7 @@ class _TitleDialogState extends State<_TitleDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.actionCancel)),
-        FilledButton(onPressed: () => Navigator.pop(context, _controller.text), child: Text(t.actionSave)),
+        DialogActions(confirmLabel: t.actionSave, onConfirm: () => Navigator.pop(context, _controller.text)),
       ],
     );
   }

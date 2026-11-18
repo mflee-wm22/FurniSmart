@@ -235,4 +235,22 @@ void main() {
     expect(find.text('Create your account'), findsOneWidget);
     expect(find.text('nobody@example.com'), findsOneWidget);
   });
+
+  testWidgets('typing the first letter of a new password keeps the cursor in the password field', (tester) async {
+    await _pump(tester, _FakeAuth());
+    await tester.tap(find.text('Register').first);
+    await tester.pumpAndSettle();
+    await tester.tap(_field('Password'));
+    await tester.pump();
+    // Type one letter at a time, as a person does: the strength meter appears after the first.
+    await tester.enterText(_field('Password'), 'a');
+    await tester.pump();
+    final focused = FocusManager.instance.primaryFocus;
+    final passwordEditable = find.descendant(of: _field('Password'), matching: find.byType(EditableText));
+    expect(tester.widget<EditableText>(passwordEditable).focusNode, same(focused));
+    expect(find.textContaining('Strength'), findsOneWidget);
+    await tester.enterText(_field('Password'), 'ab');
+    await tester.pump();
+    expect(tester.widget<EditableText>(passwordEditable).focusNode.hasFocus, isTrue);
+  });
 }
