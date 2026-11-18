@@ -635,5 +635,9 @@
   "pwStrength": "Kekuatan: {level}",
   "pwWeak": "lemah",
   "pwFair": "sederhana",
-  "pwStrong": "kuat"
+  "pwStrong": "kuat",
+  "autoSaved": "Disimpan dalam Sejarah sebagai \"{name}\". Tekan penanda buku untuk menukar nama.",
+  "autoRoom": "Bilik",
+  "renameTooltip": "Tukar nama",
+  "cmpDuplicate": "Pelan ini sama dengan {name}. Ubah sesuatu dahulu untuk menyimpan pelan lain."
 }

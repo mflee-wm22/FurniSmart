@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
 import '../../app/routes.dart';
 import '../../core/network/api_exception.dart';
@@ -19,6 +20,7 @@ import '../../shared/widgets/feedback.dart';
 import '../../shared/widgets/photo_viewer.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import '../report/report_button.dart';
+import '../history/history_controller.dart';
 import 'current_analysis_controller.dart';
 import 'detection_editor_screen.dart';
 import 'other_walls_card.dart';
@@ -97,10 +99,28 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
       _fix = result.lightingFix;
       _fixFor = result.id;
       if (mounted) _reset();
+      await _autoSave(result);
     } on ApiException catch (e) {
       if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Every analysed room goes to History straight away, named after its type and the date
+  /// ("Living room · 19 Nov"), so nothing is lost if the app is closed. Unsaved drafts used to be
+  /// deleted after 24 hours. The bookmark button renames it; History can delete it.
+  Future<void> _autoSave(RoomAnalysis result) async {
+    if (!mounted) return;
+    final t = context.l10n;
+    final type = result.roomType == 'other' ? t.autoRoom : t.roomTypeName(result.roomType);
+    final name = '$type · ${DateFormat.MMMd(Localizations.localeOf(context).toLanguageTag()).format(result.createdAt)}';
+    try {
+      await ref.read(currentAnalysisProvider.notifier).save(title: name);
+      ref.invalidate(historyProvider);
+      if (mounted) showSnack(context, t.autoSaved(name));
+    } on ApiException {
+      // Still a draft: the bookmark button offers to save it.
     }
   }
 
@@ -250,7 +270,7 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
               ],
               const SizedBox(height: 24),
               FilledButton.icon(
-                onPressed: () => context.go(Routes.recommendations),
+                onPressed: () => context.go(Routes.recommendationsLayout()),
                 icon: const Icon(Icons.lightbulb_outline),
                 label: Text(t.analysisGetRecommendations),
               ),

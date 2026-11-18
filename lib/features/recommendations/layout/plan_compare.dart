@@ -37,6 +37,24 @@ class PlanFigures {
   List<LayoutCheck> get issues => [for (final c in report.checks) if (c.status != CheckStatus.pass) c];
 }
 
+/// True when two plans have the same room, pieces and doors/windows (to the centimetre),
+/// whatever order the pieces are listed in.
+bool samePlan(LayoutPlan a, LayoutPlan b) {
+  String cm(double v) => (v * 100).round().toString();
+  List<String> keys(LayoutPlan p) => [
+        for (final i in p.items)
+          'i:${i.furnitureType}:${cm(i.xM)}:${cm(i.yM)}:${cm(i.widthM)}:${cm(i.depthM)}:${i.suggested}:${i.colourHex ?? ''}',
+        for (final o in p.openings) 'o:${o.kind}:${o.wall}:${cm(o.offsetM)}:${cm(o.widthM)}',
+      ]..sort();
+  if (cm(a.roomLengthM) != cm(b.roomLengthM) || cm(a.roomWidthM) != cm(b.roomWidthM)) return false;
+  final ka = keys(a), kb = keys(b);
+  if (ka.length != kb.length) return false;
+  for (var i = 0; i < ka.length; i++) {
+    if (ka[i] != kb[i]) return false;
+  }
+  return true;
+}
+
 /// Below the 2D plan: save the plan as A/B/C, see the saved ones, open the comparison.
 class PlanCompareCard extends ConsumerStatefulWidget {
   const PlanCompareCard({super.key});
@@ -78,6 +96,8 @@ class _PlanCompareCardState extends ConsumerState<PlanCompareCard> {
     final saved = current.analysis.savedPlans;
     final full = saved.length >= 3;
     final name = nextName(t, saved);
+    // Saving the same arrangement twice would only make a pointless comparison.
+    final duplicate = saved.where((p) => samePlan(p.plan, plan)).firstOrNull;
 
     return Card(
       child: Padding(
@@ -92,14 +112,24 @@ class _PlanCompareCardState extends ConsumerState<PlanCompareCard> {
           Text(t.cmpHint, style: theme.textTheme.bodySmall),
           const SizedBox(height: 12),
           OutlinedButton.icon(
-            onPressed: _busy || full
+            onPressed: _busy || full || duplicate != null
                 ? null
                 : () => _run(() => ref.read(currentAnalysisProvider.notifier).savePlanForCompare(name),
                     done: t.cmpSaved(name)),
             icon: const Icon(Icons.bookmark_add_outlined),
             label: Text(t.cmpSave(name)),
           ),
-          if (full) Padding(padding: const EdgeInsets.only(top: 4), child: Text(t.cmpFull, style: theme.textTheme.bodySmall)),
+          if (duplicate != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(children: [
+                Icon(Icons.info_outline, size: 16, color: theme.colorScheme.primary),
+                const SizedBox(width: 6),
+                Expanded(child: Text(t.cmpDuplicate(duplicate.name), style: theme.textTheme.bodySmall)),
+              ]),
+            )
+          else if (full)
+            Padding(padding: const EdgeInsets.only(top: 4), child: Text(t.cmpFull, style: theme.textTheme.bodySmall)),
           for (var i = 0; i < saved.length; i++)
             ListTile(
               contentPadding: EdgeInsets.zero,

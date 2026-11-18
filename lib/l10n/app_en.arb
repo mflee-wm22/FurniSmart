@@ -1219,5 +1219,23 @@
   },
   "pwWeak": "weak",
   "pwFair": "fair",
-  "pwStrong": "strong"
+  "pwStrong": "strong",
+  "autoSaved": "Saved to History as \"{name}\". Tap the bookmark to rename it.",
+  "@autoSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "autoRoom": "Room",
+  "renameTooltip": "Rename",
+  "cmpDuplicate": "This plan is the same as {name}. Change something first to save another one.",
+  "@cmpDuplicate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

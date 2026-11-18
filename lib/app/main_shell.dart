@@ -3,26 +3,54 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/network/server_status.dart';
+import '../features/analysis/current_analysis_controller.dart';
 import '../core/theme/app_theme.dart';
 import '../l10n/l10n.dart';
 
 /// Main Dashboard: bottom navigation across the four RSW3 modules plus "Me".
 /// Labels are one short word so they never wrap; a long press shows what the tab does.
-class MainShell extends ConsumerWidget {
+class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends ConsumerState<MainShell> {
+  @override
+  void initState() {
+    super.initState();
+    // Reopen the room the user was working on last time (it is saved, see RoomAnalysisScreen).
+    Future.microtask(() async {
+      try {
+        await ref.read(currentAnalysisProvider.notifier).restoreLast();
+      } catch (_) {
+        // Not signed in yet, or offline: start with no room, as before.
+      }
+    });
+  }
+
+  StatefulNavigationShell get navigationShell => widget.navigationShell;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.l10n;
     final banner = const {ServerState.waking, ServerState.wokeUp, ServerState.offline}
         .contains(ref.watch(serverStatusProvider));
     return Scaffold(
       body: Column(children: [
         const _ServerBanner(),
-        // The banner already sits under the status bar.
-        Expanded(child: MediaQuery.removePadding(context: context, removeTop: banner, child: navigationShell)),
+        // The banner already sits under the status bar. The Builder matters: it reads the
+        // Scaffold's own MediaQuery, where the keyboard is already accounted for. Using this
+        // widget's outer context brought the keyboard height back, so the tab's Scaffold made room
+        // for it a second time (a blank gap as tall as the keyboard when typing the room size).
+        Expanded(
+          child: Builder(
+            builder: (inner) => MediaQuery.removePadding(context: inner, removeTop: banner, child: navigationShell),
+          ),
+        ),
       ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,

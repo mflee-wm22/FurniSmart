@@ -635,5 +635,9 @@
   "pwStrength": "强度：{level}",
   "pwWeak": "弱",
   "pwFair": "中",
-  "pwStrong": "强"
+  "pwStrong": "强",
+  "autoSaved": "已自动保存到「记录」，名称为「{name}」。按书签图标可以改名。",
+  "autoRoom": "房间",
+  "renameTooltip": "改名",
+  "cmpDuplicate": "这个方案和{name}一样（重复了）。先改动一下才能再保存。"
 }

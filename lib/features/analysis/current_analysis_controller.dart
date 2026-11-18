@@ -3,7 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
+import '../../core/settings/app_settings.dart';
 import '../../data/furniture_types.dart';
 import '../../data/models/compatibility_result.dart';
 import '../../data/models/history.dart';
@@ -47,13 +49,49 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
 
   FurniSmartRepository get _repo => ref.read(furniSmartRepositoryProvider);
 
-  void setAnalysis(RoomAnalysis analysis) => state = CurrentAnalysis(analysis: analysis);
+  void setAnalysis(RoomAnalysis analysis) {
+    state = CurrentAnalysis(analysis: analysis);
+    _remember(analysis.id);
+  }
 
-  void loadFromDetail(AnalysisDetail detail) => state = CurrentAnalysis(
-        analysis: detail.analysis,
-        recommendations: detail.recommendations,
-        checks: detail.compatibilityChecks,
-      );
+  void loadFromDetail(AnalysisDetail detail) {
+    state = CurrentAnalysis(
+      analysis: detail.analysis,
+      recommendations: detail.recommendations,
+      checks: detail.compatibilityChecks,
+    );
+    _remember(detail.analysis.id);
+  }
+
+  static const _lastKey = 'room.last';
+
+  void _remember(String? id) {
+    try {
+      final prefs = ref.read(sharedPreferencesProvider);
+      id == null ? prefs.remove(_lastKey) : prefs.setString(_lastKey, id);
+    } catch (_) {
+      // No preferences (tests): nothing to remember.
+    }
+  }
+
+  /// On start: reopen the room the user was working on, with its plan and checks.
+  /// A room deleted meanwhile is simply forgotten.
+  Future<void> restoreLast() async {
+    if (state != null) return;
+    String? id;
+    try {
+      id = ref.read(sharedPreferencesProvider).getString(_lastKey);
+    } catch (_) {
+      return;
+    }
+    if (id == null) return;
+    try {
+      final detail = await _repo.analysisDetail(id);
+      if (state == null) loadFromDetail(detail);
+    } on ApiException catch (e) {
+      if (e.code == ApiErrorCode.notFound) _remember(null);
+    }
+  }
 
   void setRecommendations(Recommendations recs) {
     final current = state;
@@ -277,7 +315,10 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
   }
 
   void clearIfMatches(String analysisId) {
-    if (state?.analysis.id == analysisId) state = null;
+    if (state?.analysis.id == analysisId) {
+      state = null;
+      _remember(null);
+    }
   }
 }
 

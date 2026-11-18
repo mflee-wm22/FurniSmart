@@ -21,11 +21,9 @@ class SaveAnalysisButton extends ConsumerWidget {
     final saved = current.analysis.isSaved;
 
     return IconButton(
-      tooltip: saved ? t.savedTooltip : t.saveTooltip,
+      tooltip: saved ? t.renameTooltip : t.saveTooltip,
       icon: Icon(saved ? Icons.bookmark : Icons.bookmark_add_outlined),
-      onPressed: saved
-          ? () => showSnack(context, t.savedInfo, info: true) // not locked: edits go to the same record
-          : () => promptSaveAnalysis(context, ref),
+      onPressed: () => promptSaveAnalysis(context, ref),
     );
   }
 }
@@ -34,7 +32,7 @@ class SaveAnalysisButton extends ConsumerWidget {
 Future<void> promptSaveAnalysis(BuildContext context, WidgetRef ref) async {
   final t = context.l10n;
   final current = ref.read(currentAnalysisProvider);
-  if (current == null || current.analysis.isSaved) return;
+  if (current == null) return;
   final title = await showDialog<String>(
     context: context,
     builder: (_) => _TitleDialog(initial: current.analysis.title),

@@ -61,7 +61,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         branches: [
           StatefulShellBranch(routes: [GoRoute(path: Routes.analysis, builder: (_, _) => const RoomAnalysisScreen())]),
           StatefulShellBranch(
-              routes: [GoRoute(path: Routes.recommendations, builder: (_, _) => const RecommendationsScreen())]),
+              routes: [
+            GoRoute(
+              path: Routes.recommendations,
+              builder: (_, s) => RecommendationsScreen(
+                openLayout: s.uri.queryParameters['tab'] == 'layout' ? s.uri.queryParameters['at'] : null,
+              ),
+            ),
+          ]),
           StatefulShellBranch(
               routes: [GoRoute(path: Routes.compatibility, builder: (_, _) => const CompatibilityScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: Routes.history, builder: (_, _) => const HistoryScreen())]),

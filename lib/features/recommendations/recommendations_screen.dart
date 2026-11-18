@@ -25,13 +25,19 @@ import 'widgets/style_tab.dart';
 /// Recommendations Module (RSW3 UD2) plus v1.1 extras: optional room size,
 /// 2D layout plan, style presets and furniture colour preview.
 class RecommendationsScreen extends ConsumerStatefulWidget {
-  const RecommendationsScreen({super.key});
+  const RecommendationsScreen({super.key, this.openLayout});
+
+  /// Changes each time the user asks for the Layout page (see Routes.recommendationsLayout).
+  final String? openLayout;
 
   @override
   ConsumerState<RecommendationsScreen> createState() => _RecommendationsScreenState();
 }
 
-class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
+class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> with SingleTickerProviderStateMixin {
+  // Our own controller (not DefaultTabController) so the screen can go back to Layout: the
+  // screen stays alive between visits and used to reopen on the last page seen, e.g. Colours.
+  late final _tabs = TabController(length: 4, vsync: this);
   final _formKey = GlobalKey<FormState>();
   final _length = TextEditingController();
   final _width = TextEditingController();
@@ -41,7 +47,18 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
   bool _syncScheduled = false;
 
   @override
+  void didUpdateWidget(RecommendationsScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.openLayout != null && widget.openLayout != old.openLayout) _showLayout();
+  }
+
+  void _showLayout() {
+    if (_tabs.index != 0) _tabs.animateTo(0);
+  }
+
+  @override
   void dispose() {
+    _tabs.dispose();
     _length.dispose();
     _width.dispose();
     super.dispose();
@@ -52,6 +69,10 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
   void _prefill(CurrentAnalysis current) {
     if (_prefilledFor == current.analysis.id) return;
     _prefilledFor = current.analysis.id;
+    // Another room: start on its plan, not on the page the last room was left on.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _tabs.index = 0;
+    });
     final recs = current.recommendations;
     final typed = recs != null && !recs.dimensionsEstimated;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -138,6 +159,7 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
       final recs = await ref.read(furniSmartRepositoryProvider).generateRecommendations(analysisId,
           lengthM: length, widthM: width, referenceFurnitureId: reference?.$1, referenceWidthM: reference?.$2);
       ref.read(currentAnalysisProvider.notifier).setRecommendations(recs);
+      _showLayout(); // the new plan is what the user wants to see
     } on ApiException catch (e) {
       if (mounted) showSnack(context, t.apiError(e), error: true);
     } finally {
@@ -171,15 +193,14 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
             .toSet()
             .toList();
 
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
+    return Scaffold(
         appBar: AppBar(
           title: Text(current.analysis.title),
           actions: const [ReportButton(), SaveAnalysisButton()],
           bottom: recs == null
               ? null
               : TabBar(
+                  controller: _tabs,
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
                   tabs: [
@@ -196,6 +217,7 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
           child: recs == null
               ? ListView(padding: const EdgeInsets.all(16), children: [_form(current, null)])
               : TabBarView(
+                  controller: _tabs,
                   children: [
                     _scroll([
                       ..._staleBanner(current),
@@ -222,7 +244,6 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> {
                     ]),
                   ],
                 ),
-        ),
       ),
     );
   }

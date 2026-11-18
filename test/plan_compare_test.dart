@@ -74,6 +74,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Plan A'), findsOneWidget);
 
+    // Nothing changed since: saving it again would be a duplicate, so the button is off.
+    expect(find.textContaining('This plan is the same as Plan A'), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Save this plan as Plan B')).onPressed, isNull);
+
     // A worse arrangement becomes the current plan, saved as Plan B.
     ctrl.setRecommendations(sampleRecs().withLayout(_crowded(sampleRecs().layout!), edited: true));
     await tester.pumpAndSettle();
@@ -93,5 +97,11 @@ void main() {
     expect(find.text(scoreA), findsOneWidget);
     expect(find.byIcon(Icons.check_circle), findsWidgets);
     expect(find.text('Use this plan'), findsOneWidget);       // only saved plans can be used
+  });
+
+  test('the same plan with its pieces in another order is still the same', () {
+    final plan = sampleRecs().layout!;
+    expect(samePlan(plan, plan.withItems(plan.items.reversed.toList())), isTrue);
+    expect(samePlan(plan, _crowded(plan)), isFalse);
   });
 }
