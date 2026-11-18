@@ -231,32 +231,46 @@ async def generate_recommendations(
 
 
 async def recolour_preview(
-    *, analysis_id: UUID, furniture_id: UUID, target_hex: str, db: SupabaseRest,
+    *, analysis_id: UUID, items: list[tuple[UUID, str]], db: SupabaseRest,
     ai_slots: asyncio.Semaphore, segmenter: ItemSegmenter | None = None,
 ) -> tuple[bytes, str]:
-    """JPEG of the room photo with one item repainted, and the cut-out used ("model" or
-    "grabcut"). Not stored: generated on demand."""
-    item = await repository.get_furniture_item(db, analysis_id, furniture_id)
-    if item["class_name"] not in RECOLORABLE:
-        raise AppError(ErrorCode.VALIDATION_ERROR, 422, "This item cannot be recoloured.")
-    photo = await db.download(item["room_analyses"]["image_path"])
-    box = recolour.Box(float(item["bbox_x"]), float(item["bbox_y"]),
-                       float(item["bbox_width"]), float(item["bbox_height"]))
-    others = [recolour.Box(float(o["bbox_x"]), float(o["bbox_y"]), float(o["bbox_width"]), float(o["bbox_height"]))
-              for o in await repository.list_furniture(db, analysis_id) if o["id"] != str(furniture_id)]
+    """JPEG of the room photo with every listed item repainted in its own colour (e.g. the TV
+    stand red AND the bed white), and the cut-outs used ("model" or "grabcut", one per item).
+    Not stored: generated on demand."""
+    rows = {o["id"]: o for o in await repository.list_furniture(db, analysis_id)}
+    wanted = []
+    for furniture_id, hex_code in items:
+        row = rows.get(str(furniture_id))
+        if row is None:
+            raise AppError(ErrorCode.NOT_FOUND, 404)
+        if row["class_name"] not in RECOLORABLE:
+            raise AppError(ErrorCode.VALIDATION_ERROR, 422, "This item cannot be recoloured.")
+        wanted.append((row, hex_code.upper()))
+    analysis = await repository.get_analysis(db, analysis_id)
+    photo = await db.download(analysis["image_path"])
+
+    def box_of(o: dict) -> recolour.Box:
+        return recolour.Box(float(o["bbox_x"]), float(o["bbox_y"]), float(o["bbox_width"]), float(o["bbox_height"]))
 
     def work() -> tuple[bytes, str]:
         with Image.open(io.BytesIO(photo)) as img:
-            rgb = img.convert("RGB")
-            mask = segmenter.mask(rgb, (box.x, box.y, box.x + box.width, box.y + box.height),
+            original = img.convert("RGB")
+        out, methods = original, []
+        # Bigger items first, so a small item on top of a big one (cushions on a sofa) is painted last.
+        for row, hex_code in sorted(wanted, key=lambda w: -float(w[0]["bbox_width"]) * float(w[0]["bbox_height"])):
+            box = box_of(row)
+            others = [box_of(o) for oid, o in rows.items() if oid != row["id"]]
+            # Cut-outs come from the untouched photo: a colour already changed must not confuse them.
+            mask = segmenter.mask(original, (box.x, box.y, box.x + box.width, box.y + box.height),
                                   photo_key=str(analysis_id)) if segmenter else None
-            out = recolour.recolour_item(rgb, box, target_hex.upper(), others, object_mask=mask)
+            out = recolour.recolour_item(out, box, hex_code, others, object_mask=mask)
+            method = out.info.get("cutout", "grabcut")
+            if method == "grabcut" and segmenter and segmenter.last_reason:
+                method += f" ({segmenter.last_reason})"
+            methods.append(method)
         buf = io.BytesIO()
         out.save(buf, format="JPEG", quality=85)
-        method = out.info.get("cutout", "grabcut")
-        if method == "grabcut" and segmenter and segmenter.last_reason:
-            method += f" ({segmenter.last_reason})"
-        return buf.getvalue(), method
+        return buf.getvalue(), ", ".join(methods)
 
     async with ai_slots:
         return await asyncio.to_thread(work)

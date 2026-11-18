@@ -639,5 +639,9 @@
   "autoSaved": "已自動儲存到「記錄」，名稱為「{name}」。按書籤圖示可以改名。",
   "autoRoom": "房間",
   "renameTooltip": "改名",
-  "cmpDuplicate": "這個方案和{name}一樣（重複了）。先改動一下才能再儲存。"
+  "cmpDuplicate": "這個方案和{name}一樣（重複了）。先改動一下才能再儲存。",
+  "previewKeepColour": "原本的顏色",
+  "previewResetAll": "全部還原",
+  "previewChanged": "{count, plural, other{已換顏色：{count} 件}}",
+  "previewMultiHint": "每件家具都會保留它的新顏色：再選另一件家具和顏色，就可以一起換。"
 }

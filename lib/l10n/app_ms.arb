@@ -639,5 +639,9 @@
   "autoSaved": "Disimpan dalam Sejarah sebagai \"{name}\". Tekan penanda buku untuk menukar nama.",
   "autoRoom": "Bilik",
   "renameTooltip": "Tukar nama",
-  "cmpDuplicate": "Pelan ini sama dengan {name}. Ubah sesuatu dahulu untuk menyimpan pelan lain."
+  "cmpDuplicate": "Pelan ini sama dengan {name}. Ubah sesuatu dahulu untuk menyimpan pelan lain.",
+  "previewKeepColour": "Warna asal",
+  "previewResetAll": "Set semula semua",
+  "previewChanged": "{count, plural, =1{1 barang diwarnakan semula} other{{count} barang diwarnakan semula}}",
+  "previewMultiHint": "Setiap barang mengekalkan warna barunya: pilih barang lain dan satu warna untuk menukarnya juga."
 }

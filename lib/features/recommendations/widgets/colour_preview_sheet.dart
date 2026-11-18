@@ -58,7 +58,10 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
     widget.analysis.detectedFurniture,
   );
   DetectedFurniture? _item;
-  String? _hex;
+
+  /// The new colour of every item changed so far (furniture id -> #RRGGBB). All of them are
+  /// shown together: changing the TV stand keeps the bed's new colour.
+  final _chosen = <String, String>{};
   Uint8List? _result;
   String? _error;
   bool _busy = false;
@@ -87,12 +90,24 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
         orElse: () => _items.first,
       );
     }
-    _hex =
-        widget.initialHex ??
-        (widget.colours.isEmpty ? null : widget.colours.first);
-    if (_item != null && _hex != null) {
+    final first = widget.initialHex ?? (widget.colours.isEmpty ? null : widget.colours.first);
+    if (_item != null && first != null) {
+      _chosen[_item!.id] = first;
       WidgetsBinding.instance.addPostFrameCallback((_) => _render());
     }
+  }
+
+  /// The selected item's new colour (null = its original colour).
+  String? get _hex => _item == null ? null : _chosen[_item!.id];
+
+  void _pick(String? hex) {
+    final item = _item;
+    if (item == null) return;
+    setState(() {
+      hex == null ? _chosen.remove(item.id) : _chosen[item.id] = hex;
+      _split = 0;
+    });
+    _render();
   }
 
   /// Largest items first; at most 8 so the chip row stays usable.
@@ -106,9 +121,15 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
   }
 
   Future<void> _render() async {
-    final item = _item, hex = _hex;
-    if (item == null || hex == null) return;
-    final key = '${item.id}|$hex';
+    if (_chosen.isEmpty) {
+      setState(() {
+        _result = null;
+        _error = null;
+      });
+      return;
+    }
+    final wanted = Map<String, String>.of(_chosen);
+    final key = (wanted.entries.map((e) => '${e.key}|${e.value}').toList()..sort()).join(',');
     final cached = _cache[key];
     if (cached != null) {
       setState(() {
@@ -122,12 +143,10 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
       _error = null;
     });
     try {
-      final bytes = await ref
-          .read(furniSmartRepositoryProvider)
-          .recolourPreview(widget.analysis.id, furnitureId: item.id, hex: hex);
+      final bytes = await ref.read(furniSmartRepositoryProvider).recolourPreview(widget.analysis.id, wanted);
       _cache[key] = bytes;
-      // Ignore a late answer if the user already picked something else.
-      if (mounted && _item == item && _hex == hex) {
+      // Ignore a late answer if the user already changed something else.
+      if (mounted && _same(wanted, _chosen)) {
         setState(() => _result = bytes);
       }
     } on ApiException catch (e) {
@@ -168,7 +187,23 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
           const SizedBox(height: 12),
           _imageArea(t),
           const SizedBox(height: 16),
-          Text(t.previewChooseItem, style: theme.textTheme.titleSmall),
+          Row(children: [
+            Expanded(child: Text(t.previewChooseItem, style: theme.textTheme.titleSmall)),
+            if (_chosen.isNotEmpty)
+              TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _chosen.clear();
+                    _split = 0;
+                  });
+                  _render();
+                },
+                icon: const Icon(Icons.restart_alt, size: 18),
+                label: Text(t.previewResetAll),
+              ),
+          ]),
+          if (_chosen.isNotEmpty)
+            Text(t.previewChanged(_chosen.length), style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -176,12 +211,22 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
             children: [
               for (final (i, f) in _items.indexed)
                 ChoiceChip(
+                  // A dot in the item's new colour, so the user sees what is already changed.
+                  avatar: _chosen[f.id] == null
+                      ? null
+                      : Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: colorFromHex(_chosen[f.id]!),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: theme.colorScheme.outline),
+                          ),
+                        ),
                   label: Text(_chipLabel(t, f, i)),
                   selected: _item == f,
-                  onSelected: (_) {
-                    setState(() => _item = f);
-                    _render();
-                  },
+                  // Choosing another item changes nothing in the picture.
+                  onSelected: (_) => setState(() => _item = f),
                 ),
             ],
           ),
@@ -192,6 +237,7 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
             spacing: 10,
             runSpacing: 10,
             children: [
+              _originalSwatch(t),
               for (final hex in [...widget.colours, ..._custom]) _swatch(hex),
               _customButton(t),
             ],
@@ -205,8 +251,36 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
             children: [for (final hex in _common) _swatch(hex, size: 36)],
           ),
           const SizedBox(height: 12),
+          Text(t.previewMultiHint, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 4),
           Text(t.previewTip, style: theme.textTheme.bodySmall),
         ],
+      ),
+    );
+  }
+
+  static bool _same(Map<String, String> a, Map<String, String> b) =>
+      a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
+
+  /// "Keep the original colour" for the selected item.
+  Widget _originalSwatch(AppLocalizations t) {
+    final selected = _hex == null;
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: t.previewKeepColour,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: () => _pick(null),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: scheme.surface,
+            border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant, width: selected ? 3 : 1),
+          ),
+          child: Icon(Icons.format_color_reset_outlined, color: scheme.onSurfaceVariant),
+        ),
       ),
     );
   }
@@ -229,7 +303,8 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
             title: widget.analysis.title,
             builder: (_, _) => showResult
                 ? Image.memory(_result!, fit: BoxFit.contain)
-                : Image.network(widget.analysis.imageUrl, fit: BoxFit.contain),
+                : Image.network(widget.analysis.imageUrl, fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Center(child: Icon(Icons.image_not_supported_outlined))),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
@@ -238,7 +313,12 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.network(widget.analysis.imageUrl, fit: BoxFit.cover),
+                  Image.network(widget.analysis.imageUrl, fit: BoxFit.cover,
+                      // No connection: a grey box instead of a broken picture.
+                      errorBuilder: (_, _, _) => ColoredBox(
+                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                            child: const Center(child: Icon(Icons.image_not_supported_outlined)),
+                          )),
                   if (showResult)
                     // "After" covers the photo right of the divider; "before" shows on its left.
                     ClipRect(
@@ -311,10 +391,8 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
           if (hex == null || !mounted) return;
           setState(() {
             if (!widget.colours.contains(hex) && !_custom.contains(hex)) _custom.add(hex);
-            _hex = hex;
-            _split = 0;
           });
-          _render();
+          _pick(hex);
         },
         child: Container(
           width: 44,
@@ -341,13 +419,7 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
       label: hex,
       child: InkWell(
         borderRadius: BorderRadius.circular(24),
-        onTap: () {
-          setState(() {
-            _hex = hex;
-            _split = 0;
-          });
-          _render();
-        },
+        onTap: () => _pick(hex),
         child: Container(
           width: size,
           height: size,

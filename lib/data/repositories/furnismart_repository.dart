@@ -67,8 +67,11 @@ class FurniSmartRepository {
   }
 
   /// JPEG of the room photo with one item repainted.
-  Future<Uint8List> recolourPreview(String analysisId, {required String furnitureId, required String hex}) =>
-      _api.postForBytes('/v1/rooms/$analysisId/recolour', {'furniture_id': furnitureId, 'target_hex': hex});
+  /// The room photo with every item in [colours] (furniture id -> #RRGGBB) repainted at once.
+  Future<Uint8List> recolourPreview(String analysisId, Map<String, String> colours) =>
+      _api.postForBytes('/v1/rooms/$analysisId/recolour', {
+        'items': [for (final e in colours.entries) {'furniture_id': e.key, 'target_hex': e.value}],
+      });
 
   Future<StyleOverview> styleOverview(String analysisId) async =>
       StyleOverview.fromJson(await _api.getJson('/v1/rooms/$analysisId/styles'));

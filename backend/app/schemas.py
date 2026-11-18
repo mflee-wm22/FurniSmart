@@ -248,9 +248,28 @@ class FurnitureRelabelRequest(BaseModel):
     class_name: str = Field(min_length=1, max_length=40)
 
 
-class RecolourRequest(BaseModel):
+class RecolourItem(BaseModel):
     furniture_id: UUID
     target_hex: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+
+
+class RecolourRequest(BaseModel):
+    """One item (furniture_id + target_hex, as before v1.17) or several at once (items): every
+    item keeps its own new colour in the same picture."""
+    furniture_id: UUID | None = None
+    target_hex: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    items: list[RecolourItem] = Field(default_factory=list, max_length=8)
+
+    @model_validator(mode="after")
+    def _one_or_many(self) -> "RecolourRequest":
+        if self.furniture_id is not None and self.target_hex is not None:
+            self.items = [RecolourItem(furniture_id=self.furniture_id, target_hex=self.target_hex), *self.items]
+        if not self.items:
+            raise ValueError("Give furniture_id and target_hex, or items.")
+        ids = [i.furniture_id for i in self.items]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Each item may appear only once.")
+        return self
 
 
 # --- Compatibility (UD3) ----------------------------------------------------

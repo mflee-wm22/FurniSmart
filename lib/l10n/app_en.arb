@@ -1237,5 +1237,16 @@
         "type": "String"
       }
     }
-  }
+  },
+  "previewKeepColour": "Original colour",
+  "previewResetAll": "Reset all",
+  "previewChanged": "{count, plural, =1{1 item recoloured} other{{count} items recoloured}}",
+  "@previewChanged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "previewMultiHint": "Each item keeps its new colour: choose another item and a colour to change it too."
 }

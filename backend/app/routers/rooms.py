@@ -82,9 +82,9 @@ async def recommendations(
              responses={200: {"content": {"image/jpeg": {}}}})
 async def recolour(analysis_id: UUID, body: RecolourRequest, db: DbDep, ai_slots: AiSlotsDep,
                    segmenter: SegmenterDep) -> Response:
-    """Preview: the room photo with one detected item repainted in `target_hex`."""
+    """Preview: the room photo with one or more detected items repainted, each in its own colour."""
     jpeg, cutout = await room_service.recolour_preview(
-        analysis_id=analysis_id, furniture_id=body.furniture_id, target_hex=body.target_hex,
+        analysis_id=analysis_id, items=[(i.furniture_id, i.target_hex) for i in body.items],
         db=db, ai_slots=ai_slots, segmenter=segmenter,
     )
     return Response(content=jpeg, media_type="image/jpeg",
