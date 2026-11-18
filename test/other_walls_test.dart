@@ -103,7 +103,7 @@ void main() {
 
     expect(find.text('Main photo'), findsOneWidget);
     expect(find.text('Add'), findsNWidgets(2));            // left and behind you
-    expect(find.text('3 items found'), findsOneWidget);     // right wall
+    expect(find.text('desk, chair, window'), findsOneWidget);   // right wall: what was found, by name
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
     expect(find.text('Remove this photo?'), findsOneWidget);   // asks first

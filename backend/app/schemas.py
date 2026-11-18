@@ -137,6 +137,9 @@ class RoomAnalysisResponse(BaseModel):
     lighting_fix: LightingFixInfo | None = None
     extra_photos: list[RoomPhotoResponse] = []
     saved_plans: list["SavedPlan"] = []
+    # Only in the answer to adding a wall photo: "different_room" when its wall colour is far
+    # from the main photo's, so the app can ask whether it is really the same room.
+    photo_warning: str | None = None
 
 
 

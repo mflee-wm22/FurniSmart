@@ -192,6 +192,7 @@ class RoomAnalysis {
     this.lightingFix,
     this.extraPhotos = const [],
     this.savedPlans = const [],
+    this.photoWarning,
   });
 
   factory RoomAnalysis.fromJson(Map<String, dynamic> j) => RoomAnalysis(
@@ -222,7 +223,11 @@ class RoomAnalysis {
         savedPlans: [
           for (final p in j['saved_plans'] as List? ?? const []) SavedPlan.fromJson(p as Map<String, dynamic>),
         ],
+        photoWarning: j['photo_warning'] as String?,
       );
+
+  /// Only in the answer to adding a wall photo: 'different_room' when it may be another room.
+  final String? photoWarning;
 
   /// 2D plans the user kept to compare (at most 3).
   final List<SavedPlan> savedPlans;

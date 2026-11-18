@@ -917,7 +917,7 @@
       }
     }
   },
-  "reportButton": "Export PDF report",
+  "reportButton": "Share room report (PDF)",
   "reportBusy": "Making the report...",
   "reportFailed": "Could not make the report. Check the internet connection and try again.",
   "reportTitle": "Room report",
@@ -1094,12 +1094,12 @@
   "checkBright": "The photo is very bright. Avoid pointing the camera at a window or lamp.",
   "checkPortrait": "Tip: a sideways (landscape) photo shows more of the room.",
   "checkRetake": "Retake",
-  "lightingTitle": "Lighting",
+  "lightingTitle": "Colour correction",
   "lightingAuto": "Auto",
-  "lightingTap": "Tap white",
+  "lightingTap": "Pick white",
   "lightingOff": "Off",
   "lightingAutoHint": "Fixes yellow or blue light automatically when it is clear.",
-  "lightingTapHint": "Tap something white in the photo: the ceiling, a white wall, a door frame or a sheet of paper.",
+  "lightingTapHint": "Now tap something in the photo that is really white: the ceiling, a white wall, a door frame or a sheet of paper.",
   "lightingTapDone": "White spot set. Tap again to move it.",
   "lightingOffHint": "Measure the colours exactly as they are in the photo.",
   "lightingFixedWarm": "Colours corrected for yellow lighting.",
@@ -1229,7 +1229,7 @@
     }
   },
   "autoRoom": "Room",
-  "renameTooltip": "Rename",
+  "renameTooltip": "Rename room",
   "cmpDuplicate": "This plan is the same as {name}. Change something first to save another one.",
   "@cmpDuplicate": {
     "placeholders": {
@@ -1248,5 +1248,18 @@
       }
     }
   },
-  "previewMultiHint": "Each item keeps its new colour: choose another item and a colour to change it too."
+  "previewMultiHint": "Each item keeps its new colour: choose another item and a colour to change it too.",
+  "errNotARoom": "This photo does not look like a room. Take a photo that shows the walls and the floor.",
+  "lightingWhy": "Why correct the colours?",
+  "lightingWhyBody": "Yellow lamps or a cloudy day change the colours in a photo: a white wall can look cream or grey. FurniSmart corrects this, so the colour advice matches your real room.",
+  "lightingWhyAuto": "Auto (recommended): fixes clearly yellow or blue light by itself.",
+  "lightingWhyTap": "Pick white: you tap something you know is white, and the photo is corrected to make it white. The most accurate.",
+  "lightingWhyOff": "Off: the colours exactly as photographed.",
+  "lightingInPhoto": "In the photo",
+  "lightingCorrected": "Corrected",
+  "wallDifferentTitle": "Is this the same room?",
+  "wallDifferentMessage": "The wall colour in this photo is very different from the main photo. If it is another room, remove it, otherwise its furniture is put on this room's plan.",
+  "wallKeep": "Same room, keep it",
+  "wallNothing": "Nothing found",
+  "recMeasureInline": "Know the width of your sofa or bed? Type it in to measure the room more exactly"
 }

@@ -21,6 +21,7 @@ extension ApiErrorText on AppLocalizations {
       ApiErrorCode.invalidImage => errInvalidImage,
       ApiErrorCode.imageTooLarge => errImageTooLarge,
       ApiErrorCode.productNotDetected => errProductNotDetected,
+      ApiErrorCode.notARoom => errNotARoom,
       ApiErrorCode.invalidDimensions => valDimension,
       ApiErrorCode.notFound => errNotFound,
       ApiErrorCode.modelUnavailable => errService,

@@ -7,11 +7,13 @@ from dataclasses import asdict
 from datetime import timedelta
 from uuid import UUID, uuid4
 
+import numpy as np
 from fastapi import UploadFile
 from PIL import Image
 
 from app.ai import colour_extraction, colour_harmony, recolour, space_planning, styles
 from app.ai import lighting as lighting_mod
+from app.ai.scene_check import DIFFERENT_WALL_DELTA_E, looks_like_room
 from app.ai.scene_rules import apply_scene_rules
 from app.ai.segmenter import ItemSegmenter
 from app.ai.furniture_classes import FURNITURE, OPENINGS, RECOLORABLE
@@ -56,10 +58,12 @@ async def analyse_room(
                else lighting_mod.estimate_auto(decoded.image) if lighting == "auto" else None)
         colour_image = await asyncio.to_thread(lighting_mod.apply, decoded.image, fix)
         # UD1 steps 5 and 6 run concurrently.
-        colours, detections = await asyncio.gather(
+        colours, (detections, surface) = await asyncio.gather(
             asyncio.to_thread(colour_extraction.extract_dominant_colours, colour_image),
-            asyncio.to_thread(detector.detect, decoded.image),
+            asyncio.to_thread(detector.detect_scene, decoded.image),
         )
+        if not looks_like_room(detections, surface):
+            raise AppError(ErrorCode.NOT_A_ROOM, 422)
         detections = apply_scene_rules(detections)
         if empty_room:
             # The user says the room is empty: keep doors and windows, drop any furniture claim.
@@ -93,10 +97,18 @@ async def add_wall_photo(
     """An extra photo of the left, right or bottom wall: furniture, doors and windows only (the
     room's colours come from the main photo). Replaces an earlier photo of the same wall."""
     data = await read_upload(file, settings.max_upload_bytes)
-    await repository.get_analysis(db, analysis_id)       # 404 before any AI work if not the user's
+    main = await repository.get_analysis(db, analysis_id)   # 404 before any AI work if not the user's
     async with ai_slots:
         decoded = await asyncio.to_thread(decode_image, data, settings.max_upload_bytes)
-        detections = apply_scene_rules(await asyncio.to_thread(detector.detect, decoded.image))
+        found, surface = await asyncio.to_thread(detector.detect_scene, decoded.image)
+        if not looks_like_room(found, surface):
+            raise AppError(ErrorCode.NOT_A_ROOM, 422)
+        detections = apply_scene_rules(found)
+        wall, _ = await asyncio.to_thread(
+            colour_extraction.extract_surface_colours, decoded.image,
+            [(d.bbox_x, d.bbox_y, d.bbox_width, d.bbox_height) for d in detections])
+    main_wall, _ = mappers.surfaces_from_row(main)
+    different = bool(wall and main_wall and _delta_e(wall.rgb, main_wall.rgb) > DIFFERENT_WALL_DELTA_E)
 
     old = await repository.delete_room_photo(db, analysis_id, wall)
     if old:
@@ -114,7 +126,15 @@ async def add_wall_photo(
     except AppError:
         await db.remove([path])
         raise
-    return await _analysis_with_urls(db, settings, analysis_id)
+    result = await _analysis_with_urls(db, settings, analysis_id)
+    if different:
+        result.photo_warning = "different_room"
+    return result
+
+
+def _delta_e(a: tuple[int, int, int], b: tuple[int, int, int]) -> float:
+    lab = recolour._to_lab(np.array([[a, b]], np.float32))[0]
+    return float(np.linalg.norm(lab[0] - lab[1]))
 
 
 async def remove_wall_photo(*, analysis_id: UUID, wall: str, db: SupabaseRest,

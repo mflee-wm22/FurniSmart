@@ -26,6 +26,7 @@ import 'detection_editor_screen.dart';
 import 'other_walls_card.dart';
 import 'photo_check.dart';
 import 'photo_guide.dart';
+import 'lighting_help.dart';
 import 'unsure_check.dart';
 import 'room_type_selector.dart';
 
@@ -132,8 +133,12 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(t.analysisTitle),
-        actions: [if (_picked == null) ...const [ReportButton(), SaveAnalysisButton()]],
+        // A room is open: its name (tap to rename). Otherwise the screen's name.
+        title: current != null && _picked == null ? const RoomTitle() : Text(t.analysisTitle),
+        actions: [
+          if (_picked == null) const ReportButton(),
+          if (_picked == null && current != null && !current.analysis.isSaved) const SaveAnalysisButton(),
+        ],
       ),
       body: BusyOverlay(
         busy: _busy,
@@ -154,8 +159,14 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
                 onTap: (p) => setState(() => _white = p),
               ),
               const SizedBox(height: 16),
-              Text(t.lightingTitle, style: theme.textTheme.titleSmall),
-              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(child: Text(t.lightingTitle, style: theme.textTheme.titleSmall)),
+                IconButton(
+                  tooltip: t.lightingWhy,
+                  icon: const Icon(Icons.help_outline),
+                  onPressed: () => showLightingHelp(context),
+                ),
+              ]),
               SegmentedButton<_Lighting>(
                 segments: [
                   ButtonSegment(value: _Lighting.auto, label: Text(t.lightingAuto), icon: const Icon(Icons.auto_fix_high)),

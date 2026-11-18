@@ -54,7 +54,19 @@ class _OtherWallsCardState extends ConsumerState<OtherWallsCard> {
       final img = await ImagePick.pick(source);
       if (img == null || !mounted) return;
       setState(() => _busyWall = wall);
-      await ref.read(currentAnalysisProvider.notifier).addWallPhoto(wall, img.bytes, img.filename);
+      final warning = await ref.read(currentAnalysisProvider.notifier).addWallPhoto(wall, img.bytes, img.filename);
+      if (!mounted) return;
+      if (warning == 'different_room') {
+        setState(() => _busyWall = null);
+        // Probably another room: its furniture would land on this room's plan.
+        final keep = await confirmDialog(context,
+            title: t.wallDifferentTitle, message: t.wallDifferentMessage, confirmLabel: t.wallKeep, destructive: false);
+        if (!keep && mounted) {
+          setState(() => _busyWall = wall);
+          await ref.read(currentAnalysisProvider.notifier).removeWallPhoto(wall);
+          return;
+        }
+      }
       if (mounted) showSnack(context, t.wallAdded);
     } on ImagePickFailure catch (e) {
       if (mounted) showSnack(context, e.text(t), error: true);
@@ -186,7 +198,13 @@ class _WallSlot extends StatelessWidget {
                 errorBuilder: (_, _, _) => const SizedBox(height: 64, child: Icon(Icons.image_outlined))),
           ),
           const SizedBox(height: 4),
-          Text(t.wallFound(p.detected.length), style: theme.textTheme.bodySmall),
+          Text(
+            p.detected.isEmpty ? t.wallNothing : {for (final c in p.detected) t.furniture(c)}.join(', '),
+            style: theme.textTheme.bodySmall,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
           Wrap(alignment: WrapAlignment.center, children: [
             TextButton(onPressed: enabled ? onAdd : null, child: Text(t.wallRetake)),
             TextButton(onPressed: enabled ? onRemove : null, child: Text(t.wallRemove)),

@@ -129,6 +129,11 @@ class FurnitureDetector:
             logger.warning("Detector warm-up skipped: model unavailable")
 
     def detect(self, image: Image.Image) -> list[Detection]:
+        return self.detect_scene(image)[0]
+
+    def detect_scene(self, image: Image.Image) -> tuple[list[Detection], float]:
+        """The detections and how sure the model is that it sees a wall, floor or ceiling
+        (0-1, the best surface score of any box). Used to tell a room photo from anything else."""
         session = self._load()
         tensor, scale, pad_x, pad_y = letterbox(image)
         output = session.run(None, {self._input_name: tensor})[0]
@@ -136,7 +141,15 @@ class FurnitureDetector:
         return postprocess(
             output, scale, pad_x, pad_y, image.width, image.height,
             self.confidence_threshold, self.iou_threshold, class_bars=self.class_bars,
-        )
+        ), surface_score(output)
+
+
+def surface_score(output: np.ndarray, class_names: list[str] = CLASS_NAMES) -> float:
+    """Highest wall / floor / ceiling score over all candidate boxes of one model output."""
+    cols = [i for i, n in enumerate(class_names) if n == SURFACE]
+    if not cols:
+        return 0.0
+    return float(output[0][[4 + c for c in cols], :].max())
 
 
 def release_memory() -> None:

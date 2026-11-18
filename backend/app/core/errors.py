@@ -20,6 +20,7 @@ class ErrorCode(str, Enum):  # str+Enum (not StrEnum) so Python 3.10 also works
     INVALID_IMAGE = "INVALID_IMAGE"
     IMAGE_TOO_LARGE = "IMAGE_TOO_LARGE"
     PRODUCT_NOT_DETECTED = "PRODUCT_NOT_DETECTED"
+    NOT_A_ROOM = "NOT_A_ROOM"
     INVALID_DIMENSIONS = "INVALID_DIMENSIONS"
     VALIDATION_ERROR = "VALIDATION_ERROR"
     NOT_FOUND = "NOT_FOUND"
@@ -34,6 +35,7 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.INVALID_IMAGE: "Invalid image format. Please select a valid JPG or PNG file.",
     ErrorCode.IMAGE_TOO_LARGE: "The image is too large. Please choose a smaller photo.",
     ErrorCode.PRODUCT_NOT_DETECTED: "Could not detect furniture subject. Please crop closer to the product.",
+    ErrorCode.NOT_A_ROOM: "This photo does not look like a room. Take a photo that shows the walls and the floor.",
     ErrorCode.INVALID_DIMENSIONS: "Please enter valid numeric room dimensions greater than 0 meters.",
     ErrorCode.VALIDATION_ERROR: "Some of the submitted data is invalid.",
     ErrorCode.NOT_FOUND: "The requested record was not found.",

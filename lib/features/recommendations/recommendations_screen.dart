@@ -195,8 +195,8 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
 
     return Scaffold(
         appBar: AppBar(
-          title: Text(current.analysis.title),
-          actions: const [ReportButton(), SaveAnalysisButton()],
+          title: const RoomTitle(),
+          actions: [const ReportButton(), if (!current.analysis.isSaved) const SaveAnalysisButton()],
           bottom: recs == null
               ? null
               : TabBar(
@@ -284,20 +284,22 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
         ),
         const SizedBox(height: 4),
         Text(t.recDimsHint, style: Theme.of(context).textTheme.bodySmall),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => _measure(current),
-            icon: const Icon(Icons.straighten),
-            label: Text(t.recMeasureButton),
-          ),
-        ),
         if (recs != null && recs.dimensionsEstimated) ...[
           const SizedBox(height: 8),
           WarningBanner(
             title: t.tabSize,
             message: t.recEstimated(recs.roomLengthM.toStringAsFixed(1), recs.roomWidthM.toStringAsFixed(1)),
           ),
+          // Only while the size is a guess, and only if there is a piece to measure.
+          if (current.analysis.detectedFurniture.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _measure(current),
+                icon: const Icon(Icons.straighten, size: 18),
+                label: Text(t.recMeasureInline),
+              ),
+            ),
         ],
         const SizedBox(height: 12),
         FilledButton.icon(

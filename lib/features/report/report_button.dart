@@ -51,7 +51,7 @@ class _ReportButtonState extends ConsumerState<ReportButton> {
       onPressed: _busy ? null : _export,
       icon: _busy
           ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-          : const Icon(Icons.picture_as_pdf_outlined),
+          : const Icon(Icons.share_outlined),
     );
   }
 }

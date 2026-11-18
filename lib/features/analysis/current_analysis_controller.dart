@@ -124,11 +124,13 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
 
   /// Add (or replace) the photo of another wall. The plan then needs updating, so the
   /// recommendations are marked out of date (the Ideas tab refreshes them, keeping edits).
-  Future<void> addWallPhoto(String wall, Uint8List bytes, String filename) async {
+  /// Returns the server's warning, e.g. 'different_room' (null = fine).
+  Future<String?> addWallPhoto(String wall, Uint8List bytes, String filename) async {
     final current = state;
-    if (current == null) return;
+    if (current == null) return null;
     final fresh = await _repo.addWallPhoto(current.analysis.id, wall, bytes, filename: filename);
     _setPhotos(fresh);
+    return fresh.photoWarning;
   }
 
   Future<void> removeWallPhoto(String wall) async {

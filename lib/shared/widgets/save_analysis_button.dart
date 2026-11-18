@@ -22,8 +22,35 @@ class SaveAnalysisButton extends ConsumerWidget {
 
     return IconButton(
       tooltip: saved ? t.renameTooltip : t.saveTooltip,
-      icon: Icon(saved ? Icons.bookmark : Icons.bookmark_add_outlined),
+      // Rooms are saved by themselves; then this button only renames, so it shows a pencil.
+      icon: Icon(saved ? Icons.edit_outlined : Icons.bookmark_add_outlined),
       onPressed: () => promptSaveAnalysis(context, ref),
+    );
+  }
+}
+
+/// The room's name as an app-bar title, with a pencil: tap to rename.
+class RoomTitle extends ConsumerWidget {
+  const RoomTitle({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.l10n;
+    final title = ref.watch(currentAnalysisProvider.select((c) => c?.analysis.title)) ?? '';
+    return Tooltip(
+      message: t.renameTooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => promptSaveAnalysis(context, ref),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
+            const SizedBox(width: 6),
+            Icon(Icons.edit_outlined, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ]),
+        ),
+      ),
     );
   }
 }
