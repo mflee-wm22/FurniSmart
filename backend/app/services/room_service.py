@@ -104,11 +104,13 @@ async def add_wall_photo(
         if not looks_like_room(found, surface):
             raise AppError(ErrorCode.NOT_A_ROOM, 422)
         detections = apply_scene_rules(found)
-        wall, _ = await asyncio.to_thread(
+        # Not called `wall`: that is the wall's name ("left", ...) and is stored below.
+        photo_wall_colour, _ = await asyncio.to_thread(
             colour_extraction.extract_surface_colours, decoded.image,
             [(d.bbox_x, d.bbox_y, d.bbox_width, d.bbox_height) for d in detections])
-    main_wall, _ = mappers.surfaces_from_row(main)
-    different = bool(wall and main_wall and _delta_e(wall.rgb, main_wall.rgb) > DIFFERENT_WALL_DELTA_E)
+    main_wall_colour, _ = mappers.surfaces_from_row(main)
+    different = bool(photo_wall_colour and main_wall_colour
+                     and _delta_e(photo_wall_colour.rgb, main_wall_colour.rgb) > DIFFERENT_WALL_DELTA_E)
 
     old = await repository.delete_room_photo(db, analysis_id, wall)
     if old:

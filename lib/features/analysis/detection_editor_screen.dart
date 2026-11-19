@@ -184,15 +184,6 @@ class _DetectionEditorScreenState extends ConsumerState<DetectionEditorScreen> {
                         label: Text(t.detRemoveAll),
                         onPressed: _busy ? null : _removeAll,
                       ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: t.zoomTooltip,
-                      icon: const Icon(Icons.zoom_out_map),
-                      onPressed: () => showPhotoViewer(context,
-                          title: analysis.title,
-                          hasBoxes: true,
-                          builder: (_, show) => DetectionOverlay(analysis: analysis, showBoxes: show, rounded: false)),
-                    ),
                   ],
                 ),
                 if (_addMode)
@@ -202,12 +193,33 @@ class _DetectionEditorScreenState extends ConsumerState<DetectionEditorScreen> {
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary)),
                   ),
                 const SizedBox(height: 8),
-                DetectionOverlay(
-                  analysis: analysis,
-                  selectedId: _selectedId,
-                  onTapItem: _addMode ? null : (d) => setState(() => _selectedId = d.id),
-                  layer: _addMode ? (context, scale) => _drawLayer(scale, analysis) : null,
-                ),
+                // The zoom button sits on the photo's corner, like on the other screens.
+                Stack(children: [
+                  DetectionOverlay(
+                    analysis: analysis,
+                    selectedId: _selectedId,
+                    onTapItem: _addMode ? null : (d) => setState(() => _selectedId = d.id),
+                    layer: _addMode ? (context, scale) => _drawLayer(scale, analysis) : null,
+                  ),
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: Material(
+                      color: Colors.black54,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: IconButton(
+                        tooltip: t.zoomTooltip,
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.zoom_out_map, size: 20, color: Colors.white),
+                        onPressed: () => showPhotoViewer(context,
+                            title: analysis.title,
+                            hasBoxes: true,
+                            builder: (_, show) => DetectionOverlay(analysis: analysis, showBoxes: show, rounded: false)),
+                      ),
+                    ),
+                  ),
+                ]),
                 if (stale) ...[
                   const SizedBox(height: 16),
                   WarningBanner(title: t.detStaleTitle, message: t.detStaleMessage),
