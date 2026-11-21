@@ -12,12 +12,16 @@ import '../../../shared/widgets/photo_viewer.dart';
 
 /// Opens the colour preview. [initialHex] preselects a colour (e.g. the one the
 /// user tapped); [initialFurnitureType] preselects the matching item if present.
+/// [picksByType] (from a style, e.g. MUJI: sofa -> its 2 colours) limits the colours offered
+/// for an item to the ones the style recommends for that type; [styleName] names the style.
 Future<void> showColourPreview(
   BuildContext context, {
   required RoomAnalysis analysis,
   required List<String> colours,
   String? initialHex,
   String? initialFurnitureType,
+  Map<String, List<String>> picksByType = const {},
+  String? styleName,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -29,6 +33,8 @@ Future<void> showColourPreview(
       colours: colours,
       initialHex: initialHex,
       initialFurnitureType: initialFurnitureType,
+      picksByType: picksByType,
+      styleName: styleName,
     ),
   );
 }
@@ -42,12 +48,16 @@ class ColourPreviewSheet extends ConsumerStatefulWidget {
     required this.colours,
     this.initialHex,
     this.initialFurnitureType,
+    this.picksByType = const {},
+    this.styleName,
   });
 
   final RoomAnalysis analysis;
   final List<String> colours;
   final String? initialHex;
   final String? initialFurnitureType;
+  final Map<String, List<String>> picksByType;
+  final String? styleName;
 
   @override
   ConsumerState<ColourPreviewSheet> createState() => _ColourPreviewSheetState();
@@ -90,12 +100,22 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
         orElse: () => _items.first,
       );
     }
-    final first = widget.initialHex ?? (widget.colours.isEmpty ? null : widget.colours.first);
+    final offered = _item == null ? widget.colours : _offered(_item!);
+    final first = widget.initialHex ?? (offered.isEmpty ? null : offered.first);
     if (_item != null && first != null) {
       _chosen[_item!.id] = first;
       WidgetsBinding.instance.addPostFrameCallback((_) => _render());
     }
   }
+
+  /// The style's colours for this item's type (e.g. MUJI sofa: 2 colours), else every colour given.
+  List<String> _offered(DetectedFurniture item) {
+    final picks = widget.picksByType[item.className];
+    return picks == null || picks.isEmpty ? widget.colours : picks;
+  }
+
+  /// True when the style recommends colours for the selected item: only those are offered.
+  bool get _styleOnly => _item != null && (widget.picksByType[_item!.className]?.isNotEmpty ?? false);
 
   /// The selected item's new colour (null = its original colour).
   String? get _hex => _item == null ? null : _chosen[_item!.id];
@@ -231,25 +251,7 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
             ],
           ),
           const SizedBox(height: 16),
-          Text(t.previewChooseColour, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _originalSwatch(t),
-              for (final hex in [...widget.colours, ..._custom]) _swatch(hex),
-              _customButton(t),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(t.previewMoreColours, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [for (final hex in _common) _swatch(hex, size: 36)],
-          ),
+          if (_styleOnly) ..._styleColours(t, theme) else ..._allColours(t, theme),
           const SizedBox(height: 12),
           Text(t.previewMultiHint, style: theme.textTheme.bodySmall),
           const SizedBox(height: 4),
@@ -258,6 +260,69 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
       ),
     );
   }
+
+  /// From a style: only the colours the style recommends for this item (e.g. MUJI sofa: 2).
+  /// Everything else stays folded away under "Other colours".
+  List<Widget> _styleColours(AppLocalizations t, ThemeData theme) {
+    final item = _item!;
+    final picks = _offered(item);
+    final hex = _hex;
+    final otherChosen = hex != null && !picks.contains(hex);
+    return [
+      Text(t.previewStyleFor(t.furniture(item.className), widget.styleName ?? ''), style: theme.textTheme.titleSmall),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [_originalSwatch(t), for (final h in picks) _swatch(h, size: 52)],
+      ),
+      const SizedBox(height: 4),
+      ExpansionTile(
+        // A new key per item, so it opens by itself when this item already has another colour.
+        key: ValueKey('other-${item.id}'),
+        initiallyExpanded: otherChosen,
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        title: Text(t.previewOtherColours, style: theme.textTheme.bodyMedium),
+        subtitle: Text(t.previewOtherColoursHint, style: theme.textTheme.bodySmall),
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final h in [...widget.colours.where((c) => !picks.contains(c)), ..._custom]) _swatch(h, size: 36),
+              for (final h in _common) _swatch(h, size: 36),
+              _customButton(t),
+            ],
+          ),
+        ],
+      ),
+    ];
+  }
+
+  /// Not from a style (or the style has nothing for this item): all colours, as before.
+  List<Widget> _allColours(AppLocalizations t, ThemeData theme) => [
+        Text(t.previewChooseColour, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            _originalSwatch(t),
+            for (final hex in [...widget.colours, ..._custom]) _swatch(hex),
+            _customButton(t),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(t.previewMoreColours, style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [for (final hex in _common) _swatch(hex, size: 36)],
+        ),
+      ];
 
   static bool _same(Map<String, String> a, Map<String, String> b) =>
       a.length == b.length && a.entries.every((e) => b[e.key] == e.value);

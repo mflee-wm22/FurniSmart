@@ -199,6 +199,9 @@ class _StyleDetail extends ConsumerWidget {
         for (final p in d.picks) {
           byType.putIfAbsent(p.furnitureType, () => []).add(p);
         }
+        // In the preview each item only offers this style's colours for its type.
+        final picksByType = {for (final e in byType.entries) e.key: [for (final p in e.value) p.hexCode]};
+        final name = t.styleName(styleKey);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -234,7 +237,9 @@ class _StyleDetail extends ConsumerWidget {
                                 analysis: analysis,
                                 colours: d.palette,
                                 initialHex: p.hexCode,
-                                initialFurnitureType: entry.key),
+                                initialFurnitureType: entry.key,
+                                picksByType: picksByType,
+                                styleName: name),
                             child: ColourChip(hex: p.hexCode, size: 40),
                           ),
                         ),
@@ -244,7 +249,8 @@ class _StyleDetail extends ConsumerWidget {
               ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              onPressed: () => showColourPreview(context, analysis: analysis, colours: d.palette),
+              onPressed: () => showColourPreview(context,
+                  analysis: analysis, colours: d.palette, picksByType: picksByType, styleName: name),
               icon: const Icon(Icons.format_paint_outlined),
               label: Text(t.previewButton),
             ),

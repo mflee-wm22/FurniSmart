@@ -656,5 +656,8 @@
   "wallDifferentMessage": "这张照片的墙色和主照片差很多。如果是别的房间，请移除它，否则里面的家具会被放进这个房间的平面图。",
   "wallKeep": "是同一个房间，保留",
   "wallNothing": "没有找到东西",
-  "recMeasureInline": "知道沙发或床的宽度吗？输入后可以更准确地量出房间尺寸"
+  "recMeasureInline": "知道沙发或床的宽度吗？输入后可以更准确地量出房间尺寸",
+  "previewStyleFor": "「{style}」推荐给{item}的颜色",
+  "previewOtherColours": "其他颜色",
+  "previewOtherColoursHint": "不是这个风格推荐的"
 }

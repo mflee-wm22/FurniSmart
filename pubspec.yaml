@@ -2,7 +2,7 @@ name: furnismart
 description: "FurniSmart: AI-powered room colour analysis and furniture recommendation app."
 publish_to: 'none'
 
-version: 1.18.1+23
+version: 1.19.0+24
 environment:
   sdk: ^3.11.1
 

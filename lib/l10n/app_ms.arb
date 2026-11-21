@@ -656,5 +656,8 @@
   "wallDifferentMessage": "Warna dinding dalam foto ini sangat berbeza daripada foto utama. Jika ini bilik lain, buangnya, jika tidak perabotnya akan diletakkan pada pelan bilik ini.",
   "wallKeep": "Bilik sama, simpan",
   "wallNothing": "Tiada apa ditemui",
-  "recMeasureInline": "Tahu lebar sofa atau katil anda? Taipkannya untuk mengukur bilik dengan lebih tepat"
+  "recMeasureInline": "Tahu lebar sofa atau katil anda? Taipkannya untuk mengukur bilik dengan lebih tepat",
+  "previewStyleFor": "Warna {style} untuk {item}",
+  "previewOtherColours": "Warna lain",
+  "previewOtherColoursHint": "Tidak disyorkan oleh gaya ini"
 }

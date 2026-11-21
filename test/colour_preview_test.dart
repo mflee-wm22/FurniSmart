@@ -84,4 +84,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Reset all'), findsNothing);
   });
+
+  testWidgets('from a style, each item only offers the colours that style recommends for it', (tester) async {
+    tester.view.physicalSize = const Size(1080, 3200);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final repo = _Repo();
+    const palette = ['#EDE3D1', '#B58A5B', '#9CAF88', '#5D4030', '#F4F2EE'];
+    await tester.pumpWidget(ProviderScope(
+      overrides: [furniSmartRepositoryProvider.overrideWithValue(repo)],
+      child: MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Scaffold(
+          body: ColourPreviewSheet(
+            analysis: _room(),
+            colours: palette,
+            initialFurnitureType: 'bed',
+            styleName: 'MUJI',
+            picksByType: const {
+              'bed': ['#EDE3D1', '#B58A5B'],
+              'tv stand': ['#5D4030', '#9CAF88'],
+            },
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    // The bed: MUJI's two bed colours only; it opens in the first one.
+    expect(find.text('MUJI colours for the bed'), findsOneWidget);
+    expect(repo.requests.last, {'bed': '#EDE3D1'});
+    expect(find.bySemanticsLabel('#EDE3D1'), findsOneWidget);
+    expect(find.bySemanticsLabel('#B58A5B'), findsOneWidget);
+    expect(find.bySemanticsLabel('#9CAF88'), findsNothing);     // another item's colour: not offered
+    expect(find.bySemanticsLabel('#F4F2EE'), findsNothing);
+    expect(find.text('Common furniture colours'), findsNothing);
+
+    // The TV stand: its own two colours.
+    await tester.tap(find.text('TV stand'));
+    await tester.pumpAndSettle();
+    expect(find.text('MUJI colours for the TV stand'), findsOneWidget);
+    expect(find.bySemanticsLabel('#5D4030'), findsOneWidget);
+    expect(find.bySemanticsLabel('#9CAF88'), findsOneWidget);
+    expect(find.bySemanticsLabel('#EDE3D1'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('#5D4030'));
+    await tester.pumpAndSettle();
+    expect(repo.requests.last, {'bed': '#EDE3D1', 'tv': '#5D4030'});
+
+    // Anything else only after opening "Other colours".
+    await tester.tap(find.text('Other colours'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('#F4F2EE'), findsWidgets);
+  });
 }
+

@@ -1261,5 +1261,18 @@
   "wallDifferentMessage": "The wall colour in this photo is very different from the main photo. If it is another room, remove it, otherwise its furniture is put on this room's plan.",
   "wallKeep": "Same room, keep it",
   "wallNothing": "Nothing found",
-  "recMeasureInline": "Know the width of your sofa or bed? Type it in to measure the room more exactly"
+  "recMeasureInline": "Know the width of your sofa or bed? Type it in to measure the room more exactly",
+  "previewStyleFor": "{style} colours for the {item}",
+  "previewOtherColours": "Other colours",
+  "previewOtherColoursHint": "Not recommended by this style",
+  "@previewStyleFor": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "style": {
+        "type": "String"
+      }
+    }
+  }
 }
