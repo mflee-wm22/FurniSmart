@@ -46,9 +46,13 @@ class LayoutEditor extends StatefulWidget {
     required this.onSave,
     required this.onReset,
     this.colours = const [],
+    this.onShowInPhoto,
   });
 
   final LayoutPlan plan;
+
+  /// "See it in my photo" with the plan as it is now (unsaved changes included). Null = no button.
+  final void Function(LayoutPlan plan)? onShowInPhoto;
 
   /// Colours recommended for this room (#RRGGBB, best first). New pieces are drawn in the first one
   /// and any piece can be given one of them, so the plan shows the colours the app suggests.
@@ -595,6 +599,24 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
         ),
         const SizedBox(height: 4),
         Text(t.layoutCamera, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
+        if (widget.onShowInPhoto != null) ...[
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: _items.isEmpty
+                ? null
+                : () {
+                    if (_dirty) {
+                      _timer?.cancel();
+                      unawaited(_saveNow());
+                    }
+                    widget.onShowInPhoto!(_plan);
+                  },
+            icon: const Icon(Icons.view_in_ar),
+            label: Text(t.stagedButton),
+          ),
+          const SizedBox(height: 4),
+          Text(t.stagedButtonHint, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+        ],
         if (selected != null) ...[
           const SizedBox(height: 4),
           Text(_pieceInfo(t, selected),

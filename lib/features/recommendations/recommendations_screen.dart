@@ -17,6 +17,7 @@ import '../analysis/current_analysis_controller.dart';
 import '../analysis/room_type_selector.dart';
 import '../report/report_button.dart';
 import 'layout/plan_compare.dart';
+import 'layout/staged_photo_screen.dart';
 import 'layout/layout_editor.dart';
 import 'widgets/colour_preview_sheet.dart';
 import 'widgets/measure_dialog.dart';
@@ -230,6 +231,8 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
                         colours: planColours,
                         onSave: ref.read(currentAnalysisProvider.notifier).saveLayout,
                         onReset: () => _regenerateSameSize(current, confirm: false),
+                        onShowInPhoto: (plan) => StagedPhotoScreen.open(context,
+                            analysisId: current.analysis.id, photoUrl: current.analysis.imageUrl, plan: plan),
                       ),
                     ]),
                     StyleTab(analysis: current.analysis),
@@ -360,10 +363,12 @@ class _LayoutCard extends StatelessWidget {
     required this.onSave,
     required this.onReset,
     required this.colours,
+    this.onShowInPhoto,
   });
 
   final Recommendations recs;
   final List<String> colours;
+  final void Function(LayoutPlan plan)? onShowInPhoto;
   final Future<void> Function(LayoutPlan plan) onSave;
   final Future<void> Function() onReset;
 
@@ -383,6 +388,7 @@ class _LayoutCard extends StatelessWidget {
                 colours: colours,
                 onSave: onSave,
                 onReset: onReset,
+                onShowInPhoto: onShowInPhoto,
               ),
         if (plan != null) ...[const SizedBox(height: 16), const PlanCompareCard()],
       ],

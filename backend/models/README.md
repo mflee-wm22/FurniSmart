@@ -15,3 +15,8 @@ re-exported at 512 px input (the original 1024 px needs too much memory for the 
 torch, timm and https://github.com/ChaoningZhang/MobileSAM installed (weights: weights/mobile_sam.pt there).
 Without them the preview falls back to GrabCut. Without this file the API still starts, but
 `/v1/rooms/analyze` returns `MODEL_UNAVAILABLE` (HTTP 503).
+
+The photo view of the plan (app/ai/staging.py) erases moved or removed furniture with MI-GAN
+(Picsart AI Research, ICCV 2023, MIT licence): `migan_pipeline_v2.onnx` (28 MB), the ONNX pipeline
+published at https://huggingface.co/andraniksargsyan/migan. Without it OpenCV's Telea
+inpainting is used instead.

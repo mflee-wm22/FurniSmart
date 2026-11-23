@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from app.ai.furniture_classes import CLASS_NAMES, FURNITURE, IGNORED, OPENINGS, SURFACE
+from app.ai.furniture_classes import CLASS_NAMES, FURNITURE, IGNORED, OPENINGS, SURFACE, WORLD_PROMPTS
 from app.core.errors import AppError, ErrorCode
 
 logger = logging.getLogger(__name__)
@@ -40,6 +40,7 @@ LETTERBOX_FILL = 114
 CONTAINED_RATIO = 0.8    # step 5: share of the smaller box inside the bigger one
 CROSS_CLASS_IOU = 0.7    # step 6
 MAX_DETECTIONS = 30
+FLOOR_MIN_CONFIDENCE = 0.15   # below this the model does not really see a floor
 SURFACE_MIN_CONFIDENCE = 0.2   # surfaces only exist to veto look-alike furniture boxes
 ALT_MIN_CONFIDENCE = 0.10      # a runner-up class below this is not worth mentioning
 SURFACE_VETO_IOU = 0.6         # a furniture box this close to a floor/wall/ceiling box is the surface
@@ -61,6 +62,8 @@ class Detection:
     # to the winner, the app asks the user which one it is (e.g. armchair or sofa?).
     alt_class_name: str | None = None
     alt_confidence: float | None = None
+    # The stored row's id (detected_furniture.id) once the detection is saved; None before.
+    source_id: str | None = None
 
 
 class FurnitureDetector:
@@ -131,6 +134,14 @@ class FurnitureDetector:
     def detect(self, image: Image.Image) -> list[Detection]:
         return self.detect_scene(image)[0]
 
+    def floor_top(self, image: Image.Image) -> float | None:
+        """See the module function `floor_top`."""
+        session = self._load()
+        tensor, scale, _, pad_y = letterbox(image)
+        output = session.run(None, {self._input_name: tensor})[0]
+        release_memory()
+        return floor_top(output, scale, pad_y, image.height)
+
     def detect_scene(self, image: Image.Image) -> tuple[list[Detection], float]:
         """The detections and how sure the model is that it sees a wall, floor or ceiling
         (0-1, the best surface score of any box). Used to tell a room photo from anything else."""
@@ -142,6 +153,24 @@ class FurnitureDetector:
             output, scale, pad_x, pad_y, image.width, image.height,
             self.confidence_threshold, self.iou_threshold, class_bars=self.class_bars,
         ), surface_score(output)
+
+
+def floor_top(output: np.ndarray, scale: float, pad_y: float, orig_h: int,
+              prompts: list[str] = WORLD_PROMPTS) -> float | None:
+    """Where the floor starts in the photo (0 = top, 1 = bottom): the top of the "floor" box,
+    which is about where the back wall meets the floor. Among the boxes the model is fairly sure
+    about, the biggest wins (a small one may be only a patch of floor). None: no floor seen."""
+    if "floor" not in prompts:
+        return None
+    preds = output[0].T
+    scores = preds[:, 4 + prompts.index("floor")]
+    best = float(scores.max())
+    if best < FLOOR_MIN_CONFIDENCE:
+        return None
+    sure = np.where(scores >= max(FLOOR_MIN_CONFIDENCE, 0.6 * best))[0]
+    i = int(sure[np.argmax(preds[sure, 2] * preds[sure, 3])])
+    top = (float(preds[i, 1] - preds[i, 3] / 2) - pad_y) / scale
+    return min(max(top / orig_h, 0.0), 1.0)
 
 
 def surface_score(output: np.ndarray, class_names: list[str] = CLASS_NAMES) -> float:

@@ -87,10 +87,16 @@ class ApiClient {
 
   /// POST JSON, receive raw bytes (e.g. a generated JPEG). Error bodies are
   /// still JSON, so they are decoded before being mapped to ApiException.
-  Future<Uint8List> postForBytes(String path, Map<String, dynamic> body) async {
+  Future<Uint8List> postForBytes(String path, Map<String, dynamic> body) async =>
+      (await postForBytesWithHeader(path, body, null)).$1;
+
+  /// Like [postForBytes], also returning one response header (null if absent).
+  Future<(Uint8List, String?)> postForBytesWithHeader(String path, Map<String, dynamic> body, String? header,
+      {Duration? timeout}) async {
     try {
-      final r = await _dio.post<List<int>>(path, data: body, options: Options(responseType: ResponseType.bytes));
-      return Uint8List.fromList(r.data ?? const []);
+      final r = await _dio.post<List<int>>(path,
+          data: body, options: Options(responseType: ResponseType.bytes, receiveTimeout: timeout));
+      return (Uint8List.fromList(r.data ?? const []), header == null ? null : r.headers.value(header));
     } on DioException catch (e) {
       final raw = e.response?.data;
       if (raw is List<int>) {

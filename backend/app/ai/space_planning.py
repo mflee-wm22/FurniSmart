@@ -24,7 +24,7 @@ A new item fits when
     3. short side <= shorter room side - 0.6 m walkway.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from statistics import median
 
 from app.ai.furniture_classes import (
@@ -106,6 +106,11 @@ class LayoutItem:
     depth_m: float
     status: str                # existing | suggested
     colour_hex: str | None = None   # the colour the user gave this piece (#RRGGBB)
+    # A piece seen in the main photo: which detection it is, and where the plan first put it.
+    # The photo view (staging.py) compares that place with where the piece is now: moved or not.
+    photo_id: str | None = None
+    photo_x_m: float | None = None
+    photo_y_m: float | None = None
 
 
 @dataclass(frozen=True)
@@ -445,14 +450,17 @@ WALL_SNAP_M = 0.4          # a piece this close to a wall is put against it
 
 def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
                  sizes: list[SizeSuggestion], openings: list[Opening] | None = None,
-                 image_height: int | None = None) -> LayoutPlan:
+                 image_height: int | None = None,
+                 origins: list[tuple[Detection, LayoutItem]] | None = None) -> LayoutPlan:
     """Place existing items where the photo shows them and add the suggested items with simple rules.
 
     Left and right come from where the piece is across the photo. With `image_height`, front and
     back come from where the piece touches the floor: the lower that is in the photo, the closer
     to the camera. The pieces already in the room therefore keep the arrangement the user sees;
     only the ADDED suggestions follow interior rules. (Rearranging everything is "Arrange for me".)
-    Without `image_height` every wall piece goes on the back wall."""
+    Without `image_height` every wall piece goes on the back wall.
+    `origins`, when given, receives (detection, the plan piece made from it) for every piece
+    seen in the photo: the photo view (staging.py) uses it to tell which pieces the user moved."""
     L, W = room.length_m, room.width_m
     foot_of = {id(d): (d.bbox_y + d.bbox_height) / image_height for d in detections} if image_height else {}
     # The farthest piece shows where the back wall's foot is in this particular photo.
@@ -512,16 +520,26 @@ def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
         if spec.placement == "corner":
             cx, cy = corner_slots[corners_used % 4]
             corners_used += 1
-            try_place(LayoutItem(d.class_name, cx - (w if cx else 0), cy - (dep if cy else 0), w, dep, "existing"))
+            item = LayoutItem(d.class_name, cx - (w if cx else 0), cy - (dep if cy else 0), w, dep, "existing")
         elif spec.placement == "wall":
             y = depth_y(d, dep)
-            try_place(LayoutItem(d.class_name, x, 0.0 if y is None else y, w, dep, "existing"))
+            item = LayoutItem(d.class_name, x, 0.0 if y is None else y, w, dep, "existing")
         elif spec.placement == "under":
             y = depth_y(d, dep)
-            try_place(LayoutItem(d.class_name, x, W / 2 - dep / 2 if y is None else y, w, dep, "existing"))
+            item = LayoutItem(d.class_name, x, W / 2 - dep / 2 if y is None else y, w, dep, "existing")
         else:  # free-standing: where the photo puts it, else the middle band of the room
             y = depth_y(d, dep)
-            try_place(LayoutItem(d.class_name, x, W * 0.45 if y is None else y, w, dep, "existing"))
+            item = LayoutItem(d.class_name, x, W * 0.45 if y is None else y, w, dep, "existing")
+        placed_item = try_place(item)
+        if placed_item is not None:
+            if d.source_id is not None:
+                # Remember where the photo put it, for the photo view of the plan.
+                marked = replace(placed_item, photo_id=d.source_id, photo_x_m=placed_item.x_m,
+                                 photo_y_m=placed_item.y_m)
+                placed[next(k for k, p in enumerate(placed) if p is placed_item)] = marked
+                placed_item = marked
+            if origins is not None:
+                origins.append((d, placed_item))
 
     anchor = next((p for p in placed if p.furniture_type in ("sofa", "armchair", "bed")), None)
     for s in sizes:

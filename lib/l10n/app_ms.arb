@@ -659,5 +659,17 @@
   "recMeasureInline": "Tahu lebar sofa atau katil anda? Taipkannya untuk mengukur bilik dengan lebih tepat",
   "previewStyleFor": "Warna {style} untuk {item}",
   "previewOtherColours": "Warna lain",
-  "previewOtherColoursHint": "Tidak disyorkan oleh gaya ini"
+  "previewOtherColoursHint": "Tidak disyorkan oleh gaya ini",
+  "stagedButton": "Lihat dalam foto saya",
+  "stagedButtonHint": "Menunjukkan setiap perabot pelan ini dalam foto bilik anda, dengan warnanya.",
+  "stagedTitle": "Pelan anda dalam foto",
+  "stagedBusy": "Meletakkan perabot ke dalam foto anda…\nIni mengambil kira-kira 5 hingga 20 saat.",
+  "stagedDrawn": "Baharu: {count}",
+  "stagedMoved": "Dialihkan: {count}",
+  "stagedRemoved": "Dibuang: {count}",
+  "stagedKept": "Tidak berubah: {count}",
+  "stagedNothing": "Tiada perubahan: foto sudah sepadan dengan pelan.",
+  "stagedHiddenTitle": "Tiada dalam foto ini",
+  "stagedHidden": "{count, plural, =1{1 perabot berada} other{{count} perabot berada}} di tempat yang tidak kelihatan dalam foto ini (di belakang kamera atau di luar gambar), jadi tidak ditunjukkan.",
+  "stagedNote": "Pratonton: perabot baharu ialah model 3D ringkas dalam warnanya, dan kedudukannya dianggarkan daripada foto. Perabot yang dialihkan dipotong daripada foto anda dan tempat kosongnya diisi."
 }

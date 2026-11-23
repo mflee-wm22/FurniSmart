@@ -659,5 +659,17 @@
   "recMeasureInline": "知道沙发或床的宽度吗？输入后可以更准确地量出房间尺寸",
   "previewStyleFor": "「{style}」推荐给{item}的颜色",
   "previewOtherColours": "其他颜色",
-  "previewOtherColoursHint": "不是这个风格推荐的"
+  "previewOtherColoursHint": "不是这个风格推荐的",
+  "stagedButton": "在我的照片中查看",
+  "stagedButtonHint": "把这个方案里的每件家具放进你的房间照片，包括颜色。",
+  "stagedTitle": "照片中的方案",
+  "stagedBusy": "正在把家具放进你的照片……\n大约需要 5 到 20 秒。",
+  "stagedDrawn": "新家具：{count} 件",
+  "stagedMoved": "已移动：{count} 件",
+  "stagedRemoved": "已移除：{count} 件",
+  "stagedKept": "没有变：{count} 件",
+  "stagedNothing": "没有需要改变的：照片已经和方案一样。",
+  "stagedHiddenTitle": "不在这张照片里",
+  "stagedHidden": "有 {count} 件家具在这张照片拍不到的地方（相机后面或画面外），所以没有显示。",
+  "stagedNote": "这是示意图：新家具用简单的 3D 模型和它的颜色表示，位置是从照片估算的。移动过的家具是从你的照片剪下来的，原本的位置会自动补上。"
 }

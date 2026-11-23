@@ -210,7 +210,10 @@ void main() {
     await tester.tap(find.text('Register with this email'));
     await tester.pumpAndSettle();
     expect(find.text('Create your account'), findsOneWidget);
-    expect(find.text('nobody@example.com'), findsOneWidget);
+    // The email is carried over into the register form (read from the field itself: newer Flutter
+    // versions no longer let find.text see inside text fields).
+    final email = tester.widget<EditableText>(find.descendant(of: _field('Email'), matching: find.byType(EditableText)));
+    expect(email.controller.text, 'nobody@example.com');
   });
 
   testWidgets('login with a Google-only email says so', (tester) async {
@@ -233,7 +236,10 @@ void main() {
     await tester.tap(find.text('Register with this email'));
     await tester.pumpAndSettle();
     expect(find.text('Create your account'), findsOneWidget);
-    expect(find.text('nobody@example.com'), findsOneWidget);
+    // The email is carried over into the register form (read from the field itself: newer Flutter
+    // versions no longer let find.text see inside text fields).
+    final email = tester.widget<EditableText>(find.descendant(of: _field('Email'), matching: find.byType(EditableText)));
+    expect(email.controller.text, 'nobody@example.com');
   });
 
   testWidgets('typing the first letter of a new password keeps the cursor in the password field', (tester) async {

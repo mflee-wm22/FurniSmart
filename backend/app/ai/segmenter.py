@@ -144,6 +144,15 @@ class ItemSegmenter:
                     self._masks.popitem(last=False)
             return result
 
+    def unload(self) -> None:
+        """Free the models for a moment (they load again on the next cut-out, ~0.5 s); the masks
+        already made stay cached. Used to make room for the inpainting model."""
+        with self._lock:
+            self._encoder = self._decoder = None
+            self._embedding = None
+            self._embedding_key = None
+        release_memory()
+
     def _scale(self, size: tuple[int, int]) -> float:
         return SAM_SIZE / max(size)
 

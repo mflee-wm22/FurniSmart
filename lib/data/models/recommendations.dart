@@ -116,6 +116,9 @@ class LayoutItem {
     required this.depthM,
     required this.suggested,
     this.colourHex,
+    this.photoId,
+    this.photoXM,
+    this.photoYM,
   });
 
   Map<String, dynamic> toJson() => {
@@ -126,6 +129,9 @@ class LayoutItem {
         'depth_m': double.parse(depthM.toStringAsFixed(3)),
         'status': suggested ? 'suggested' : 'existing',
         if (colourHex != null) 'colour_hex': colourHex,
+        if (photoId != null) 'photo_id': photoId,
+        if (photoXM != null) 'photo_x_m': photoXM,
+        if (photoYM != null) 'photo_y_m': photoYM,
       };
 
   LayoutItem copyWith({double? xM, double? yM, double? widthM, double? depthM}) => LayoutItem(
@@ -136,6 +142,9 @@ class LayoutItem {
         depthM: depthM ?? this.depthM,
         suggested: suggested,
         colourHex: colourHex,
+        photoId: photoId,
+        photoXM: photoXM,
+        photoYM: photoYM,
       );
 
   /// A separate method because null ("back to the default colour") is a real value.
@@ -147,6 +156,9 @@ class LayoutItem {
         depthM: depthM,
         suggested: suggested,
         colourHex: hex,
+        photoId: photoId,
+        photoXM: photoXM,
+        photoYM: photoYM,
       );
 
   factory LayoutItem.fromJson(Map<String, dynamic> j) => LayoutItem(
@@ -157,6 +169,9 @@ class LayoutItem {
         depthM: _d(j['depth_m']),
         suggested: j['status'] == 'suggested',
         colourHex: j['colour_hex'] as String?,
+        photoId: j['photo_id'] as String?,
+        photoXM: (j['photo_x_m'] as num?)?.toDouble(),
+        photoYM: (j['photo_y_m'] as num?)?.toDouble(),
       );
 
   final String furnitureType;
@@ -170,6 +185,35 @@ class LayoutItem {
 
   /// The colour the user chose for this piece (#RRGGBB); null = the plan's default colour.
   final String? colourHex;
+
+  /// A piece seen in the room photo: which detected item it is, and where the plan first put
+  /// it. The photo view of the plan uses them to tell which pieces were moved. Kept as they are.
+  final String? photoId;
+  final double? photoXM;
+  final double? photoYM;
+}
+
+/// What the photo view of the plan did (from the server's X-Staging header).
+class StagingCounts {
+  const StagingCounts({this.kept = 0, this.moved = 0, this.drawn = 0, this.removed = 0, this.hidden = 0});
+
+  /// "kept=1;moved=0;drawn=3;removed=0;hidden=1"
+  factory StagingCounts.parse(String? header) {
+    final values = <String, int>{};
+    for (final part in (header ?? '').split(';')) {
+      final kv = part.split('=');
+      if (kv.length == 2) values[kv[0].trim()] = int.tryParse(kv[1].trim()) ?? 0;
+    }
+    return StagingCounts(
+      kept: values['kept'] ?? 0,
+      moved: values['moved'] ?? 0,
+      drawn: values['drawn'] ?? 0,
+      removed: values['removed'] ?? 0,
+      hidden: values['hidden'] ?? 0,
+    );
+  }
+
+  final int kept, moved, drawn, removed, hidden;
 }
 
 /// A door or window on a wall of the plan.

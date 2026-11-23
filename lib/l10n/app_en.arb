@@ -1274,5 +1274,52 @@
         "type": "String"
       }
     }
+  },
+  "stagedButton": "See it in my photo",
+  "stagedButtonHint": "Shows every piece of this plan in your room photo, in its colour.",
+  "stagedTitle": "Your plan in your photo",
+  "stagedBusy": "Putting the furniture into your photo…\nThis takes about 5 to 20 seconds.",
+  "stagedDrawn": "New: {count}",
+  "stagedMoved": "Moved: {count}",
+  "stagedRemoved": "Removed: {count}",
+  "stagedKept": "Unchanged: {count}",
+  "stagedNothing": "Nothing to change: the photo already matches the plan.",
+  "stagedHiddenTitle": "Not in this photo",
+  "stagedHidden": "{count, plural, =1{1 piece is} other{{count} pieces are}} where this photo cannot see (behind the camera or outside the picture), so not shown.",
+  "stagedNote": "A preview: new pieces are simple 3D models in their colours, and where they stand is estimated from the photo. Moved pieces are cut out of your photo and the empty place is filled in.",
+  "@stagedDrawn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@stagedMoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@stagedRemoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@stagedKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@stagedHidden": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

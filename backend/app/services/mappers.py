@@ -42,6 +42,7 @@ def detection_from_row(row: dict[str, Any]) -> Detection:
         bbox_width=float(row["bbox_width"]),
         bbox_height=float(row["bbox_height"]),
         confidence_score=float(row["confidence_score"]),
+        source_id=str(row["id"]) if row.get("id") is not None else None,
     )
 
 

@@ -103,7 +103,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       _errorCode = null;
       _tried = false;
     });
+    // reset() clears the error messages; newer Flutter versions also empty the fields, so what
+    // the user typed is put back (switching to Register keeps the email).
+    final email = _email.text, password = _password.text;
     _formKey.currentState?.reset();
+    _email.text = email;
+    _password.text = password;
   }
 
   @override

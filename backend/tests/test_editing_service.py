@@ -216,10 +216,10 @@ def test_a_saved_plan_with_an_unknown_piece_is_refused():
 
     from app.core.errors import AppError
     from app.schemas import LayoutPlan
-    from app.services.editing_service import _check_layout
+    from app.services.editing_service import check_layout
 
     bad = LayoutPlan.model_validate({"room_length_m": 4.0, "room_width_m": 3.0, "openings": [],
                                      "items": [{"furniture_type": "spaceship", "x_m": 0, "y_m": 0,
                                                 "width_m": 1, "depth_m": 1, "status": "existing"}]})
     with pytest.raises(AppError):
-        _check_layout(bad)
+        check_layout(bad)

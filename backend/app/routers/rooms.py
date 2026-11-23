@@ -6,10 +6,10 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, File, Form, Response, UploadFile
 
 from app.core.security import CurrentUserDep
-from app.deps import AiSlotsDep, DbDep, DetectorDep, SegmenterDep, SettingsDep
+from app.deps import AiSlotsDep, DbDep, DetectorDep, InpainterDep, SegmenterDep, SettingsDep
 from app.schemas import (
     RecolourRequest, RecommendationRequest, RecommendationResponse, RoomAnalysisResponse,
-    StyleKey, StyleOverview, StyleRecommendation,
+    StagedPhotoRequest, StyleKey, StyleOverview, StyleRecommendation,
 )
 from app.services import room_service
 
@@ -89,6 +89,22 @@ async def recolour(analysis_id: UUID, body: RecolourRequest, db: DbDep, ai_slots
     )
     return Response(content=jpeg, media_type="image/jpeg",
                     headers={"Cache-Control": "private, max-age=300", "X-Cutout": cutout})
+
+
+@router.post("/{analysis_id}/staged-photo", response_class=Response,
+             responses={200: {"content": {"image/jpeg": {}}}})
+async def staged_photo(analysis_id: UUID, body: StagedPhotoRequest, db: DbDep, ai_slots: AiSlotsDep,
+                       detector: DetectorDep, segmenter: SegmenterDep, inpainter: InpainterDep) -> Response:
+    """The room photo showing the plan: kept, moved, removed and new pieces (3D models).
+    X-Staging tells how many of each, and how many the photo cannot show."""
+    jpeg, result = await room_service.staged_photo(
+        analysis_id=analysis_id, layout=body.layout, db=db, ai_slots=ai_slots, detector=detector,
+        segmenter=segmenter, inpainter=inpainter,
+    )
+    counts = (f"kept={result.kept};moved={result.moved};drawn={result.drawn};"
+              f"removed={result.removed};hidden={result.hidden}")
+    return Response(content=jpeg, media_type="image/jpeg",
+                    headers={"Cache-Control": "private, max-age=300", "X-Staging": counts})
 
 
 @router.get("/{analysis_id}/styles", response_model=StyleOverview)

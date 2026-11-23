@@ -73,6 +73,14 @@ class FurniSmartRepository {
         'items': [for (final e in colours.entries) {'furniture_id': e.key, 'target_hex': e.value}],
       });
 
+  /// The room photo showing [plan] (v1.20): real pieces kept, moved or erased, new ones drawn.
+  Future<(Uint8List, StagingCounts)> stagedPhoto(String analysisId, LayoutPlan plan) async {
+    final (bytes, header) = await _api.postForBytesWithHeader(
+        '/v1/rooms/$analysisId/staged-photo', {'layout': plan.toJson()}, 'x-staging',
+        timeout: const Duration(seconds: 90));
+    return (bytes, StagingCounts.parse(header));
+  }
+
   Future<StyleOverview> styleOverview(String analysisId) async =>
       StyleOverview.fromJson(await _api.getJson('/v1/rooms/$analysisId/styles'));
 

@@ -79,6 +79,10 @@ class LayoutItem(BaseModel):
     depth_m: float
     status: Literal["existing", "suggested"]
     colour_hex: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    # A piece seen in the main photo: its detection, and where the plan first put it (photo view).
+    photo_id: str | None = Field(default=None, max_length=64)
+    photo_x_m: float | None = None
+    photo_y_m: float | None = None
 
 
 class LayoutOpening(BaseModel):
@@ -94,6 +98,11 @@ class LayoutPlan(BaseModel):
     room_width_m: float
     items: list[LayoutItem]
     openings: list[LayoutOpening] = []
+
+
+class StagedPhotoRequest(BaseModel):
+    """The plan as the app shows it now (it may not be saved yet)."""
+    layout: LayoutPlan
 
 
 # --- Room analysis (UD1) ----------------------------------------------------

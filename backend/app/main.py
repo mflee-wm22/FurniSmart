@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.ai.furniture_detection import FurnitureDetector
+from app.ai.inpainting import Inpainter
 from app.ai.segmenter import ItemSegmenter
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
@@ -40,6 +41,13 @@ async def lifespan(app: FastAPI):
     # When memory is short it unloads the detector for a moment (reloaded on the next analysis).
     app.state.segmenter = ItemSegmenter(settings.sam_encoder_path, settings.sam_decoder_path,
                                         make_room=app.state.detector.unload)
+
+    def make_room_for_inpainting() -> None:
+        app.state.segmenter.unload()
+        app.state.detector.unload()
+
+    # Loaded only for the moment it erases something (photo view of the plan).
+    app.state.inpainter = Inpainter(settings.inpaint_model_path, make_room=make_room_for_inpainting)
     if settings.app_env != "test":
         # Load the model during startup so the first user request is not slow.
         await asyncio.to_thread(app.state.detector.warm_up)

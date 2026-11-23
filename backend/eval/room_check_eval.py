@@ -8,7 +8,6 @@ sport), downloaded into eval/cache/notroom (git-ignored).
     .venv\\Scripts\\python eval/room_check_eval.py
 """
 
-import io
 import json
 import sys
 import zipfile

@@ -11,13 +11,14 @@ import numpy as np
 from fastapi import UploadFile
 from PIL import Image
 
-from app.ai import colour_extraction, colour_harmony, recolour, space_planning, styles
+from app.ai import colour_extraction, colour_harmony, recolour, space_planning, staging, styles
 from app.ai import lighting as lighting_mod
 from app.ai.scene_check import DIFFERENT_WALL_DELTA_E, looks_like_room
 from app.ai.scene_rules import apply_scene_rules
 from app.ai.segmenter import ItemSegmenter
 from app.ai.furniture_classes import FURNITURE, OPENINGS, RECOLORABLE
 from app.ai.furniture_detection import FurnitureDetector
+from app.ai.inpainting import Inpainter
 from app.ai.image_utils import decode_image
 from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode
@@ -169,7 +170,8 @@ def _saved_plan(raw: dict) -> space_planning.LayoutPlan:
     return space_planning.LayoutPlan(
         float(raw["room_length_m"]), float(raw["room_width_m"]),
         [space_planning.LayoutItem(i["furniture_type"], i["x_m"], i["y_m"], i["width_m"], i["depth_m"],
-                                   i["status"], i.get("colour_hex")) for i in raw.get("items") or []],
+                                   i["status"], i.get("colour_hex"), i.get("photo_id"), i.get("photo_x_m"),
+                                   i.get("photo_y_m")) for i in raw.get("items") or []],
         [space_planning.Opening(o["kind"], o["wall"], o["offset_m"], o["width_m"])
          for o in raw.get("openings") or []],
     )
@@ -293,6 +295,60 @@ async def recolour_preview(
         buf = io.BytesIO()
         out.save(buf, format="JPEG", quality=85)
         return buf.getvalue(), ", ".join(methods)
+
+    async with ai_slots:
+        return await asyncio.to_thread(work)
+
+
+# Where the floor starts in each photo (the detector's floor box), so it is found only once.
+_FLOOR_TOPS: dict[str, float | None] = {}
+_FLOOR_TOPS_MAX = 32
+
+
+async def staged_photo(
+    *, analysis_id: UUID, layout: LayoutPlan, db: SupabaseRest, ai_slots: asyncio.Semaphore,
+    detector: FurnitureDetector, segmenter: ItemSegmenter | None, inpainter: Inpainter | None,
+) -> tuple[bytes, staging.StagingResult]:
+    """JPEG of the room photo showing the plan: pieces that stay keep their pixels, moved ones
+    are cut out and put at their new place, removed ones are erased, new ones are drawn as 3D
+    models (staging.py). Not stored: generated on demand from the plan the app sends."""
+    from app.services.editing_service import check_layout
+
+    check_layout(layout)
+    analysis = await repository.get_analysis(db, analysis_id)
+    photo = await db.download(analysis["image_path"])
+    seen = [mappers.detection_from_row(d) for d in analysis.get("detected_furniture") or []]
+    detections = [d for d in seen if d.class_name in FURNITURE]
+    plan = _saved_plan(layout.model_dump(mode="json"))
+    key = str(analysis_id)
+
+    def work() -> tuple[bytes, staging.StagingResult]:
+        with Image.open(io.BytesIO(photo)) as img:
+            original = img.convert("RGB")
+        if key not in _FLOOR_TOPS:
+            try:
+                _FLOOR_TOPS[key] = detector.floor_top(original)
+            except AppError:
+                _FLOOR_TOPS[key] = None          # no detector model: the plan's own rule is used
+            while len(_FLOOR_TOPS) > _FLOOR_TOPS_MAX:
+                _FLOOR_TOPS.pop(next(iter(_FLOOR_TOPS)))
+
+        def mask_of(d):
+            if segmenter is None:
+                return None
+            return segmenter.mask(original, (d.bbox_x, d.bbox_y, d.bbox_x + d.bbox_width, d.bbox_y + d.bbox_height),
+                                  photo_key=key)
+
+        def fill(rgb, hole):
+            if inpainter is None:
+                import cv2
+                return cv2.inpaint(rgb, hole.astype(np.uint8) * 255, 5, cv2.INPAINT_TELEA)
+            return inpainter.fill(rgb, hole)
+
+        result = staging.stage(original, plan, detections, floor_top=_FLOOR_TOPS[key], mask_of=mask_of, fill=fill)
+        buf = io.BytesIO()
+        result.image.save(buf, format="JPEG", quality=85)
+        return buf.getvalue(), result
 
     async with ai_slots:
         return await asyncio.to_thread(work)
