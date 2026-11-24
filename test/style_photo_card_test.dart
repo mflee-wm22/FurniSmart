@@ -1,0 +1,126 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:furnismart/core/providers.dart';
+import 'package:furnismart/data/models/recommendations.dart';
+import 'package:furnismart/data/repositories/furnismart_repository.dart';
+import 'package:furnismart/features/analysis/current_analysis_controller.dart';
+import 'package:furnismart/features/recommendations/widgets/style_photo_card.dart';
+import 'package:furnismart/l10n/l10n.dart';
+
+import 'report_test_data.dart';
+
+/// A 1x1 PNG.
+final _png = Uint8List.fromList([
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1,
+  8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF,
+  0xC0, 0, 0, 3, 1, 1, 0, 0x18, 0xDD, 0x8D, 0xB0, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+]);
+
+class _Repo extends Fake implements FurniSmartRepository {
+  final previews = <Map<String, String>>[];
+  final saved = <LayoutPlan>[];
+
+  @override
+  Future<Uint8List> recolourPreview(String analysisId, Map<String, String> colours) async {
+    previews.add(Map.of(colours));
+    return _png;
+  }
+
+  @override
+  Future<(LayoutPlan, SpaceSummary)> saveLayout(String analysisId, LayoutPlan plan) async {
+    saved.add(plan);
+    return (
+      plan,
+      const SpaceSummary(roomAreaM2: 20, occupiedAreaM2: 5, remainingAreaM2: 15, occupancyPct: 25, highOccupancy: false),
+    );
+  }
+
+  @override
+  Future<void> saveStyle(String analysisId, String? style) async {}
+}
+
+void main() {
+  testWidgets('a style repaints the photo by itself, can go back to the own colours, and is saved to the plan',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 3000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final repo = _Repo();
+    final container = ProviderContainer(overrides: [
+      furniSmartRepositoryProvider.overrideWithValue(repo),
+      currentSessionProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    // The plan's sofa is the photo's sofa (f1).
+    final recs = sampleRecs();
+    final plan = recs.layout!;
+    final linked = plan.withItems([
+      for (final i in plan.items)
+        i.furnitureType == 'sofa'
+            ? LayoutItem(furnitureType: 'sofa', xM: i.xM, yM: i.yM, widthM: i.widthM, depthM: i.depthM,
+                suggested: false, photoId: 'f1', photoXM: i.xM, photoYM: i.yM)
+            : i,
+    ]);
+    final ctrl = container.read(currentAnalysisProvider.notifier);
+    ctrl.setAnalysis(sampleRoom());
+    ctrl.setRecommendations(recs.withLayout(linked, edited: false));
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: StylePhotoCard(
+              analysis: container.read(currentAnalysisProvider)!.analysis,
+              styleKey: 'muji',
+              styleName: 'MUJI',
+              palette: const ['#EDE3D1', '#B58A5B'],
+              picksByType: const {
+                'sofa': ['#EDE3D1', '#9CAF88'],
+                'coffee table': ['#B58A5B'],
+              },
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Repainted by itself in the style's first sofa colour.
+    expect(repo.previews.single, {'f1': '#EDE3D1'});
+    expect(find.text('Your room in MUJI colours'), findsOneWidget);
+
+    // Keep my colours: nothing repainted; then back to the style.
+    await tester.tap(find.text('Keep my colours'));
+    await tester.pump();
+    expect(find.text('Showing your furniture in its own colours.'), findsOneWidget);
+    await tester.tap(find.text("Use the style's colours"));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(repo.previews, hasLength(1), reason: 'the same picture again comes from memory');
+
+    // Save: the photo's sofa and the new coffee table get the style's colours.
+    await tester.ensureVisible(find.text('Save these colours to my plan'));
+    await tester.tap(find.text('Save these colours to my plan'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    final stored = repo.saved.single;
+    expect(stored.items.firstWhere((i) => i.furnitureType == 'sofa').colourHex, '#EDE3D1');
+    expect(stored.items.firstWhere((i) => i.furnitureType == 'coffee table').colourHex, '#B58A5B');
+    expect(stored.items.firstWhere((i) => i.furnitureType == 'sofa').photoId, 'f1');
+    expect(find.text('Saved in my plan'), findsOneWidget);
+  });
+}

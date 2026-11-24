@@ -11,6 +11,7 @@ import '../../../shared/widgets/colour_palette.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../analysis/current_analysis_controller.dart';
 import 'colour_preview_sheet.dart';
+import 'style_photo_card.dart';
 
 final _styleOverviewProvider = FutureProvider.autoDispose.family<StyleOverview, String>(
     (ref, analysisId) => ref.read(furniSmartRepositoryProvider).styleOverview(analysisId));
@@ -247,12 +248,13 @@ class _StyleDetail extends ConsumerWidget {
                   ],
                 ),
               ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => showColourPreview(context,
-                  analysis: analysis, colours: d.palette, picksByType: picksByType, styleName: name),
-              icon: const Icon(Icons.format_paint_outlined),
-              label: Text(t.previewButton),
+            const SizedBox(height: 12),
+            StylePhotoCard(
+              analysis: analysis,
+              styleKey: styleKey,
+              styleName: name,
+              palette: d.palette,
+              picksByType: picksByType,
             ),
           ],
         );

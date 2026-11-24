@@ -675,5 +675,16 @@
   "stagedModeAll": "完整方案",
   "stagedModeNew": "只加新家具",
   "stagedModeAllHint": "移動或移除的家具會被剪下，原本的位置會自動補上。",
-  "stagedModeNewHint": "你原本的家具保持照片裡的樣子，只加入方案裡的新家具。"
+  "stagedModeNewHint": "你原本的家具保持照片裡的樣子，只加入方案裡的新家具。",
+  "stylePhotoTitle": "用「{style}」的顏色看你的房間",
+  "stylePhotoHint": "你的家具已經自動換成這個風格的顏色。點一件家具可以改顏色，也可以保持原本的顏色。",
+  "stylePhotoAdjust": "調整顏色",
+  "stylePhotoKeepOwn": "保持原本顏色",
+  "stylePhotoUseStyle": "用這個風格的顏色",
+  "stylePhotoOwn": "現在顯示的是家具原本的顏色。",
+  "stylePhotoSave": "把這組顏色存到我的方案",
+  "stylePhotoIsSaved": "已存到我的方案",
+  "stylePhotoSaveHint": "2D 平面圖和「在我的照片中查看」也會用這組顏色，下次打開這個房間還在。",
+  "stylePhotoNoPlan": "先在「擺放」產生推薦，才能把顏色存到方案。",
+  "stylePhotoSaved": "顏色已存到你的方案。"
 }

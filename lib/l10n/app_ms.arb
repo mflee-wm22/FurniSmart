@@ -675,5 +675,16 @@
   "stagedModeAll": "Pelan penuh",
   "stagedModeNew": "Perabot baharu sahaja",
   "stagedModeAllHint": "Perabot yang dialihkan atau dibuang dipotong dan tempat kosongnya diisi.",
-  "stagedModeNewHint": "Perabot anda kekal seperti dalam foto; hanya perabot baharu pelan ditambah."
+  "stagedModeNewHint": "Perabot anda kekal seperti dalam foto; hanya perabot baharu pelan ditambah.",
+  "stylePhotoTitle": "Bilik anda dalam warna {style}",
+  "stylePhotoHint": "Perabot anda diwarnakan semula dengan warna gaya ini secara automatik. Ketik perabot untuk menukarnya, atau kekalkan warna asal anda.",
+  "stylePhotoAdjust": "Tukar warna",
+  "stylePhotoKeepOwn": "Kekalkan warna saya",
+  "stylePhotoUseStyle": "Guna warna gaya",
+  "stylePhotoOwn": "Menunjukkan perabot anda dalam warna asalnya.",
+  "stylePhotoSave": "Simpan warna ini ke pelan saya",
+  "stylePhotoIsSaved": "Disimpan dalam pelan saya",
+  "stylePhotoSaveHint": "Pelan 2D dan \"Lihat dalam foto saya\" juga akan menggunakan warna ini, dan ia kekal disimpan bersama bilik.",
+  "stylePhotoNoPlan": "Dapatkan cadangan dahulu (tab Susun atur) untuk menyimpan warna ke pelan.",
+  "stylePhotoSaved": "Warna disimpan ke pelan anda."
 }

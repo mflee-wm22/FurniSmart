@@ -22,6 +22,8 @@ Future<void> showColourPreview(
   String? initialFurnitureType,
   Map<String, List<String>> picksByType = const {},
   String? styleName,
+  Map<String, String> initialChoices = const {},
+  ValueChanged<Map<String, String>>? onChanged,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -35,8 +37,17 @@ Future<void> showColourPreview(
       initialFurnitureType: initialFurnitureType,
       picksByType: picksByType,
       styleName: styleName,
+      initialChoices: initialChoices,
+      onChanged: onChanged,
     ),
   );
+}
+
+/// The pieces the colour preview can repaint: recolourable ones, largest first, at most 8.
+List<DetectedFurniture> recolourableItems(List<DetectedFurniture> all) {
+  final list = all.where((f) => f.recolorable).toList()
+    ..sort((a, b) => (b.bboxWidth * b.bboxHeight).compareTo(a.bboxWidth * a.bboxHeight));
+  return list.take(8).toList();
 }
 
 /// "Furniture recolour preview": pick an item from the photo and a colour;
@@ -50,6 +61,8 @@ class ColourPreviewSheet extends ConsumerStatefulWidget {
     this.initialFurnitureType,
     this.picksByType = const {},
     this.styleName,
+    this.initialChoices = const {},
+    this.onChanged,
   });
 
   final RoomAnalysis analysis;
@@ -59,14 +72,18 @@ class ColourPreviewSheet extends ConsumerStatefulWidget {
   final Map<String, List<String>> picksByType;
   final String? styleName;
 
+  /// Colours already chosen (furniture id -> #RRGGBB), e.g. by the style card; shown at once.
+  final Map<String, String> initialChoices;
+
+  /// Told every change of the chosen colours (the style card keeps them).
+  final ValueChanged<Map<String, String>>? onChanged;
+
   @override
   ConsumerState<ColourPreviewSheet> createState() => _ColourPreviewSheetState();
 }
 
 class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
-  late final List<DetectedFurniture> _items = _recolourable(
-    widget.analysis.detectedFurniture,
-  );
+  late final List<DetectedFurniture> _items = recolourableItems(widget.analysis.detectedFurniture);
   DetectedFurniture? _item;
 
   /// The new colour of every item changed so far (furniture id -> #RRGGBB). All of them are
@@ -100,12 +117,16 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
         orElse: () => _items.first,
       );
     }
-    final offered = _item == null ? widget.colours : _offered(_item!);
-    final first = widget.initialHex ?? (offered.isEmpty ? null : offered.first);
-    if (_item != null && first != null) {
-      _chosen[_item!.id] = first;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _render());
+    final ids = {for (final i in _items) i.id};
+    _chosen.addAll({for (final e in widget.initialChoices.entries) if (ids.contains(e.key)) e.key: e.value});
+    if (_chosen.isEmpty) {
+      final offered = _item == null ? widget.colours : _offered(_item!);
+      final first = widget.initialHex ?? (offered.isEmpty ? null : offered.first);
+      if (_item != null && first != null) _chosen[_item!.id] = first;
+    } else if (widget.initialHex != null && _item != null) {
+      _chosen[_item!.id] = widget.initialHex!;
     }
+    if (_chosen.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _render());
   }
 
   /// The style's colours for this item's type (e.g. MUJI sofa: 2 colours), else every colour given.
@@ -130,17 +151,8 @@ class _ColourPreviewSheetState extends ConsumerState<ColourPreviewSheet> {
     _render();
   }
 
-  /// Largest items first; at most 8 so the chip row stays usable.
-  static List<DetectedFurniture> _recolourable(List<DetectedFurniture> all) {
-    final list = all.where((f) => f.recolorable).toList()
-      ..sort(
-        (a, b) =>
-            (b.bboxWidth * b.bboxHeight).compareTo(a.bboxWidth * a.bboxHeight),
-      );
-    return list.take(8).toList();
-  }
-
   Future<void> _render() async {
+    widget.onChanged?.call(Map.of(_chosen));
     if (_chosen.isEmpty) {
       setState(() {
         _result = null;

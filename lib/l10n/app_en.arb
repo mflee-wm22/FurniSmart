@@ -1325,5 +1325,23 @@
   "stagedModeAll": "Whole plan",
   "stagedModeNew": "New pieces only",
   "stagedModeAllHint": "Moved and removed furniture is cut out and the empty place filled in.",
-  "stagedModeNewHint": "Your furniture stays as in the photo; only the plan's new pieces are added."
+  "stagedModeNewHint": "Your furniture stays as in the photo; only the plan's new pieces are added.",
+  "stylePhotoTitle": "Your room in {style} colours",
+  "stylePhotoHint": "Your furniture is repainted in this style's colours by itself. Tap a piece to change it, or keep your own colours.",
+  "stylePhotoAdjust": "Change colours",
+  "stylePhotoKeepOwn": "Keep my colours",
+  "stylePhotoUseStyle": "Use the style's colours",
+  "stylePhotoOwn": "Showing your furniture in its own colours.",
+  "stylePhotoSave": "Save these colours to my plan",
+  "stylePhotoIsSaved": "Saved in my plan",
+  "stylePhotoSaveHint": "The 2D plan and \"See it in my photo\" then use these colours too, and they stay saved with the room.",
+  "stylePhotoNoPlan": "Get recommendations first (Layout tab) to save colours to a plan.",
+  "stylePhotoSaved": "Colours saved to your plan.",
+  "@stylePhotoTitle": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  }
 }
