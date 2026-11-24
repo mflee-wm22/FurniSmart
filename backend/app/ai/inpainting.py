@@ -7,7 +7,7 @@ hole, fills it at 512 px and blends it back). About 1-3 s per photo on a PC CPU.
 
 Memory: a run needs ~270 MB, whatever the photo size, so on the 512 MB server
   * the photo is first scaled down to 1024 px (only the filled area is put back at full size);
-  * `make_room` frees the other models (detector, segmenter) for a moment;
+  * `make_room` frees the other models (detector, segmenter) before every run;
   * the model is loaded for the run and released straight after;
   * if memory is still short, or the model is missing, OpenCV's Telea inpainting is used
     instead (blurrier on big areas, but it never fails).
@@ -27,7 +27,7 @@ from app.ai.segmenter import free_memory_mb
 
 logger = logging.getLogger(__name__)
 
-NEEDED_MB = 330          # peak of a run (~270 MB) plus the model (~40 MB) and a margin
+NEEDED_MB = 360          # peak of a run (~270 MB on Windows, more on Linux) plus the model (~40 MB)
 MAX_SIDE = 1024
 
 
@@ -48,10 +48,11 @@ class Inpainter:
             return rgb
         with self._lock:
             if self.available:
-                free = free_memory_mb()
-                if free is not None and free < NEEDED_MB and self.make_room is not None:
+                # Always free the other models first: they come back by themselves (~1-2 s) and
+                # the 512 MB server has no room for all of them plus this one.
+                if self.make_room is not None:
                     self.make_room()
-                    free = free_memory_mb()
+                free = free_memory_mb()
                 if free is None or free >= NEEDED_MB:
                     try:
                         out = self._model(rgb, hole)

@@ -45,6 +45,7 @@ NEAR_M = 0.3                # nothing closer to the camera than this is drawn
 MOVED_M = 0.3               # a piece further than this from where the photo shows it was moved
 MAX_SHIFT_M = 1.5           # an anchor offset larger than this is not trusted
 SUPERSAMPLE = 2             # drawn at 2x and scaled down: smooth edges
+STAGE_MAX_SIDE = 1280       # the photo view is made at most this wide (memory, speed)
 LIGHT = np.array([-0.35, 0.55, 0.75]) / np.linalg.norm([-0.35, 0.55, 0.75])  # upper left, from the camera side
 # Riders: things on top of a piece that are not on the plan (a TV on a TV stand) move with it.
 RIDERS = {"tv"}
@@ -533,13 +534,14 @@ def _material(name: str, main: np.ndarray) -> np.ndarray:
 
 @dataclass
 class Drawn:
-    image: Image.Image          # RGBA, photo size
-    box: tuple[int, int, int, int] | None   # pixels touched (x0, y0, x1, y1), None = nothing visible
+    image: Image.Image | None   # RGBA, only the part of the photo the piece covers (`box`)
+    box: tuple[int, int, int, int] | None   # where that part is (x0, y0, x1, y1); None = not visible
 
 
 def draw_piece(item: LayoutItem, back: str, camera: Camera, look: Look, shift: tuple[float, float] = (0, 0)
                ) -> Drawn:
-    """The piece as a shaded 3D model on a transparent layer the size of the photo."""
+    """The piece as a shaded 3D model, on a transparent layer as big as the part of the photo it covers
+    (a layer the size of a 12-megapixel photo, drawn at 2x, would not fit in the server's memory)."""
     along, depth, to_plan = _local_to_plan(item, back)
     main = _rgb(item.colour_hex or DEFAULT_COLOUR.get(item.furniture_type, "#A0A0A0"))
     cam_pos = np.array([camera.x, camera.y, camera.h])
@@ -568,16 +570,26 @@ def draw_piece(item: LayoutItem, back: str, camera: Camera, look: Look, shift: t
             light = 0.62 + 0.38 * max(0.0, float(np.dot(normal, LIGHT)))
             rgb = np.clip(colour * look.tint * look.brightness * light, 0, 255)
             polys.append((float(cam[:, 2].mean()), camera.project_cam(cam), tuple(int(v) for v in rgb)))
-    layer = Image.new("RGBA", (camera.width * SUPERSAMPLE, camera.height * SUPERSAMPLE), (0, 0, 0, 0))
     if not polys:
-        return Drawn(Image.new("RGBA", (camera.width, camera.height), (0, 0, 0, 0)), None)
+        return Drawn(None, None)
+    every = np.concatenate([uv for _, uv, _ in polys])
+    x0 = max(int(math.floor(every[:, 0].min())) - 2, 0)
+    y0 = max(int(math.floor(every[:, 1].min())) - 2, 0)
+    x1 = min(int(math.ceil(every[:, 0].max())) + 2, camera.width)
+    y1 = min(int(math.ceil(every[:, 1].max())) + 2, camera.height)
+    if x1 - x0 < 1 or y1 - y0 < 1:
+        return Drawn(None, None)
+    layer = Image.new("RGBA", ((x1 - x0) * SUPERSAMPLE, (y1 - y0) * SUPERSAMPLE), (0, 0, 0, 0))
     pen = ImageDraw.Draw(layer)
     for _, uv, rgb in sorted(polys, key=lambda p: -p[0]):     # far faces first
-        pts = [(float(u) * SUPERSAMPLE, float(v) * SUPERSAMPLE) for u, v in uv]
+        pts = [((float(u) - x0) * SUPERSAMPLE, (float(v) - y0) * SUPERSAMPLE) for u, v in uv]
         edge = tuple(int(c * 0.8) for c in rgb)
         pen.polygon(pts, fill=(*rgb, 255), outline=(*edge, 255), width=1)
-    layer = layer.resize((camera.width, camera.height), Image.LANCZOS)
-    return Drawn(layer, layer.getbbox())
+    layer = layer.resize((x1 - x0, y1 - y0), Image.LANCZOS)
+    inner = layer.getbbox()
+    if inner is None:
+        return Drawn(None, None)
+    return Drawn(layer, (x0, y0, x1, y1))
 
 
 def _clip_near(cam: np.ndarray) -> np.ndarray:
@@ -608,15 +620,25 @@ def shadow(base: Image.Image, item: LayoutItem, camera: Camera, shift: tuple[flo
     cam = _clip_near(camera.to_cam(corners))
     if len(cam) < 3:
         return
-    mask = Image.new("L", base.size, 0)
-    ImageDraw.Draw(mask).polygon([tuple(p) for p in camera.project_cam(cam)], fill=255)
+    uv = camera.project_cam(cam)
+    blur = max(4.0, base.width * 0.012)
+    # Only the shadow's own area (with room for the blur) is worked on, not the whole photo.
+    x0 = max(int(uv[:, 0].min() - 3 * blur), 0)
+    y0 = max(int(uv[:, 1].min() - 3 * blur), 0)
+    x1 = min(int(uv[:, 0].max() + 3 * blur) + 1, base.width)
+    y1 = min(int(uv[:, 1].max() + 3 * blur) + 1, base.height)
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return
+    mask = Image.new("L", (x1 - x0, y1 - y0), 0)
+    ImageDraw.Draw(mask).polygon([(float(u) - x0, float(v) - y0) for u, v in uv], fill=255)
     if not mask.getbbox():
         return
-    soft = mask.filter(ImageFilter.GaussianBlur(max(4, base.width * 0.012)))
+    soft = mask.filter(ImageFilter.GaussianBlur(blur))
     tight = mask.filter(ImageFilter.GaussianBlur(max(2, base.width * 0.004)))
-    dark = (np.asarray(soft, float) * 0.22 + np.asarray(tight, float) * 0.2) / 255
-    arr = np.asarray(base, float) * (1 - dark[..., None])
-    base.paste(Image.fromarray(arr.astype(np.uint8)))
+    dark = (np.asarray(soft, np.float32) * 0.22 + np.asarray(tight, np.float32) * 0.2) / 255
+    region = base.crop((x0, y0, x1, y1))
+    arr = np.asarray(region, np.float32) * (1 - dark[..., None])
+    base.paste(Image.fromarray(arr.astype(np.uint8)), (x0, y0))
 
 
 # --------------------------------------------------------------------------- matching plan and photo
@@ -945,11 +967,11 @@ def stage(photo: Image.Image, plan: LayoutPlan, detections: list[Detection], *,
             back = piece_back(items, items.index(item), plan.room_length_m, plan.room_width_m) \
                 if item in items else "top"
             piece = draw_piece(item, back, camera, look, shift)
-            if piece.box is None or not _on_photo(piece.box, W, H):
+            if piece.box is None or piece.image is None or not _on_photo(piece.box, W, H):
                 result.hidden += 1
                 continue
             shadow(canvas, item, camera, shift)
-            canvas.paste(piece.image, (0, 0), piece.image)
+            canvas.paste(piece.image, piece.box[:2], piece.image)
             drawn_boxes.append((depth, piece.box))
             result.drawn += 1
         elif kind == "cutout":

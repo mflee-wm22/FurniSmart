@@ -3,7 +3,7 @@
 import asyncio
 import io
 import logging
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import timedelta
 from uuid import UUID, uuid4
 
@@ -324,7 +324,17 @@ async def staged_photo(
 
     def work() -> tuple[bytes, staging.StagingResult]:
         with Image.open(io.BytesIO(photo)) as img:
+            img.draft("RGB", (staging.STAGE_MAX_SIDE * 2, staging.STAGE_MAX_SIDE * 2))   # JPEG: decode smaller
             original = img.convert("RGB")
+        # Phone photos are stored at full size (12 MP and more). The view is made at most
+        # STAGE_MAX_SIDE wide: plenty for a phone screen, and it fits the server's 512 MB.
+        scale = min(1.0, staging.STAGE_MAX_SIDE / max(original.size))
+        found = detections
+        if scale < 1.0:
+            original = original.resize((round(original.width * scale), round(original.height * scale)),
+                                       Image.LANCZOS)
+            found = [replace(d, bbox_x=d.bbox_x * scale, bbox_y=d.bbox_y * scale, bbox_width=d.bbox_width * scale,
+                             bbox_height=d.bbox_height * scale) for d in detections]
         if key not in _FLOOR_TOPS:
             try:
                 _FLOOR_TOPS[key] = detector.floor_top(original)
@@ -337,7 +347,7 @@ async def staged_photo(
             if segmenter is None:
                 return None
             return segmenter.mask(original, (d.bbox_x, d.bbox_y, d.bbox_x + d.bbox_width, d.bbox_y + d.bbox_height),
-                                  photo_key=key)
+                                  photo_key=f"{key}@{original.width}")
 
         def fill(rgb, hole):
             if inpainter is None:
@@ -345,7 +355,7 @@ async def staged_photo(
                 return cv2.inpaint(rgb, hole.astype(np.uint8) * 255, 5, cv2.INPAINT_TELEA)
             return inpainter.fill(rgb, hole)
 
-        result = staging.stage(original, plan, detections, floor_top=_FLOOR_TOPS[key], mask_of=mask_of, fill=fill)
+        result = staging.stage(original, plan, found, floor_top=_FLOOR_TOPS[key], mask_of=mask_of, fill=fill)
         buf = io.BytesIO()
         result.image.save(buf, format="JPEG", quality=85)
         return buf.getvalue(), result

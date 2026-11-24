@@ -363,3 +363,4 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
     model_loaded: bool
     version: str
+    free_memory_mb: int | None = None   # what the server may still use (Linux cgroup); None = unknown

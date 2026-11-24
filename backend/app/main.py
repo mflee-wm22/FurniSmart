@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import __version__
 from app.ai.furniture_detection import FurnitureDetector
 from app.ai.inpainting import Inpainter
-from app.ai.segmenter import ItemSegmenter
+from app.ai.segmenter import ItemSegmenter, free_memory_mb
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.db.supabase_rest import create_http_client
@@ -103,5 +103,6 @@ async def site_style() -> FileResponse:
 @app.get("/health", response_model=HealthResponse, tags=["System"])
 async def health() -> HealthResponse:
     """Used by Render's health check and by the app to wake a sleeping free instance."""
+    free = free_memory_mb()
     return HealthResponse(status="ok", model_loaded=app.state.detector.is_loaded,
-                          version=__version__)
+                          version=__version__, free_memory_mb=None if free is None else round(free))
