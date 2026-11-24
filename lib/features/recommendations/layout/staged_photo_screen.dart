@@ -42,7 +42,10 @@ class _StagedPhotoScreenState extends ConsumerState<StagedPhotoScreen> {
   /// Where the before/after divider is: 0 = all "after", 1 = all "before".
   double _split = 0;
 
-  String get _key => '${widget.analysisId}|${jsonEncode(widget.plan.toJson())}';
+  /// True: the whole plan (moved and removed pieces too). False: only the new pieces are added.
+  bool _moves = true;
+
+  String get _key => '${widget.analysisId}|$_moves|${jsonEncode(widget.plan.toJson())}';
 
   @override
   void initState() {
@@ -57,12 +60,24 @@ class _StagedPhotoScreenState extends ConsumerState<StagedPhotoScreen> {
   }
 
   Future<void> _load() async {
+    final cached = StagedPhotoScreen._cache[_key];
+    if (cached != null) {
+      setState(() {
+        _error = null;
+        _image = cached.$1;
+        _counts = cached.$2;
+      });
+      return;
+    }
     setState(() {
       _error = null;
       _image = null;
     });
+    final moves = _moves;
     try {
-      final result = await ref.read(furniSmartRepositoryProvider).stagedPhoto(widget.analysisId, widget.plan);
+      final result =
+          await ref.read(furniSmartRepositoryProvider).stagedPhoto(widget.analysisId, widget.plan, moves: moves);
+      if (moves != _moves) return;                  // the user switched while it was being made
       if (StagedPhotoScreen._cache.length > 6) StagedPhotoScreen._cache.remove(StagedPhotoScreen._cache.keys.first);
       StagedPhotoScreen._cache[_key] = result;
       if (mounted) {
@@ -81,9 +96,33 @@ class _StagedPhotoScreenState extends ConsumerState<StagedPhotoScreen> {
     final t = context.l10n;
     final theme = Theme.of(context);
     final image = _image, counts = _counts;
+    final mode = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SegmentedButton<bool>(
+          segments: [
+            ButtonSegment(value: true, label: Text(t.stagedModeAll), icon: const Icon(Icons.open_with)),
+            ButtonSegment(value: false, label: Text(t.stagedModeNew), icon: const Icon(Icons.add_box_outlined)),
+          ],
+          selected: {_moves},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) {
+            setState(() => _moves = s.first);
+            _load();
+          },
+        ),
+        const SizedBox(height: 4),
+        Text(_moves ? t.stagedModeAllHint : t.stagedModeNewHint, style: theme.textTheme.bodySmall),
+      ]),
+    );
     return Scaffold(
       appBar: AppBar(title: Text(t.stagedTitle)),
-      body: _error != null
+      body: Column(children: [mode, Expanded(child: _body(t, theme, image, counts))]),
+    );
+  }
+
+  Widget _body(AppLocalizations t, ThemeData theme, Uint8List? image, StagingCounts? counts) {
+    return _error != null
           ? MessageView(icon: Icons.cloud_off, message: _error!, actionLabel: t.actionRetry, onAction: _load)
           : image == null
               ? Center(
@@ -158,8 +197,7 @@ class _StagedPhotoScreenState extends ConsumerState<StagedPhotoScreen> {
                       Expanded(child: Text(t.stagedNote, style: theme.textTheme.bodySmall)),
                     ]),
                   ],
-                ),
-    );
+                );
   }
 
   Widget _chip(IconData icon, String label) => Chip(avatar: Icon(icon, size: 18), label: Text(label));

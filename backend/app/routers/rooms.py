@@ -99,7 +99,7 @@ async def staged_photo(analysis_id: UUID, body: StagedPhotoRequest, db: DbDep, a
     X-Staging tells how many of each, and how many the photo cannot show."""
     jpeg, result = await room_service.staged_photo(
         analysis_id=analysis_id, layout=body.layout, db=db, ai_slots=ai_slots, detector=detector,
-        segmenter=segmenter, inpainter=inpainter,
+        segmenter=segmenter, inpainter=inpainter, moves=body.moves,
     )
     counts = (f"kept={result.kept};moved={result.moved};drawn={result.drawn};"
               f"removed={result.removed};hidden={result.hidden}")

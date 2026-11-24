@@ -671,5 +671,9 @@
   "stagedNothing": "Tiada perubahan: foto sudah sepadan dengan pelan.",
   "stagedHiddenTitle": "Tiada dalam foto ini",
   "stagedHidden": "{count, plural, =1{1 perabot berada} other{{count} perabot berada}} di tempat yang tidak kelihatan dalam foto ini (di belakang kamera atau di luar gambar), jadi tidak ditunjukkan.",
-  "stagedNote": "Pratonton: perabot baharu ialah model 3D ringkas dalam warnanya, dan kedudukannya dianggarkan daripada foto. Perabot yang dialihkan dipotong daripada foto anda dan tempat kosongnya diisi."
+  "stagedNote": "Pratonton: perabot baharu ialah model 3D ringkas dalam warnanya, dan kedudukannya dianggarkan daripada foto. Perabot yang dialihkan dipotong daripada foto anda dan tempat kosongnya diisi.",
+  "stagedModeAll": "Pelan penuh",
+  "stagedModeNew": "Perabot baharu sahaja",
+  "stagedModeAllHint": "Perabot yang dialihkan atau dibuang dipotong dan tempat kosongnya diisi.",
+  "stagedModeNewHint": "Perabot anda kekal seperti dalam foto; hanya perabot baharu pelan ditambah."
 }

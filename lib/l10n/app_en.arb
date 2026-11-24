@@ -1321,5 +1321,9 @@
         "type": "int"
       }
     }
-  }
+  },
+  "stagedModeAll": "Whole plan",
+  "stagedModeNew": "New pieces only",
+  "stagedModeAllHint": "Moved and removed furniture is cut out and the empty place filled in.",
+  "stagedModeNewHint": "Your furniture stays as in the photo; only the plan's new pieces are added."
 }

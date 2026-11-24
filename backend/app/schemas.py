@@ -103,6 +103,8 @@ class LayoutPlan(BaseModel):
 class StagedPhotoRequest(BaseModel):
     """The plan as the app shows it now (it may not be saved yet)."""
     layout: LayoutPlan
+    # False: leave the real furniture as the photo shows it, only add the plan's new pieces.
+    moves: bool = True
 
 
 # --- Room analysis (UD1) ----------------------------------------------------

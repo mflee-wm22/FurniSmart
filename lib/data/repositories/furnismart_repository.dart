@@ -74,9 +74,10 @@ class FurniSmartRepository {
       });
 
   /// The room photo showing [plan] (v1.20): real pieces kept, moved or erased, new ones drawn.
-  Future<(Uint8List, StagingCounts)> stagedPhoto(String analysisId, LayoutPlan plan) async {
+  /// [moves] false: the real furniture stays as the photo shows it; only new pieces are added.
+  Future<(Uint8List, StagingCounts)> stagedPhoto(String analysisId, LayoutPlan plan, {bool moves = true}) async {
     final (bytes, header) = await _api.postForBytesWithHeader(
-        '/v1/rooms/$analysisId/staged-photo', {'layout': plan.toJson()}, 'x-staging',
+        '/v1/rooms/$analysisId/staged-photo', {'layout': plan.toJson(), 'moves': moves}, 'x-staging',
         timeout: const Duration(seconds: 90));
     return (bytes, StagingCounts.parse(header));
   }

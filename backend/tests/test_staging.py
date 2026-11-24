@@ -190,3 +190,45 @@ def test_without_the_model_a_hole_is_filled_from_its_left_and_right():
     assert out[25, 21, 0] > 150 and out[25, 38, 2] > 150        # each side continues its own colour
     assert 60 < out[25, 30, 0] < 140                              # blended in between
     assert np.array_equal(out[~hole], rgb[~hole])                 # nothing outside the hole changes
+
+
+def test_a_plan_from_before_v1_20_never_guesses_that_a_piece_moved():
+    box = (300, 300, 500, 420)
+    photo = room_photo(box=box)
+    d = Detection("armchair", box[0], box[1], box[2] - box[0], box[3] - box[1], 0.9, source_id="a")
+    # No photo_id: an old plan. Its armchair is far from where the photo shows it.
+    plan = plan_with([item("armchair", 3.0, 2.0, 0.85, 0.85), item("coffee table", 1.4, 1.4, 1.1, 0.6, "suggested")])
+    result = staging.stage(photo, plan, [d], floor_top=0.62, mask_of=no_mask,
+                           fill=lambda rgb, hole: pytest.fail("nothing should be erased"))
+    assert (result.kept, result.moved, result.removed) == (1, 0, 0)
+    assert result.drawn == 1
+
+
+def test_only_new_pieces_leaves_every_real_piece_alone():
+    box = (100, 300, 300, 420)
+    photo = room_photo(box=box)
+    d = Detection("armchair", box[0], box[1], box[2] - box[0], box[3] - box[1], 0.9, source_id="a")
+    first = build_layout(RoomSize(4.0, 3.5, False), [d], 800, [], image_height=600).items[0]
+    moved = item("armchair", 2.8, first.y_m, first.width_m, first.depth_m, photo_id="a",
+                 photo_x_m=first.photo_x_m, photo_y_m=first.photo_y_m)
+    result = staging.stage(photo, plan_with([moved]), [d], floor_top=0.62, mask_of=no_mask,
+                           fill=lambda rgb, hole: pytest.fail("nothing should be erased"), moves=False)
+    assert (result.kept, result.moved) == (1, 0)
+    assert np.array_equal(np.asarray(result.image), np.asarray(photo))
+
+
+def test_a_thin_piece_that_moved_is_drawn_in_its_own_colour():
+    box = (100, 200, 160, 420)                                  # a tall, thin red lamp
+    photo = room_photo(box=box)
+    d = Detection("lamp", box[0], box[1], box[2] - box[0], box[3] - box[1], 0.9, source_id="l")
+    mask = np.zeros((600, 800), bool)
+    mask[box[1]:box[3] + 1, box[0]:box[2] + 1] = True
+    first = build_layout(RoomSize(4.0, 3.5, False), [d], 800, [], image_height=600).items[0]
+    moved = item("lamp", 2.0, 0.5, first.width_m, first.depth_m, photo_id="l",
+                 photo_x_m=first.photo_x_m, photo_y_m=first.photo_y_m)
+    result = staging.stage(photo, plan_with([moved]), [d], floor_top=0.62, mask_of=lambda _: mask,
+                           fill=lambda rgb, hole: rgb)
+    assert result.moved == 1 and result.drawn == 0
+    out = np.asarray(result.image).astype(int)
+    red = (out[..., 0] > 120) & (out[..., 1] < 70) & (out[..., 2] < 70)
+    assert red[:, 300:].sum() > 50                                # a red model at its new place

@@ -308,6 +308,7 @@ _FLOOR_TOPS_MAX = 32
 async def staged_photo(
     *, analysis_id: UUID, layout: LayoutPlan, db: SupabaseRest, ai_slots: asyncio.Semaphore,
     detector: FurnitureDetector, segmenter: ItemSegmenter | None, inpainter: Inpainter | None,
+    moves: bool = True,
 ) -> tuple[bytes, staging.StagingResult]:
     """JPEG of the room photo showing the plan: pieces that stay keep their pixels, moved ones
     are cut out and put at their new place, removed ones are erased, new ones are drawn as 3D
@@ -355,7 +356,8 @@ async def staged_photo(
                 return opencv_fill(rgb, hole)
             return inpainter.fill(rgb, hole)
 
-        result = staging.stage(original, plan, found, floor_top=_FLOOR_TOPS[key], mask_of=mask_of, fill=fill)
+        result = staging.stage(original, plan, found, floor_top=_FLOOR_TOPS[key], mask_of=mask_of, fill=fill,
+                               moves=moves)
         buf = io.BytesIO()
         result.image.save(buf, format="JPEG", quality=85)
         return buf.getvalue(), result

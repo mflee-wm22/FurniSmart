@@ -20,11 +20,13 @@ final _png = Uint8List.fromList([
 
 class _Repo extends Fake implements FurniSmartRepository {
   final sent = <LayoutPlan>[];
+  final modes = <bool>[];
 
   @override
-  Future<(Uint8List, StagingCounts)> stagedPhoto(String analysisId, LayoutPlan plan) async {
+  Future<(Uint8List, StagingCounts)> stagedPhoto(String analysisId, LayoutPlan plan, {bool moves = true}) async {
     sent.add(plan);
-    return (_png, StagingCounts.parse('kept=2;moved=1;drawn=3;removed=0;hidden=1'));
+    modes.add(moves);
+    return (_png, StagingCounts.parse(moves ? 'kept=2;moved=1;drawn=3;removed=0;hidden=1' : 'kept=3;drawn=3'));
   }
 }
 
@@ -84,6 +86,19 @@ void main() {
     expect(find.text('Moved: 1'), findsOneWidget);
     expect(find.text('Removed: 0'), findsNothing);                 // nothing removed: no chip
     expect(find.textContaining('1 piece is where this photo cannot see'), findsOneWidget);
+
+    // "New pieces only": asked again without moves, nothing moved any more.
+    await tester.tap(find.text('New pieces only'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(repo.modes, [true, false]);
+    expect(find.text('Moved: 1'), findsNothing);
+    expect(find.text('Unchanged: 3'), findsOneWidget);
+    // Back to the whole plan: shown again from memory, not asked again.
+    await tester.tap(find.text('Whole plan'));
+    await tester.pump();
+    expect(repo.modes, [true, false]);
+    expect(find.text('Moved: 1'), findsOneWidget);
   });
 
   testWidgets('the plan has a button that opens the photo view with the plan as it is now', (tester) async {

@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -37,7 +37,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from app.ai import recolour
 from app.ai.furniture_classes import FURNITURE
 from app.ai.furniture_detection import Detection
-from app.ai.space_planning import BACK_WALL_FOOT, LayoutItem, LayoutPlan, RoomSize, build_layout
+from app.ai.space_planning import BACK_WALL_FOOT, LayoutItem, LayoutPlan
 
 FOCAL_RATIO = 0.75          # focal length / the photo's longer side (phone main camera, ~26 mm)
 CAMERA_HEIGHT_M = 1.4       # a phone held at chest height
@@ -49,6 +49,10 @@ STAGE_MAX_SIDE = 1280       # the photo view is made at most this wide (memory, 
 LIGHT = np.array([-0.35, 0.55, 0.75]) / np.linalg.norm([-0.35, 0.55, 0.75])  # upper left, from the camera side
 # Riders: things on top of a piece that are not on the plan (a TV on a TV stand) move with it.
 RIDERS = {"tv"}
+# A moved piece is shown by its own cut-out only if it stays about as far from the camera
+# (a cut-out enlarged 2x is blurred) and is not thin (a lamp or a plant cuts out badly).
+MIN_CUT_SCALE, MAX_CUT_SCALE = 0.75, 1.35
+DRAW_WHEN_MOVED = {"lamp", "potted plant", "rug"}
 
 # Colour of a piece the user gave no colour: a plain, believable material.
 DEFAULT_COLOUR = {
@@ -663,35 +667,26 @@ def match_plan(plan: LayoutPlan, detections: list[Detection], image_width: int, 
     making the plan from the photo again and pairing the closest pieces of each type."""
     if any(i.photo_id for i in plan.items):
         return _match_by_id(plan, detections)
-    origins: list[tuple[Detection, LayoutItem]] = []
-    build_layout(RoomSize(plan.room_length_m, plan.room_width_m, False), detections, image_width, [],
-                 plan.openings, image_height=image_height, origins=origins)
-    free = [i for i in plan.items if i.status == "existing"]
+    return _match_old(plan, detections)
+
+
+def _match_old(plan: LayoutPlan, detections: list[Detection]) -> tuple[list[Match], list[LayoutItem]]:
+    """A plan from before v1.20 does not say which piece is which, and guessing it (by making the
+    plan again) went wrong often: real pieces were "moved" that the user never touched. So here
+    every real piece stays as it is; the plan's pieces of the same type are paired with them left
+    to right, and only the plan's extra pieces are drawn."""
+    by_type: dict[str, list[Detection]] = {}
+    for d in sorted(detections, key=lambda d: d.bbox_x + d.bbox_width / 2):
+        by_type.setdefault(d.class_name, []).append(d)
     matches: list[Match] = []
-    # Closest pairs first, per type.
-    pairs = sorted(((_centre_gap(o, p), k, j) for k, (_, o) in enumerate(origins)
-                    for j, p in enumerate(free) if p.furniture_type == o.furniture_type), key=lambda t: t[0])
-    used_o, used_p = set(), set()
-    chosen: dict[int, int] = {}
-    for _, k, j in pairs:
-        if k in used_o or j in used_p:
-            continue
-        used_o.add(k)
-        used_p.add(j)
-        chosen[k] = j
-    for k, (det, origin) in enumerate(origins):
-        now = free[chosen[k]] if k in chosen else None
-        if now is None:
-            action = "remove"
-        elif _turned(origin, now):
-            action = "turn"
-        elif _centre_gap(origin, now) > MOVED_M:
-            action = "move"
+    to_draw: list[LayoutItem] = []
+    for item in sorted((i for i in plan.items if i.status == "existing"), key=lambda i: i.x_m):
+        seen = by_type.get(item.furniture_type)
+        if seen:
+            matches.append(Match(seen.pop(0), item, item, "keep"))
         else:
-            action = "keep"
-        matches.append(Match(det, origin, now, action))
-    unmatched = [p for j, p in enumerate(free) if j not in used_p]
-    return matches, unmatched + [i for i in plan.items if i.status != "existing"]
+            to_draw.append(item)
+    return matches, to_draw + [i for i in plan.items if i.status != "existing"]
 
 
 def _match_by_id(plan: LayoutPlan, detections: list[Detection]) -> tuple[list[Match], list[LayoutItem]]:
@@ -845,9 +840,11 @@ def plan_foot_of(detections: list[Detection], image_height: int) -> float:
 
 
 def stage(photo: Image.Image, plan: LayoutPlan, detections: list[Detection], *,
-          floor_top: float | None, mask_of: MaskFn, fill: FillFn) -> StagingResult:
+          floor_top: float | None, mask_of: MaskFn, fill: FillFn, moves: bool = True) -> StagingResult:
     """`detections`: everything found in the main photo (furniture and things like the TV).
-    `mask_of(d)`: the object's pixels (bool, photo size) or None; `fill(rgb, hole)`: inpainting."""
+    `mask_of(d)`: the object's pixels (bool, photo size) or None; `fill(rgb, hole)`: inpainting.
+    `moves` False: the real pieces all stay as the photo shows them (nothing is erased or moved);
+    only the plan's new pieces are added."""
     W, H = photo.size
     original = np.asarray(photo.convert("RGB"))
     furniture = [d for d in detections if d.class_name in FURNITURE
@@ -865,6 +862,10 @@ def stage(photo: Image.Image, plan: LayoutPlan, detections: list[Detection], *,
     camera = estimate_camera(plan.room_length_m, W, H, foot_row, vanishing, span)
     look = Look.of(original)
     matches, to_draw = match_plan(plan, furniture, W, H)
+    if not moves:
+        for m in matches:
+            m.action = "keep"
+            m.now = m.now or m.origin
     # The rule is run back from where the back wall really meets the floor; the anchors then
     # correct the real pieces, whose plan places came from the plan's own (rougher) wall line.
     place = PlanToPhoto(camera, plan, foot_row, [m for m in matches if m.action != "remove"], direct=empty)
@@ -902,10 +903,17 @@ def stage(photo: Image.Image, plan: LayoutPlan, detections: list[Detection], *,
 
     cutouts: dict[int, tuple[Image.Image, tuple[int, int]]] = {}
     for k, m in enumerate(matches):
-        if m.action != "move":
+        if m.action not in ("move", "turn") or m.now is None:
             continue
         mask = mask_of(m.detection)
-        if mask is None:
+        if m.now.colour_hex is None:
+            # Drawn as a model, a moved piece keeps the colour it has in the photo.
+            m.now = replace(m.now, colour_hex=_colour_of(coloured, mask, m.detection))
+        if m.action == "turn":
+            continue
+        d = m.detection
+        if (mask is None or d.class_name in DRAW_WHEN_MOVED
+                or not 0.2 <= mask.sum() / max(d.bbox_width * d.bbox_height, 1.0) <= 1.3):
             m.action = "turn"          # no clean cut-out: draw it instead
             continue
         for r in m.riders or []:
@@ -944,7 +952,7 @@ def stage(photo: Image.Image, plan: LayoutPlan, detections: list[Detection], *,
             fx, fy = foot(m.now)
             depth = camera.forward(fx + shift[0], fy + shift[1])
             layers.append((depth, "cutout" if m.action == "move" else "draw",
-                           (m_index, m, shift) if m.action == "move" else (m.now, shift)))
+                           (m_index, m, shift) if m.action == "move" else (m.now, shift, True)))
         if m.action == "remove":
             result.removed += 1
     for item in to_draw:
@@ -953,27 +961,34 @@ def stage(photo: Image.Image, plan: LayoutPlan, detections: list[Detection], *,
             result.hidden += 1
             continue
         fx, fy = foot(item)
-        layers.append((camera.forward(fx + shift[0], fy + shift[1]), "draw", (item, shift)))
+        layers.append((camera.forward(fx + shift[0], fy + shift[1]), "draw", (item, shift, False)))
     # Rugs lie on the floor under everything.
     layers.sort(key=lambda t: (not (t[1] == "draw" and t[2][0].furniture_type == "rug"), -t[0]))
 
     drawn_boxes: list[tuple[float, tuple[int, int, int, int]]] = []
+
+    def draw(item: LayoutItem, shift: tuple[float, float], depth: float, moved: bool) -> None:
+        """A 3D model of the piece (new, turned, or moved too far for its cut-out)."""
+        if depth < NEAR_M:
+            result.hidden += 1
+            return
+        back = piece_back(items, items.index(item), plan.room_length_m, plan.room_width_m) \
+            if item in items else "top"
+        piece = draw_piece(item, back, camera, look, shift)
+        if piece.box is None or piece.image is None or not _on_photo(piece.box, W, H):
+            result.hidden += 1
+            return
+        shadow(canvas, item, camera, shift)
+        canvas.paste(piece.image, piece.box[:2], piece.image)
+        drawn_boxes.append((depth, piece.box))
+        if moved:
+            result.moved += 1
+        else:
+            result.drawn += 1
+
     for depth, kind, what in layers:
         if kind == "draw":
-            item, shift = what
-            if depth < NEAR_M:
-                result.hidden += 1
-                continue
-            back = piece_back(items, items.index(item), plan.room_length_m, plan.room_width_m) \
-                if item in items else "top"
-            piece = draw_piece(item, back, camera, look, shift)
-            if piece.box is None or piece.image is None or not _on_photo(piece.box, W, H):
-                result.hidden += 1
-                continue
-            shadow(canvas, item, camera, shift)
-            canvas.paste(piece.image, piece.box[:2], piece.image)
-            drawn_boxes.append((depth, piece.box))
-            result.drawn += 1
+            draw(*what[:2], depth, what[2])
         elif kind == "cutout":
             k, m, shift = what
             fx, fy = foot(m.now)
@@ -983,6 +998,10 @@ def stage(photo: Image.Image, plan: LayoutPlan, detections: list[Detection], *,
                 result.hidden += 1
                 continue
             scale = camera.forward(*old) / depth
+            if not MIN_CUT_SCALE <= scale <= MAX_CUT_SCALE:
+                # Much nearer or farther than in the photo: a stretched cut-out looks wrong.
+                draw(m.now, shift, depth, True)
+                continue
             target = camera.project(np.array([[new_xy[0], new_xy[1], 0.0]]))[0]
             cut, anchor = cutouts[k]
             size = (max(1, round(cut.width * scale)), max(1, round(cut.height * scale)))
@@ -1009,6 +1028,18 @@ def stage(photo: Image.Image, plan: LayoutPlan, detections: list[Detection], *,
                     canvas.paste(base_img, (0, 0), alpha)
     result.image = canvas
     return result
+
+
+def _colour_of(pixels: np.ndarray, mask: np.ndarray | None, d: Detection) -> str:
+    """The piece's main colour in the photo (#RRGGBB): the median of its pixels."""
+    if mask is not None and mask.any():
+        values = pixels[mask]
+    else:
+        x0, y0 = int(d.bbox_x + d.bbox_width * 0.25), int(d.bbox_y + d.bbox_height * 0.25)
+        x1, y1 = int(d.bbox_x + d.bbox_width * 0.75), int(d.bbox_y + d.bbox_height * 0.75)
+        values = pixels[max(y0, 0):max(y1, y0 + 1), max(x0, 0):max(x1, x0 + 1)].reshape(-1, 3)
+    r, g, b = (int(v) for v in np.median(values, axis=0)) if len(values) else (160, 160, 160)
+    return f"#{r:02X}{g:02X}{b:02X}"
 
 
 def _cutout(pixels: np.ndarray, mask: np.ndarray, foot_px: tuple[float, float]
