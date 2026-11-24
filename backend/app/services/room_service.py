@@ -351,8 +351,8 @@ async def staged_photo(
 
         def fill(rgb, hole):
             if inpainter is None:
-                import cv2
-                return cv2.inpaint(rgb, hole.astype(np.uint8) * 255, 5, cv2.INPAINT_TELEA)
+                from app.ai.inpainting import opencv_fill
+                return opencv_fill(rgb, hole)
             return inpainter.fill(rgb, hole)
 
         result = staging.stage(original, plan, found, floor_top=_FLOOR_TOPS[key], mask_of=mask_of, fill=fill)

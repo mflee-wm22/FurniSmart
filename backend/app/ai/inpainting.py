@@ -27,7 +27,10 @@ from app.ai.segmenter import free_memory_mb
 
 logger = logging.getLogger(__name__)
 
-NEEDED_MB = 360          # peak of a run (~270 MB on Windows, more on Linux) plus the model (~40 MB)
+# Measured on Linux (WSL, VmHWM): loading the model and one run need ~357 MB on top of the process.
+# Render's free 512 MB instance has less than that free even with the other models unloaded, so
+# there the OpenCV fill is used; with more memory (a paid instance) the model is used by itself.
+NEEDED_MB = 400
 MAX_SIDE = 1024
 
 
@@ -65,8 +68,7 @@ class Inpainter:
                 else:
                     logger.warning("Inpainting model skipped: %.0f MB free, need %d", free, NEEDED_MB)
             self.last_method = "opencv"
-            radius = max(3, round(max(rgb.shape[:2]) * 0.01))
-            return cv2.inpaint(rgb, hole.astype(np.uint8) * 255, radius, cv2.INPAINT_TELEA)
+            return opencv_fill(rgb, hole)
 
     def _model(self, rgb: np.ndarray, hole: np.ndarray) -> np.ndarray:
         import onnxruntime as ort
@@ -94,3 +96,28 @@ class Inpainter:
                            np.float32)[..., None] / 255
         alpha = np.maximum(alpha, hole[..., None].astype(np.float32))
         return (rgb * (1 - alpha) + filled * alpha).astype(np.uint8)
+
+
+def opencv_fill(rgb: np.ndarray, hole: np.ndarray) -> np.ndarray:
+    """Fill without the model: each row of the hole goes smoothly from the colour just left of it
+    to the colour just right of it, then the rows are softened together.
+
+    What is behind furniture is nearly always wall or floor, which change little along a row; this
+    continues them cleanly, where OpenCV's own inpainting smears blotches into a big hole."""
+    out = rgb.astype(np.float32)
+    h, w = hole.shape
+    for y in np.where(hole.any(axis=1))[0]:
+        xs = np.where(hole[y])[0]
+        cuts = np.where(np.diff(xs) > 1)[0]
+        for a, b in zip(np.r_[xs[0], xs[cuts + 1]], np.r_[xs[cuts], xs[-1]]):
+            left, right = rgb[y, max(a - 6, 0):a], rgb[y, b + 1:min(b + 7, w)]
+            lc = np.median(left, axis=0) if len(left) else None
+            rc = np.median(right, axis=0) if len(right) else None
+            if lc is None and rc is None:
+                continue
+            lc, rc = (rc if lc is None else lc), (lc if rc is None else rc)
+            t = np.linspace(0, 1, b - a + 3)[1:-1, None]
+            out[y, a:b + 1] = lc * (1 - t) + rc * t
+    soft = cv2.GaussianBlur(out, (0, 0), sigmaX=1.0, sigmaY=6.0)
+    out[hole] = soft[hole]
+    return np.clip(out, 0, 255).astype(np.uint8)

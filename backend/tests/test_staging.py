@@ -177,3 +177,16 @@ def test_a_turned_piece_stays_inside_its_plan_rectangle(back):
     xs, ys = to_plan(np.array([0.0, along]), np.array([0.0, depth]))
     assert min(xs) == pytest.approx(it.x_m) and max(xs) == pytest.approx(it.x_m + it.width_m)
     assert min(ys) == pytest.approx(it.y_m) and max(ys) == pytest.approx(it.y_m + it.depth_m)
+
+
+def test_without_the_model_a_hole_is_filled_from_its_left_and_right():
+    from app.ai.inpainting import opencv_fill
+    rgb = np.zeros((50, 60, 3), np.uint8)
+    rgb[:, :30] = (200, 0, 0)
+    rgb[:, 30:] = (0, 0, 200)
+    hole = np.zeros((50, 60), bool)
+    hole[10:40, 20:40] = True
+    out = opencv_fill(rgb, hole)
+    assert out[25, 21, 0] > 150 and out[25, 38, 2] > 150        # each side continues its own colour
+    assert 60 < out[25, 30, 0] < 140                              # blended in between
+    assert np.array_equal(out[~hole], rgb[~hole])                 # nothing outside the hole changes
