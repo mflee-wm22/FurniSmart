@@ -2,7 +2,7 @@ name: furnismart
 description: "FurniSmart: AI-powered room colour analysis and furniture recommendation app."
 publish_to: 'none'
 
-version: 1.25.0+30
+version: 1.26.0+31
 environment:
   sdk: ^3.11.1
 
@@ -33,6 +33,10 @@ dependencies:
   # pdf needs archive < 4.1, and image 4.10-4.12 calls an archive 4.1 method: keep image below 4.10.
   image: ">=4.1.0 <4.10.0"
   path_provider: ^2.1.6
+  # 3D view (three.js in a web view). Android 4.12 / iOS 3.25: the newest that build with CI's Flutter 3.41.
+  webview_flutter: ^4.14.1
+  webview_flutter_android: 4.12.0
+  webview_flutter_wkwebview: 3.25.1
 
 dev_dependencies:
   flutter_test:
@@ -49,6 +53,7 @@ flutter:
   assets:
     - .env
     - assets/logo/logo.png
+    - assets/room3d/                # the 3D view: three.js (MIT) and the page that draws the room
 
 # App icon. Regenerate the images with tool/make_logo.py, then: dart run flutter_launcher_icons
 flutter_launcher_icons:

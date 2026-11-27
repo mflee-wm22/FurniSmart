@@ -107,6 +107,11 @@ class StagedPhotoRequest(BaseModel):
     moves: bool = True
 
 
+class RoomSceneRequest(BaseModel):
+    """The plan as the app shows it now (it may not be saved yet), for the 3D view."""
+    layout: LayoutPlan
+
+
 class RoomViewRequest(BaseModel):
     """3D view of the plan as the app shows it now (it may not be saved yet)."""
     layout: LayoutPlan

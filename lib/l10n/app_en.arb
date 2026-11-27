@@ -1293,7 +1293,8 @@
   "roomViewLeft": "Left corner",
   "roomViewRight": "Right corner",
   "roomViewBusy": "Drawing your room…",
-  "roomViewNote": "Drawn from your 2D plan: every piece where you put it, in its colour, with your wall and floor colours. Front is the side your photo was taken from.",
+  "roomViewNote": "Drawn from your 2D plan: every piece where you put it, with your wall and floor colours. Colours: a colour set you use first; otherwise pieces from your photo keep their own colour and new pieces get your style's colour. Front is the side your photo was taken from.",
+  "roomViewHint": "Turn the room with one finger, zoom with two. Tap twice to go back to the side you picked.",
   "stagedBlockedTitle": "Some new pieces are not shown",
   "stagedBlocked": "{count, plural, =1{1 new piece would stand} other{{count} new pieces would stand}} where your own furniture is in the photo (your plan moves that furniture away). The 3D view shows the whole plan.",
   "@stagedBlocked": {

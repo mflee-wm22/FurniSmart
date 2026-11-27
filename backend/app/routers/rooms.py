@@ -8,8 +8,8 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, Response, UploadFile
 from app.core.security import CurrentUserDep
 from app.deps import AiSlotsDep, DbDep, DetectorDep, InpainterDep, SegmenterDep, SettingsDep
 from app.schemas import (
-    RecolourRequest, RecommendationRequest, RecommendationResponse, RoomAnalysisResponse, RoomViewRequest,
-    StagedPhotoRequest, StyleKey, StyleOverview, StyleRecommendation,
+    RecolourRequest, RecommendationRequest, RecommendationResponse, RoomAnalysisResponse, RoomSceneRequest,
+    RoomViewRequest, StagedPhotoRequest, StyleKey, StyleOverview, StyleRecommendation,
 )
 from app.services import room_service
 
@@ -113,6 +113,13 @@ async def room_view(analysis_id: UUID, body: RoomViewRequest, db: DbDep) -> Resp
     """The plan as a 3D room (front / left / right), in the photo's wall and floor colours."""
     jpeg = await room_service.room_view(analysis_id=analysis_id, layout=body.layout, view=body.view, db=db)
     return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.post("/{analysis_id}/room-scene")
+async def room_scene(analysis_id: UUID, body: RoomSceneRequest, db: DbDep) -> dict:
+    """The plan as a 3D scene for the app to draw: room size, wall and floor colours, doors and
+    windows, and every piece as coloured parts placed in the room (room_scene.py)."""
+    return await room_service.room_scene(analysis_id=analysis_id, layout=body.layout, db=db)
 
 
 @router.get("/{analysis_id}/styles", response_model=StyleOverview)

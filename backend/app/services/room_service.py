@@ -366,8 +366,60 @@ async def staged_photo(
         return await asyncio.to_thread(work)
 
 
+# A piece's own colour in each room's photo (detection id -> #RRGGBB), so the photo is read once.
+_PHOTO_COLOURS: dict[str, dict[str, str]] = {}
+_PHOTO_COLOURS_MAX = 32
+PHOTO_COLOUR_SIDE = 800              # the photo is read this small: enough for a median colour
+
+
+async def _scene_colours(analysis_id: UUID, analysis: dict, plan: space_planning.LayoutPlan, db: SupabaseRest
+                         ) -> tuple[dict[str, str], dict[str, str]]:
+    """What the 3D view needs to colour the pieces the plan gives no colour (room_scene.py):
+    the photo pieces' own colours, and the colours the room's chosen style gives each type."""
+    from app.ai import room_scene
+
+    key = str(analysis_id)
+    wanted = {i.photo_id for i in plan.items if i.photo_id and not i.colour_hex}
+    known = _PHOTO_COLOURS.get(key, {})
+    if wanted - set(known) and analysis.get("image_path"):
+        rows = {str(d["id"]): d for d in analysis.get("detected_furniture") or [] if d.get("id") is not None}
+        try:
+            photo = await db.download(analysis["image_path"])
+        except AppError:
+            photo = None
+        if photo is not None:
+            def read() -> dict[str, str]:
+                with Image.open(io.BytesIO(photo)) as img:
+                    full = img.size
+                    img.draft("RGB", (PHOTO_COLOUR_SIDE, PHOTO_COLOUR_SIDE))
+                    small = img.convert("RGB")
+                k = small.width / full[0]
+                if max(small.size) > PHOTO_COLOUR_SIDE * 2:
+                    small = small.resize((round(small.width / 2), round(small.height / 2)))
+                    k /= 2
+                pixels = np.asarray(small)
+                return {i: room_scene.photo_colour(pixels, (float(d["bbox_x"]) * k, float(d["bbox_y"]) * k,
+                                                            float(d["bbox_width"]) * k, float(d["bbox_height"]) * k))
+                        for i, d in rows.items()}
+            known = await asyncio.to_thread(read)
+            _PHOTO_COLOURS[key] = known
+            while len(_PHOTO_COLOURS) > _PHOTO_COLOURS_MAX:
+                _PHOTO_COLOURS.pop(next(iter(_PHOTO_COLOURS)))
+    style_colours: dict[str, str] = {}
+    style = analysis.get("selected_style")
+    if style in styles.PALETTES:
+        colours = [mappers.colour_from_row(c) for c in analysis.get("dominant_colours") or []]
+        wall, floor = mappers.surfaces_from_row(analysis)
+        if colours or wall or floor:                 # the picks are scored against the room's colours
+            for pick in styles.style_picks(style, colours, wall, floor):
+                style_colours.setdefault(pick.furniture_type, pick.hex_code)
+    return known, style_colours
+
+
 async def room_view(*, analysis_id: UUID, layout: LayoutPlan, view: str, db: SupabaseRest) -> bytes:
-    """JPEG of the plan as a 3D room (room_view.py), in the photo's wall and floor colours."""
+    """JPEG of the plan as a 3D room (room_view.py), in the photo's wall and floor colours.
+    Kept for app versions before v1.26 (they show this picture); newer ones draw room_scene."""
+    from app.ai import room_scene
     from app.ai import room_view as rv
     from app.services.editing_service import check_layout
 
@@ -375,6 +427,8 @@ async def room_view(*, analysis_id: UUID, layout: LayoutPlan, view: str, db: Sup
     analysis = await repository.get_analysis(db, analysis_id)
     wall, floor = mappers.surfaces_from_row(analysis)
     plan = _saved_plan(layout.model_dump(mode="json"))
+    photo_colours, style_colours = await _scene_colours(analysis_id, analysis, plan, db)
+    plan = room_scene.with_colours(plan, photo_colours, style_colours)
 
     def work() -> bytes:
         image = rv.render(plan, view, wall_hex=wall.hex_code if wall else None,
@@ -384,6 +438,21 @@ async def room_view(*, analysis_id: UUID, layout: LayoutPlan, view: str, db: Sup
         return buf.getvalue()
 
     return await asyncio.to_thread(work)
+
+
+async def room_scene(*, analysis_id: UUID, layout: LayoutPlan, db: SupabaseRest) -> dict:
+    """The plan as a 3D scene the app draws itself (room_scene.py): room, doors and windows, and
+    every piece as coloured parts."""
+    from app.ai import room_scene as rs
+    from app.services.editing_service import check_layout
+
+    check_layout(layout)
+    analysis = await repository.get_analysis(db, analysis_id)
+    wall, floor = mappers.surfaces_from_row(analysis)
+    plan = _saved_plan(layout.model_dump(mode="json"))
+    photo_colours, style_colours = await _scene_colours(analysis_id, analysis, plan, db)
+    return rs.scene(plan, wall_hex=wall.hex_code if wall else None, floor_hex=floor.hex_code if floor else None,
+                    photo_colours=photo_colours, style_colours=style_colours)
 
 
 async def style_overview(*, analysis_id: UUID, db: SupabaseRest) -> StyleOverview:

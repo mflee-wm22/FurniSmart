@@ -87,6 +87,11 @@ class FurniSmartRepository {
   Future<Uint8List> roomView(String analysisId, LayoutPlan plan, String view) =>
       _api.postForBytes('/v1/rooms/$analysisId/room-view', {'layout': plan.toJson(), 'view': view});
 
+  /// The plan as a 3D scene the app draws itself (room size, colours, doors and windows, and
+  /// every piece as coloured parts); see assets/room3d.
+  Future<Map<String, dynamic>> roomScene(String analysisId, LayoutPlan plan) =>
+      _api.postJson('/v1/rooms/$analysisId/room-scene', {'layout': plan.toJson()});
+
   /// Replaces the room's colour sets (at most 3) and which one is in use; returns what was stored.
   Future<ColourSets> saveColourSets(String analysisId, ColourSets sets) async =>
       ColourSets.fromJson(await _api.putJson('/v1/rooms/$analysisId/colour-sets', sets.toJson()));
