@@ -18,7 +18,6 @@ import '../analysis/room_type_selector.dart';
 import '../report/report_button.dart';
 import 'layout/plan_compare.dart';
 import 'layout/room_view_screen.dart';
-import 'layout/staged_photo_screen.dart';
 import 'layout/layout_editor.dart';
 import 'widgets/colour_preview_sheet.dart';
 import 'widgets/measure_dialog.dart';
@@ -194,6 +193,10 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
             .map((r) => r.recommendedHex)
             .toSet()
             .toList();
+    // The chosen style's colours per type: new pieces in the 2D plan are drawn in them.
+    final style = current.analysis.selectedStyle;
+    final styleDetail = style == null ? null : ref.watch(styleDetailProvider((current.analysis.id, style))).value;
+    final stylePicks = styleDetail == null ? const <String, List<String>>{} : picksByTypeOf(styleDetail);
 
     return Scaffold(
         appBar: AppBar(
@@ -232,8 +235,7 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
                         colours: planColours,
                         onSave: ref.read(currentAnalysisProvider.notifier).saveLayout,
                         onReset: () => _regenerateSameSize(current, confirm: false),
-                        onShowInPhoto: (plan) => StagedPhotoScreen.open(context,
-                            analysisId: current.analysis.id, photoUrl: current.analysis.imageUrl, plan: plan),
+                        stylePicks: stylePicks,
                         onShow3D: (plan) => RoomViewScreen.open(context, analysisId: current.analysis.id, plan: plan),
                       ),
                     ]),
@@ -365,13 +367,13 @@ class _LayoutCard extends StatelessWidget {
     required this.onSave,
     required this.onReset,
     required this.colours,
-    this.onShowInPhoto,
+    this.stylePicks = const {},
     this.onShow3D,
   });
 
   final Recommendations recs;
   final List<String> colours;
-  final void Function(LayoutPlan plan)? onShowInPhoto;
+  final Map<String, List<String>> stylePicks;
   final void Function(LayoutPlan plan)? onShow3D;
   final Future<void> Function(LayoutPlan plan) onSave;
   final Future<void> Function() onReset;
@@ -392,7 +394,7 @@ class _LayoutCard extends StatelessWidget {
                 colours: colours,
                 onSave: onSave,
                 onReset: onReset,
-                onShowInPhoto: onShowInPhoto,
+                stylePicks: stylePicks,
                 onShow3D: onShow3D,
               ),
         if (plan != null) ...[const SizedBox(height: 16), const PlanCompareCard()],

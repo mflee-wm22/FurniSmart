@@ -40,16 +40,59 @@ class PlanNote {
 }
 
 class ArrangeResult {
-  const ArrangeResult({required this.items, required this.notes, required this.unplaced});
+  const ArrangeResult({required this.items, required this.notes, required this.unplaced, this.walls = const {}});
 
   final List<LayoutItem> items;
   final List<PlanNote> notes;
 
   /// Types that did not fit anywhere. They are left out of [items].
   final List<String> unplaced;
+
+  /// The wall each type was put against first (the bed's, the sofa's, ...).
+  final Map<String, Wall> walls;
 }
 
 ArrangeResult arrangeLayout(LayoutPlan plan) => _Planner(plan).run();
+
+/// The big pieces a room's layout turns on, most important first: other layouts put one of
+/// them against another wall.
+const _anchorTypes = ['bed', 'sofa', 'desk', 'tv stand', 'wardrobe', 'dining table', 'bookshelf', 'cabinet'];
+
+/// Up to [max] different layouts of the same pieces ("Arrange for me" offers them to choose
+/// from). The first is [arrangeLayout]; each other one puts the room's main piece (the bed, else
+/// the sofa, ...) against a wall no earlier layout used for it, and the rest follows by the same
+/// rules. A layout that leaves out more pieces than the first, or repeats one, is not offered.
+List<ArrangeResult> arrangeLayouts(LayoutPlan plan, {int max = 3}) {
+  final first = _Planner(plan).run();
+  final results = [first];
+  final present = {for (final i in plan.items) i.furnitureType};
+  for (final type in _anchorTypes.where(present.contains)) {
+    final used = {for (final r in results) if (r.walls[type] != null) r.walls[type]!};
+    while (results.length < max && used.length < Wall.values.length) {
+      final r = _Planner(plan, avoid: {type: used}).run();
+      final wall = r.walls[type];
+      if (wall == null || used.contains(wall)) break;   // no other wall takes it
+      used.add(wall);
+      if (r.unplaced.length > first.unplaced.length) continue;
+      if (results.any((o) => _sameItems(o.items, r.items))) continue;
+      results.add(r);
+    }
+    if (results.length >= max) break;
+  }
+  return results;
+}
+
+bool _sameItems(List<LayoutItem> a, List<LayoutItem> b) {
+  String cm(double v) => (v * 100).round().toString();
+  List<String> keys(List<LayoutItem> l) =>
+      [for (final i in l) '${i.furnitureType}:${cm(i.xM)}:${cm(i.yM)}:${cm(i.widthM)}:${cm(i.depthM)}']..sort();
+  final ka = keys(a), kb = keys(b);
+  if (ka.length != kb.length) return false;
+  for (var i = 0; i < ka.length; i++) {
+    if (ka[i] != kb[i]) return false;
+  }
+  return true;
+}
 
 class _Cand {
   const _Cand(this.box, this.wall, this.score);
@@ -59,7 +102,7 @@ class _Cand {
 }
 
 class _Planner {
-  _Planner(this.plan)
+  _Planner(this.plan, {this.avoid = const {}})
       : length = plan.roomLengthM,
         width = plan.roomWidthM {
     for (final o in plan.openings) {
@@ -79,7 +122,11 @@ class _Planner {
   static const _storage = {'wardrobe', 'bookshelf', 'cabinet', 'refrigerator'};
 
   final LayoutPlan plan;
+
+  /// Walls a type should not go against (to make a different layout), unless nothing else fits.
+  final Map<String, Set<Wall>> avoid;
   final double length, width;
+  final walls = <String, Wall>{};
   final swings = <Box>[];
   final windowZones = <Box>[];
   final placed = <LayoutItem>[];
@@ -109,7 +156,7 @@ class _Planner {
     for (final type in unplaced.toSet()) {
       notes.add(PlanNote('unplaced', {'item': type}));
     }
-    return ArrangeResult(items: placed, notes: notes, unplaced: unplaced);
+    return ArrangeResult(items: placed, notes: notes, unplaced: unplaced, walls: walls);
   }
 
   // --- dispatch --------------------------------------------------------------------
@@ -148,7 +195,7 @@ class _Planner {
     if (c == null) return false;
     bed = _commit(item, c);
     bedWall = c.wall;
-    notes.add(PlanNote('bed_wall', {'wall': c.wall!.name}));
+    notes.add(PlanNote(avoid.containsKey('bed') ? 'bed_wall_other' : 'bed_wall', {'wall': c.wall!.name}));
     return true;
   }
 
@@ -164,7 +211,7 @@ class _Planner {
     if (c == null) return false;
     sofa = _commit(item, c);
     sofaWall = c.wall;
-    notes.add(PlanNote('sofa_wall', {'wall': c.wall!.name}));
+    notes.add(PlanNote(avoid.containsKey('sofa') ? 'sofa_wall_other' : 'sofa_wall', {'wall': c.wall!.name}));
     return true;
   }
 
@@ -444,21 +491,23 @@ class _Planner {
     bool tall = false,
   }) {
     _Cand? best;
+    final avoided = avoid[item.furnitureType] ?? const <Wall>{};
     for (final wall in Wall.values) {
       final len = wall.alongX ? length : width;
+      final away = avoided.contains(wall) ? -1000.0 : 0.0;
       if (n.along > len + 1e-9) continue;
       final lastPos = len - n.along;
       for (var pos = 0.0; pos <= lastPos + 1e-9; pos += _step) {
         final p = math.min(pos, lastPos);
         final r = _onWall(wall, n.along, n.depth, p);
         if (!_clear(r, tall: tall)) continue;
-        final score = bonus(r, wall, p, len) - _tightPenalty(r) * 2;
+        final score = bonus(r, wall, p, len) - _tightPenalty(r) * 2 + away;
         if (best == null || score > best.score + 1e-9) best = _Cand(r, wall, score);
       }
       // Always consider the flush end of the wall.
       final r = _onWall(wall, n.along, n.depth, lastPos);
       if (_clear(r, tall: tall)) {
-        final score = bonus(r, wall, lastPos, len) - _tightPenalty(r) * 2;
+        final score = bonus(r, wall, lastPos, len) - _tightPenalty(r) * 2 + away;
         if (best == null || score > best.score + 1e-9) best = _Cand(r, wall, score);
       }
     }
@@ -549,6 +598,8 @@ class _Planner {
 
   LayoutItem _commit(LayoutItem item, _Cand c) {
     final placedItem = _asItem(item, c.box);
+    final wall = c.wall ?? _wallTouched(c.box);
+    if (wall != null) walls.putIfAbsent(item.furnitureType, () => wall);
     placed.add(placedItem);
     return placedItem;
   }
@@ -578,6 +629,16 @@ class _Planner {
     return (asStored - target).abs() <= (-asStored - target).abs()
         ? (along: i.widthM, depth: i.depthM)
         : (along: i.depthM, depth: i.widthM);
+  }
+
+  /// The wall a box stands against, if any (a dining table in the middle has none).
+  Wall? _wallTouched(Box r) {
+    const t = 0.02;
+    if (r.y <= t) return Wall.top;
+    if (width - r.y2 <= t) return Wall.bottom;
+    if (r.x <= t) return Wall.left;
+    if (length - r.x2 <= t) return Wall.right;
+    return null;
   }
 
   bool _inside(Box r) => r.x >= -1e-6 && r.y >= -1e-6 && r.x2 <= length + 1e-6 && r.y2 <= width + 1e-6;

@@ -191,4 +191,35 @@ void main() {
       }
     });
   });
+
+  group('more than one layout', () {
+    test('a living room gets three different, sound layouts with the sofa on different walls', () {
+      final input = room(5, 4, ['sofa', 'coffee table', 'tv stand', 'armchair', 'rug', 'lamp'],
+          openings: [door('top', 3.6), window('right', 1.2)]);
+      final all = arrangeLayouts(input);
+      expect(all, hasLength(3));
+      expect(all.first.items.map((i) => '${i.furnitureType}${i.xM}${i.yM}'),
+          arrangeLayout(input).items.map((i) => '${i.furnitureType}${i.xM}${i.yM}'), reason: 'the first is the usual one');
+      expect({for (final r in all) r.walls['sofa']}, hasLength(3));
+      for (final r in all) {
+        expectSound(input, r);
+        expect(r.unplaced, isEmpty);
+      }
+    });
+
+    test('a bedroom puts the bed against another wall each time', () {
+      final input = room(4, 3.6, ['bed', 'wardrobe', 'side table', 'desk', 'chair'], openings: [door('bottom', 0.2)]);
+      final all = arrangeLayouts(input);
+      expect(all.length, greaterThanOrEqualTo(2));
+      expect({for (final r in all) r.walls['bed']}, hasLength(all.length));
+      for (final r in all) {
+        expectSound(input, r);
+      }
+    });
+
+    test('a room with one small piece has just the one layout', () {
+      final input = room(4, 3, ['potted plant']);
+      expect(arrangeLayouts(input), hasLength(1));
+    });
+  });
 }

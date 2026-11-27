@@ -12,6 +12,7 @@ import '../../../shared/widgets/colour_palette.dart';
 import '../../../shared/widgets/feedback.dart';
 import 'geometry.dart';
 import 'layout_check_text.dart';
+import 'arrange_choices.dart';
 import 'layout_checker.dart';
 import 'layout_note_text.dart';
 import 'layout_planner.dart';
@@ -46,14 +47,11 @@ class LayoutEditor extends StatefulWidget {
     required this.onSave,
     required this.onReset,
     this.colours = const [],
-    this.onShowInPhoto,
+    this.stylePicks = const {},
     this.onShow3D,
   });
 
   final LayoutPlan plan;
-
-  /// "New pieces in my photo" with the plan as it is now (unsaved changes included). Null = no button.
-  final void Function(LayoutPlan plan)? onShowInPhoto;
 
   /// "3D view" of the plan as it is now (unsaved changes included). Null = no button.
   final void Function(LayoutPlan plan)? onShow3D;
@@ -61,6 +59,11 @@ class LayoutEditor extends StatefulWidget {
   /// Colours recommended for this room (#RRGGBB, best first). New pieces are drawn in the first one
   /// and any piece can be given one of them, so the plan shows the colours the app suggests.
   final List<String> colours;
+
+  /// The chosen style's colours per furniture type, best first. A new piece with no colour of its
+  /// own is drawn in its type's first one (as in the 3D view), and they are offered first when
+  /// the user colours a piece.
+  final Map<String, List<String>> stylePicks;
 
   /// True if the stored layout was already changed by the user.
   final bool edited;
@@ -291,8 +294,17 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
 
   // --- actions ----------------------------------------------------------------
 
-  void _arrange() {
-    final result = arrangeLayout(_plan);
+  /// "Arrange for me": up to three layouts to choose from (only one when the room allows no other).
+  Future<void> _arrange() async {
+    final plan = _plan;
+    final results = arrangeLayouts(plan);
+    var pick = 0;
+    if (results.length > 1) {
+      final chosen = await showArrangeChoices(context, plan: plan, results: results, colours: widget.colours);
+      if (chosen == null || !mounted) return;
+      pick = chosen;
+    }
+    final result = results[pick];
     setState(() {
       _selected = null;
       _selectedOpening = null;
@@ -448,14 +460,20 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
   /// The colour a piece is drawn in: the user's choice, else the room's best recommended colour
   /// for new pieces. Pieces that already exist keep the plain look unless the user colours them.
   Color? _colourOf(LayoutItem item) {
-    final hex = item.colourHex ?? (item.suggested ? widget.colours.firstOrNull : null);
+    final hex = item.colourHex ?? _newPieceColour(item);
     return hex == null ? null : colorFromHex(hex);
   }
+
+  /// A new piece without a colour of its own: the style's colour for its type, else the room's
+  /// best recommended colour.
+  String? _newPieceColour(LayoutItem item) =>
+      item.suggested ? (widget.stylePicks[item.furnitureType]?.firstOrNull ?? widget.colours.firstOrNull) : null;
 
   Future<void> _pickColour(int i) async {
     final t = context.l10n;
     final item = _items[i];
-    final current = item.colourHex ?? (item.suggested ? widget.colours.firstOrNull : null);
+    final current = item.colourHex ?? _newPieceColour(item);
+    final options = {...?widget.stylePicks[item.furnitureType], ...widget.colours}.toList();
     final picked = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -474,7 +492,7 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
                 spacing: 12,
                 runSpacing: 12,
                 children: [
-                  for (final hex in widget.colours)
+                  for (final hex in options)
                     InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () => Navigator.pop(ctx, hex),
@@ -612,24 +630,15 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
         ),
         const SizedBox(height: 4),
         Text(t.layoutCamera, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
-        if (widget.onShowInPhoto != null || widget.onShow3D != null) ...[
+        if (widget.onShow3D != null) ...[
           const SizedBox(height: 12),
-          if (widget.onShow3D != null)
-            FilledButton.icon(
-              onPressed: _items.isEmpty ? null : () => _show(widget.onShow3D!),
-              icon: const Icon(Icons.view_in_ar),
-              label: Text(t.roomViewButton),
-            ),
-          if (widget.onShowInPhoto != null) ...[
-            const SizedBox(height: 8),
-            FilledButton.tonalIcon(
-              onPressed: _items.isEmpty ? null : () => _show(widget.onShowInPhoto!),
-              icon: const Icon(Icons.add_photo_alternate_outlined),
-              label: Text(t.stagedButton),
-            ),
-          ],
+          FilledButton.icon(
+            onPressed: _items.isEmpty ? null : () => _show(widget.onShow3D!),
+            icon: const Icon(Icons.view_in_ar),
+            label: Text(t.roomViewButton),
+          ),
           const SizedBox(height: 4),
-          Text(t.stagedButtonHint, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+          Text(t.roomViewButtonHint, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
         ],
         if (selected != null) ...[
           const SizedBox(height: 4),

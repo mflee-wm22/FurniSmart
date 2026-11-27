@@ -578,6 +578,32 @@
   "chkWindowOk": "Nothing tall blocks the windows.",
   "layoutArrange": "Arrange for me",
   "layoutArrangeHint": "The plan follows where things are in your photo, and only adds what is missing. Want a fresh start? This moves EVERY piece by interior-design rules and explains each choice. You can undo it.",
+  "arrangeChoicesTitle": "{count} ways to arrange this room",
+  "@arrangeChoicesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "arrangeChoicesHint": "Each puts the main piece against a different wall; the rest follows the same design rules. Pick one to use: you can still move pieces and undo.",
+  "arrangeChoiceName": "Layout {n}",
+  "@arrangeChoiceName": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "arrangeChoiceScore": "{score} / 100 fit",
+  "@arrangeChoiceScore": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "arrangeChoiceUse": "Use this layout",
   "layoutNotesTitle": "Why it is arranged this way",
   "layoutNotesClose": "Hide",
   "wallTop": "the wall in your photo",
@@ -601,6 +627,22 @@
     }
   },
   "noteTvOpposite": "The TV stand faces the sofa, {distance} m away: comfortable for watching.",
+  "noteBedWallOther": "Another way: the bed's head is against {wall}, with room to walk round the foot.",
+  "@noteBedWallOther": {
+    "placeholders": {
+      "wall": {
+        "type": "String"
+      }
+    }
+  },
+  "noteSofaWallOther": "Another way: the sofa is against {wall}.",
+  "@noteSofaWallOther": {
+    "placeholders": {
+      "wall": {
+        "type": "String"
+      }
+    }
+  },
   "@noteTvOpposite": {
     "placeholders": {
       "distance": {
@@ -1275,18 +1317,6 @@
       }
     }
   },
-  "stagedButton": "New pieces in my photo",
-  "stagedButtonHint": "3D view: your whole plan as a room, in your wall and floor colours. In my photo: your room photo with the plan's new pieces added.",
-  "stagedTitle": "New pieces in your photo",
-  "stagedBusy": "Putting the new furniture into your photo…\nThis takes about 5 to 20 seconds.",
-  "stagedDrawn": "New: {count}",
-  "stagedMoved": "Moved: {count}",
-  "stagedRemoved": "Removed: {count}",
-  "stagedKept": "Unchanged: {count}",
-  "stagedNothing": "Nothing to change: the photo already matches the plan.",
-  "stagedHiddenTitle": "Not in this photo",
-  "stagedHidden": "{count, plural, =1{1 piece is} other{{count} pieces are}} where this photo cannot see (behind the camera or outside the picture), so not shown.",
-  "stagedNote": "A preview: new pieces are simple 3D models in their colours, and where they stand is estimated from the photo. Your own furniture stays as the photo shows it; to see what you moved or removed, open the 3D view.",
   "roomViewButton": "3D view",
   "roomViewTitle": "3D view of your plan",
   "roomViewFront": "Front",
@@ -1295,50 +1325,14 @@
   "roomViewBusy": "Drawing your room…",
   "roomViewNote": "Drawn from your 2D plan: every piece where you put it, with your wall and floor colours. Colours: a colour set you use first; otherwise pieces from your photo keep their own colour and new pieces get your style's colour. Front is the side your photo was taken from.",
   "roomViewHint": "Turn the room with one finger, zoom with two. Tap twice to go back to the side you picked.",
-  "stagedBlockedTitle": "Some new pieces are not shown",
-  "stagedBlocked": "{count, plural, =1{1 new piece would stand} other{{count} new pieces would stand}} where your own furniture is in the photo (your plan moves that furniture away). The 3D view shows the whole plan.",
-  "@stagedBlocked": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@stagedDrawn": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@stagedMoved": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@stagedRemoved": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@stagedKept": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@stagedHidden": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "roomViewButtonHint": "Your whole plan as a 3D room: turn and zoom it to see where every piece is, in its colour.",
+  "styleNewTitle": "Colours of the new pieces",
+  "styleNewHint": "These pieces were added in your 2D plan, so they are not in the photo above. Tap one to change its colour. Saved in a colour set, the colours go into the 2D plan and the 3D view.",
+  "styleNewPickTitle": "Colour of the {item}",
+  "@styleNewPickTitle": {"placeholders": {"item": {"type": "String"}}},
+  "styleNewPicks": "This style recommends",
+  "styleNewPalette": "Other colours of this style",
+  "styleNew3D": "Preview these colours in 3D",
   "stylePhotoTitle": "Your room in {style} colours",
   "stylePhotoHint": "Your furniture is repainted in this style's colours by itself. Tap a piece to change it, or keep your own colours.",
   "stylePhotoAdjust": "Change colours",

@@ -160,4 +160,83 @@ void main() {
     expect(repo.stored.sets.map((s) => s.name), ['MUJI 1', 'As it is']);
     expect(repo.stored.activeSet?.name, 'MUJI 1');
   });
+
+  testWidgets('the new pieces (not in the photo) get the style colour, can be given another, and are saved with the set',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 3400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final repo = _Repo();
+    final container = ProviderContainer(overrides: [
+      furniSmartRepositoryProvider.overrideWithValue(repo),
+      currentSessionProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    final ctrl = container.read(currentAnalysisProvider.notifier);
+    ctrl.setAnalysis(sampleRoom());
+    ctrl.setRecommendations(sampleRecs());          // new: a coffee table and a rug
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: StylePhotoCard(
+              analysis: container.read(currentAnalysisProvider)!.analysis,
+              styleKey: 'muji',
+              styleName: 'MUJI',
+              palette: const ['#EDE3D1', '#B58A5B', '#333333'],
+              picksByType: const {
+                'sofa': ['#EDE3D1'],
+                'coffee table': ['#B58A5B', '#6B4F3A'],
+                'rug': ['#EDE3D1'],
+              },
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Colours of the new pieces'), findsOneWidget);
+    expect(find.text('Preview these colours in 3D'), findsOneWidget);
+
+    // The coffee table gets a colour of the style's palette that is not its first pick.
+    await tester.ensureVisible(find.widgetWithText(ActionChip, 'coffee table'));
+    await tester.tap(find.widgetWithText(ActionChip, 'coffee table'));
+    await tester.pumpAndSettle();
+    expect(find.text('This style recommends'), findsOneWidget);
+    expect(find.text('Other colours of this style'), findsOneWidget);
+    await tester.tap(find.text('#333333'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Save as a colour set'));
+    await tester.tap(find.text('Save as a colour set'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    final plan = repo.saved.single;
+    expect(plan.items.firstWhere((i) => i.furnitureType == 'coffee table').colourHex, '#333333');
+    expect(plan.items.firstWhere((i) => i.furnitureType == 'rug').colourHex, '#EDE3D1');
+    expect(repo.stored.sets.single.styleColours['coffee table'], '#333333');
+    expect(find.text('Saved as “MUJI 1”'), findsOneWidget);
+
+    // Another colour for it: no longer the saved set.
+    await tester.ensureVisible(find.widgetWithText(ActionChip, 'coffee table'));
+    await tester.tap(find.widgetWithText(ActionChip, 'coffee table'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('#6B4F3A'));
+    await tester.pumpAndSettle();
+    expect(find.text('Save as a colour set'), findsOneWidget);
+  });
 }

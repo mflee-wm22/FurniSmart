@@ -9,7 +9,6 @@ import 'package:furnismart/data/models/recommendations.dart';
 import 'package:furnismart/data/repositories/furnismart_repository.dart';
 import 'package:furnismart/features/recommendations/layout/layout_editor.dart';
 import 'package:furnismart/features/recommendations/layout/room_view_screen.dart';
-import 'package:furnismart/features/recommendations/layout/staged_photo_screen.dart';
 import 'package:furnismart/l10n/l10n.dart';
 
 /// A 1x1 PNG.
@@ -21,15 +20,7 @@ final _png = Uint8List.fromList([
 
 class _Repo extends Fake implements FurniSmartRepository {
   final sent = <LayoutPlan>[];
-  final modes = <bool>[];
   final views = <String>[];
-
-  @override
-  Future<(Uint8List, StagingCounts)> stagedPhoto(String analysisId, LayoutPlan plan, {bool moves = true}) async {
-    sent.add(plan);
-    modes.add(moves);
-    return (_png, StagingCounts.parse('kept=3;drawn=2;hidden=1;blocked=1'));
-  }
 
   @override
   Future<Uint8List> roomView(String analysisId, LayoutPlan plan, String view) async {
@@ -71,39 +62,6 @@ void main() {
     expect(_plan.items.last.toJson().containsKey('photo_id'), isFalse);
   });
 
-  test('the counts header is read, missing parts are zero', () {
-    final c = StagingCounts.parse('kept=2;moved=1;drawn=3;removed=4;hidden=5;blocked=6');
-    expect((c.kept, c.moved, c.drawn, c.removed, c.hidden, c.blocked), (2, 1, 3, 4, 5, 6));
-    final none = StagingCounts.parse(null);
-    expect((none.kept, none.drawn, none.blocked), (0, 0, 0));
-  });
-
-  testWidgets('the photo view only adds new pieces and says which it left out', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.5;
-    addTearDown(tester.view.reset);
-    final repo = _Repo();
-    await tester.pumpWidget(_app(
-      const StagedPhotoScreen(analysisId: 'a1', photoUrl: '', plan: _plan),
-      overrides: [furniSmartRepositoryProvider.overrideWithValue(repo)],
-    ));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(repo.sent.single.items, hasLength(2));
-    expect(repo.modes, [false]);                                   // the photo never moves real pieces
-    expect(find.text('New pieces in your photo'), findsOneWidget);
-    expect(find.text('New: 2'), findsOneWidget);
-    expect(find.text('Whole plan'), findsNothing);                 // no mode switch any more
-    expect(find.textContaining('1 new piece would stand where your own furniture is'), findsOneWidget);
-    expect(find.textContaining('1 piece is where this photo cannot see'), findsOneWidget);
-
-    // From here the 3D view of the same plan opens.
-    await tester.ensureVisible(find.text('3D view'));
-    await tester.tap(find.text('3D view'));
-    await tester.pumpAndSettle();
-    expect(repo.views, ['front']);
-  });
-
   testWidgets('the 3D view shows each side once and keeps the pictures', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
@@ -126,11 +84,11 @@ void main() {
     expect(repo.sent.every((p) => p.items.length == 2), isTrue);
   });
 
-  testWidgets('the plan has buttons for the 3D view and the photo, with the plan as it is now', (tester) async {
+  testWidgets('the plan has a 3D view button that opens the plan as it is now', (tester) async {
     tester.view.physicalSize = const Size(1080, 3200);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
-    LayoutPlan? photo, room;
+    LayoutPlan? room;
     await tester.pumpWidget(_app(Scaffold(
       body: SingleChildScrollView(
         child: LayoutEditor(
@@ -138,7 +96,6 @@ void main() {
           edited: false,
           onSave: (_) async {},
           onReset: () async {},
-          onShowInPhoto: (p) => photo = p,
           onShow3D: (p) => room = p,
         ),
       ),
@@ -147,10 +104,7 @@ void main() {
     await tester.ensureVisible(find.text('3D view'));
     await tester.tap(find.text('3D view'));
     await tester.pump();
-    await tester.ensureVisible(find.text('New pieces in my photo'));
-    await tester.tap(find.text('New pieces in my photo'));
-    await tester.pump();
     expect(room!.items.map((i) => i.furnitureType), ['sofa', 'coffee table']);
-    expect(photo!.items.map((i) => i.furnitureType), ['sofa', 'coffee table']);
+    expect(find.text('New pieces in my photo'), findsNothing);       // the photo view was taken out (v1.27)
   });
 }

@@ -17,7 +17,8 @@ import 'style_photo_card.dart';
 final _styleOverviewProvider = FutureProvider.autoDispose.family<StyleOverview, String>(
     (ref, analysisId) => ref.read(furniSmartRepositoryProvider).styleOverview(analysisId));
 
-final _styleDetailProvider = FutureProvider.autoDispose.family<StyleRecommendation, (String, String)>(
+/// One style's colours for this room (palette and the best colours per furniture type).
+final styleDetailProvider = FutureProvider.autoDispose.family<StyleRecommendation, (String, String)>(
     (ref, key) => ref.read(furniSmartRepositoryProvider).styleRecommendation(key.$1, key.$2));
 
 /// "Lazy styling": pick MUJI / Nordic / Modern / Industrial / Cream and get a
@@ -181,6 +182,15 @@ class _StyleCard extends StatelessWidget {
   }
 }
 
+/// A style's colours per furniture type, best first.
+Map<String, List<String>> picksByTypeOf(StyleRecommendation d) {
+  final out = <String, List<String>>{};
+  for (final p in d.picks) {
+    out.putIfAbsent(p.furnitureType, () => []).add(p.hexCode);
+  }
+  return out;
+}
+
 /// The furniture types this room has (seen in the photo or on its plan): the style list shows
 /// only those, not every type the server gives colours for. Before there is anything (an empty
 /// room without a plan) the usual living-room pieces are shown.
@@ -201,7 +211,7 @@ class _StyleDetail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.l10n;
-    final detail = ref.watch(_styleDetailProvider((analysis.id, styleKey)));
+    final detail = ref.watch(styleDetailProvider((analysis.id, styleKey)));
     final plan = ref.watch(currentAnalysisProvider.select((c) => c?.recommendations?.layout));
     final inRoom = roomFurnitureTypes(analysis, plan);
     final theme = Theme.of(context);
@@ -216,7 +226,7 @@ class _StyleDetail extends ConsumerWidget {
           byType.putIfAbsent(p.furnitureType, () => []).add(p);
         }
         // In the preview each item only offers this style's colours for its type.
-        final picksByType = {for (final e in byType.entries) e.key: [for (final p in e.value) p.hexCode]};
+        final picksByType = picksByTypeOf(d);
         final name = t.styleName(styleKey);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:furnismart/core/network/api_exception.dart';
 import 'package:furnismart/data/models/recommendations.dart';
 import 'package:furnismart/features/recommendations/layout/layout_editor.dart';
+import 'package:furnismart/features/recommendations/layout/layout_planner.dart';
 import 'package:furnismart/features/recommendations/layout/plan_pieces.dart';
 import 'package:furnismart/l10n/l10n.dart';
 
@@ -75,6 +76,19 @@ Color? _fillOf(WidgetTester tester, String name) {
   final piece = find.ancestor(of: _piece(name), matching: find.byType(PlanPiece));
   final box = tester.widget<DecoratedBox>(find.descendant(of: piece, matching: find.byType(DecoratedBox)).first);
   return (box.decoration as BoxDecoration).color;
+}
+
+/// Taps "Arrange for me" and, when it offers more than one layout, uses the first.
+Future<void> _arrange(WidgetTester tester) async {
+  await tester.tap(find.text('Arrange for me'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  final use = find.text('Use this layout');
+  if (use.evaluate().isNotEmpty) {
+    await tester.tap(use.first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
 }
 
 void main() {
@@ -369,8 +383,7 @@ void main() {
     await _pump(tester, h, plan: messy());
     expect(find.textContaining('overlap'), findsWidgets);
 
-    await tester.tap(find.text('Arrange for me'));
-    await tester.pump();
+    await _arrange(tester);
     expect(find.text('Why it is arranged this way'), findsOneWidget);
     expect(find.textContaining('The sofa is against'), findsOneWidget);
     expect(find.textContaining('overlap'), findsNothing);
@@ -386,11 +399,46 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('a manual change hides the explanation, which no longer applies', (tester) async {
+  testWidgets('"Arrange for me" offers different layouts; the one tapped is used, closing keeps the plan',
+      (tester) async {
     final h = _Harness();
     await _pump(tester, h, plan: messy());
     await tester.tap(find.text('Arrange for me'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Layout 1'), findsOneWidget);
+    expect(find.text('Layout 2'), findsOneWidget);
+    expect(find.textContaining('fit'), findsWidgets);
+
+    await tester.tapAt(const Offset(10, 10));                       // closed: nothing changes
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 2));
+    expect(h.saved, isEmpty);
+    expect(find.text('Why it is arranged this way'), findsNothing);
+
+    await tester.tap(find.text('Arrange for me'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.ensureVisible(find.text('Use this layout').at(1));
+    await tester.pump();
+    await tester.tap(find.text('Use this layout').at(1));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Why it is arranged this way'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    final second = arrangeLayouts(messy())[1].items;
+    final sofa = h.saved.last.items.firstWhere((i) => i.furnitureType == 'sofa');
+    final want = second.firstWhere((i) => i.furnitureType == 'sofa');
+    expect(sofa.xM, closeTo(want.xM, 0.01));
+    expect(sofa.yM, closeTo(want.yM, 0.01));
+  });
+
+  testWidgets('a manual change hides the explanation, which no longer applies', (tester) async {
+    final h = _Harness();
+    await _pump(tester, h, plan: messy());
+    await _arrange(tester);
     expect(find.text('Why it is arranged this way'), findsOneWidget);
     await tester.tap(find.text('Flip left ↔ right'));
     await tester.pump();

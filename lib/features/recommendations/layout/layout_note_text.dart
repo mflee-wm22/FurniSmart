@@ -17,6 +17,8 @@ extension LayoutNoteText on AppLocalizations {
     return switch (n.code) {
       'bed_wall' => noteBedWall(wallName(s('wall'))),
       'sofa_wall' => noteSofaWall(wallName(s('wall'))),
+      'bed_wall_other' => noteBedWallOther(wallName(s('wall'))),
+      'sofa_wall_other' => noteSofaWallOther(wallName(s('wall'))),
       'tv_opposite' => noteTvOpposite(s('distance')),
       'storage_wall' => noteStorageWall(furniture(s('item')), wallName(s('wall'))),
       'desk_window' => noteDeskWindow(wallName(s('wall'))),
