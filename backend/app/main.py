@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.ai.furniture_detection import FurnitureDetector
-from app.ai.inpainting import Inpainter
+from app.ai.inpainting import Inpainter, RemoteInpainter
 from app.ai.segmenter import ItemSegmenter, free_memory_mb
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
@@ -48,6 +48,10 @@ async def lifespan(app: FastAPI):
 
     # Loaded only for the moment it erases something (photo view of the plan).
     app.state.inpainter = Inpainter(settings.inpaint_model_path, make_room=make_room_for_inpainting)
+    if settings.staging_ai_url and settings.staging_ai_key:
+        app.state.inpainter = RemoteInpainter(settings.staging_ai_url, settings.staging_ai_key,
+                                              fallback=app.state.inpainter)
+        app.state.inpainter.wake()
     if settings.app_env != "test":
         # Load the model during startup so the first user request is not slow.
         await asyncio.to_thread(app.state.detector.warm_up)
@@ -104,5 +108,7 @@ async def site_style() -> FileResponse:
 async def health() -> HealthResponse:
     """Used by Render's health check and by the app to wake a sleeping free instance."""
     free = free_memory_mb()
+    if isinstance(app.state.inpainter, RemoteInpainter):
+        app.state.inpainter.wake()          # the app wakes this server: wake the AI helper too
     return HealthResponse(status="ok", model_loaded=app.state.detector.is_loaded,
                           version=__version__, free_memory_mb=None if free is None else round(free))

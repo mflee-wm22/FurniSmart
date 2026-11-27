@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 # Render's free 512 MB instance has less than that free even with the other models unloaded, so
 # there the OpenCV fill is used; with more memory (a paid instance) the model is used by itself.
 NEEDED_MB = 400
+MIN_AREA = 30             # erased areas smaller than this (pixels) are left to the soft blend
 MAX_SIDE = 1024
 
 
@@ -121,3 +122,89 @@ def opencv_fill(rgb: np.ndarray, hole: np.ndarray) -> np.ndarray:
     soft = cv2.GaussianBlur(out, (0, 0), sigmaX=1.0, sigmaY=6.0)
     out[hole] = soft[hole]
     return np.clip(out, 0, 255).astype(np.uint8)
+
+
+class RemoteInpainter:
+    """LaMa on the FurniSmart AI helper (a free Hugging Face Space with 16 GB, ai_space/), which
+    erases furniture far better than anything that fits in the 512 MB server.
+
+    Each erased area is sent on its own: a crop with room around it (at least 512 px, LaMa's own
+    size) and its mask; the helper returns the filled crop. If the helper does not answer (it sleeps
+    after 48 h without use and needs a minute or two to start) or fails, `fallback` is used, and the
+    helper is skipped for a while so one sleeping helper does not slow every photo view. `wake()`
+    pings it without waiting, e.g. when the app wakes this server."""
+
+    RETRY_AFTER_S = 120
+
+    def __init__(self, url: str, key: str, fallback: "Inpainter", timeout_s: float = 45.0):
+        self.url, self.key, self.fallback, self.timeout_s = url.rstrip("/"), key, fallback, timeout_s
+        self.last_method = ""
+        self._failed_at = 0.0
+        self._woken_at = 0.0
+
+    def wake(self) -> None:
+        import time
+
+        if time.monotonic() - self._woken_at < 600:
+            return
+        self._woken_at = time.monotonic()
+
+        def ping() -> None:
+            import httpx
+            try:
+                httpx.get(self.url + "/", timeout=120)
+            except Exception:  # noqa: BLE001 - only a wake-up call
+                pass
+
+        threading.Thread(target=ping, daemon=True).start()
+
+    def fill(self, rgb: np.ndarray, hole: np.ndarray) -> np.ndarray:
+        import time
+
+        if not hole.any():
+            return rgb
+        if time.monotonic() - self._failed_at > self.RETRY_AFTER_S:
+            try:
+                out = self._remote(rgb, hole)
+                self.last_method = "lama"
+                return out
+            except Exception:  # noqa: BLE001 - the photo view must never fail because of it
+                logger.warning("AI helper unavailable; using the local fill", exc_info=True)
+                self._failed_at = time.monotonic()
+                self.wake()
+        out = self.fallback.fill(rgb, hole)
+        self.last_method = self.fallback.last_method
+        return out
+
+    def _remote(self, rgb: np.ndarray, hole: np.ndarray) -> np.ndarray:
+        import io
+
+        import httpx
+
+        out = rgb.copy()
+        H, W = hole.shape
+        count, _, stats, _ = cv2.connectedComponentsWithStats(hole.astype(np.uint8), connectivity=8)
+        with httpx.Client(timeout=self.timeout_s) as client:
+            for k in range(1, count):
+                x, y, w, h, area = stats[k]
+                if area < MIN_AREA:
+                    continue
+                side = min(max(max(w, h) + 2 * round(0.5 * max(w, h)), 512), max(H, W))
+                cx, cy = x + w / 2, y + h / 2
+                x0 = int(min(max(cx - side / 2, 0), max(W - side, 0)))
+                y0 = int(min(max(cy - side / 2, 0), max(H - side, 0)))
+                x1, y1 = min(x0 + side, W), min(y0 + side, H)
+                crop, crop_hole = out[y0:y1, x0:x1], hole[y0:y1, x0:x1]
+                img_buf, mask_buf = io.BytesIO(), io.BytesIO()
+                Image.fromarray(np.ascontiguousarray(crop)).save(img_buf, format="PNG")
+                Image.fromarray(crop_hole.astype(np.uint8) * 255).save(mask_buf, format="PNG")
+                r = client.post(self.url + "/inpaint", headers={"X-Key": self.key},
+                                files={"image": ("crop.png", img_buf.getvalue(), "image/png"),
+                                       "mask": ("mask.png", mask_buf.getvalue(), "image/png")})
+                r.raise_for_status()
+                with Image.open(io.BytesIO(r.content)) as got:
+                    filled = np.asarray(got.convert("RGB"))
+                if filled.shape != crop.shape:
+                    raise ValueError("The helper answered with another size")
+                out[y0:y1, x0:x1] = np.where(crop_hole[..., None], filled, crop)
+        return out

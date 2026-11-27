@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     sam_encoder_path: str = "models/mobile_sam_encoder_512.onnx"
     sam_decoder_path: str = "models/mobile_sam_decoder_512.onnx"
     inpaint_model_path: str = "models/migan_pipeline_v2.onnx"
+    # The FurniSmart AI helper (Hugging Face Space, ai_space/): LaMa for erasing furniture.
+    # Empty = not used (the local fill instead).
+    staging_ai_url: str = ""
+    staging_ai_key: str = ""
     colour_clash_threshold: float = Field(default=50.0, ge=0, le=100)
     high_occupancy_threshold: float = Field(default=60.0, ge=10, le=100)
 
