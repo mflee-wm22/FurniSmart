@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, Response, UploadFile
 from app.core.security import CurrentUserDep
 from app.deps import AiSlotsDep, DbDep, DetectorDep, InpainterDep, SegmenterDep, SettingsDep
 from app.schemas import (
-    RecolourRequest, RecommendationRequest, RecommendationResponse, RoomAnalysisResponse,
+    RecolourRequest, RecommendationRequest, RecommendationResponse, RoomAnalysisResponse, RoomViewRequest,
     StagedPhotoRequest, StyleKey, StyleOverview, StyleRecommendation,
 )
 from app.services import room_service
@@ -102,9 +102,17 @@ async def staged_photo(analysis_id: UUID, body: StagedPhotoRequest, db: DbDep, a
         segmenter=segmenter, inpainter=inpainter, moves=body.moves,
     )
     counts = (f"kept={result.kept};moved={result.moved};drawn={result.drawn};"
-              f"removed={result.removed};hidden={result.hidden}")
+              f"removed={result.removed};hidden={result.hidden};blocked={result.blocked}")
     return Response(content=jpeg, media_type="image/jpeg",
                     headers={"Cache-Control": "private, max-age=300", "X-Staging": counts})
+
+
+@router.post("/{analysis_id}/room-view", response_class=Response,
+             responses={200: {"content": {"image/jpeg": {}}}})
+async def room_view(analysis_id: UUID, body: RoomViewRequest, db: DbDep) -> Response:
+    """The plan as a 3D room (front / left / right), in the photo's wall and floor colours."""
+    jpeg = await room_service.room_view(analysis_id=analysis_id, layout=body.layout, view=body.view, db=db)
+    return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=300"})
 
 
 @router.get("/{analysis_id}/styles", response_model=StyleOverview)

@@ -195,9 +195,10 @@ class LayoutItem {
 
 /// What the photo view of the plan did (from the server's X-Staging header).
 class StagingCounts {
-  const StagingCounts({this.kept = 0, this.moved = 0, this.drawn = 0, this.removed = 0, this.hidden = 0});
+  const StagingCounts(
+      {this.kept = 0, this.moved = 0, this.drawn = 0, this.removed = 0, this.hidden = 0, this.blocked = 0});
 
-  /// "kept=1;moved=0;drawn=3;removed=0;hidden=1"
+  /// "kept=1;moved=0;drawn=3;removed=0;hidden=1;blocked=0"
   factory StagingCounts.parse(String? header) {
     final values = <String, int>{};
     for (final part in (header ?? '').split(';')) {
@@ -210,10 +211,14 @@ class StagingCounts {
       drawn: values['drawn'] ?? 0,
       removed: values['removed'] ?? 0,
       hidden: values['hidden'] ?? 0,
+      blocked: values['blocked'] ?? 0,
     );
   }
 
   final int kept, moved, drawn, removed, hidden;
+
+  /// New pieces left out: a real piece in the photo stands where they would go.
+  final int blocked;
 }
 
 /// A door or window on a wall of the plan.

@@ -47,12 +47,16 @@ class LayoutEditor extends StatefulWidget {
     required this.onReset,
     this.colours = const [],
     this.onShowInPhoto,
+    this.onShow3D,
   });
 
   final LayoutPlan plan;
 
-  /// "See it in my photo" with the plan as it is now (unsaved changes included). Null = no button.
+  /// "New pieces in my photo" with the plan as it is now (unsaved changes included). Null = no button.
   final void Function(LayoutPlan plan)? onShowInPhoto;
+
+  /// "3D view" of the plan as it is now (unsaved changes included). Null = no button.
+  final void Function(LayoutPlan plan)? onShow3D;
 
   /// Colours recommended for this room (#RRGGBB, best first). New pieces are drawn in the first one
   /// and any piece can be given one of them, so the plan shows the colours the app suggests.
@@ -159,6 +163,15 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
   void _scheduleSave() {
     _timer?.cancel();
     _timer = Timer(_autosaveDelay, _saveNow);
+  }
+
+  /// Opens a view of the plan as it is now; unsaved changes are saved first (in the background).
+  void _show(void Function(LayoutPlan plan) open) {
+    if (_dirty) {
+      _timer?.cancel();
+      unawaited(_saveNow());
+    }
+    open(_plan);
   }
 
   Future<void> _saveNow() async {
@@ -599,21 +612,22 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
         ),
         const SizedBox(height: 4),
         Text(t.layoutCamera, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
-        if (widget.onShowInPhoto != null) ...[
+        if (widget.onShowInPhoto != null || widget.onShow3D != null) ...[
           const SizedBox(height: 12),
-          FilledButton.tonalIcon(
-            onPressed: _items.isEmpty
-                ? null
-                : () {
-                    if (_dirty) {
-                      _timer?.cancel();
-                      unawaited(_saveNow());
-                    }
-                    widget.onShowInPhoto!(_plan);
-                  },
-            icon: const Icon(Icons.view_in_ar),
-            label: Text(t.stagedButton),
-          ),
+          if (widget.onShow3D != null)
+            FilledButton.icon(
+              onPressed: _items.isEmpty ? null : () => _show(widget.onShow3D!),
+              icon: const Icon(Icons.view_in_ar),
+              label: Text(t.roomViewButton),
+            ),
+          if (widget.onShowInPhoto != null) ...[
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: _items.isEmpty ? null : () => _show(widget.onShowInPhoto!),
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              label: Text(t.stagedButton),
+            ),
+          ],
           const SizedBox(height: 4),
           Text(t.stagedButtonHint, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
         ],

@@ -48,16 +48,28 @@ PALETTES: dict[str, list[tuple[str, str]]] = {
 }
 
 # furniture role -> allowed palette roles
+# Every piece the app can detect or plan has its roles, so a style colours all of them (the app
+# only lists the types that are in the room). TV, mirror and fridge keep their own colours.
 FURNITURE_ROLES: dict[str, tuple[str, ...]] = {
     "sofa": ("base", "accent"),
     "armchair": ("accent",),
+    "ottoman": ("accent", "base"),
+    "chair": ("accent", "wood"),
+    "bed": ("base",),
     "coffee table": ("wood", "dark"),
+    "side table": ("wood", "dark"),
+    "dining table": ("wood", "dark"),
+    "desk": ("wood", "base"),
     "tv stand": ("wood", "base", "dark"),
+    "cabinet": ("wood", "base"),
+    "bookshelf": ("wood", "base"),
+    "wardrobe": ("base", "wood"),
+    "lamp": ("base", "accent"),
     "rug": ("base", "accent"),
     "curtain": ("base",),
     "decor": ("accent",),
 }
-LARGE_ITEMS = {"sofa", "rug", "curtain", "tv stand"}
+LARGE_ITEMS = {"sofa", "rug", "curtain", "tv stand", "bed", "wardrobe"}
 
 _PALETTE_COLOURS = {k: [(_c(h), role) for h, role in v] for k, v in PALETTES.items()}
 

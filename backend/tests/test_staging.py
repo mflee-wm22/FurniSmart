@@ -232,3 +232,19 @@ def test_a_thin_piece_that_moved_is_drawn_in_its_own_colour():
     out = np.asarray(result.image).astype(int)
     red = (out[..., 0] > 120) & (out[..., 1] < 70) & (out[..., 2] < 70)
     assert red[:, 300:].sum() > 50                                # a red model at its new place
+
+
+def test_only_new_pieces_leaves_out_a_new_piece_that_would_stand_in_a_real_one():
+    box = (100, 300, 300, 420)
+    photo = room_photo(box=box)
+    d = Detection("armchair", box[0], box[1], box[2] - box[0], box[3] - box[1], 0.9, source_id="a")
+    first = build_layout(RoomSize(4.0, 3.5, False), [d], 800, [], image_height=600).items[0]
+    # The user moved the armchair away and planned a side table where it stood in the photo.
+    moved = item("armchair", 2.8, first.y_m, first.width_m, first.depth_m, photo_id="a",
+                 photo_x_m=first.photo_x_m, photo_y_m=first.photo_y_m)
+    table = item("side table", first.photo_x_m + 0.1, first.photo_y_m + 0.1, 0.5, 0.5, "suggested")
+    free = item("side table", 3.3, 0.2, 0.5, 0.5, "suggested")
+    result = staging.stage(photo, plan_with([moved, table, free]), [d], floor_top=0.62, mask_of=no_mask,
+                           fill=lambda rgb, hole: pytest.fail("nothing should be erased"), moves=False)
+    assert result.blocked == 1
+    assert result.drawn + result.hidden == 1                    # the free one is still drawn (if in view)

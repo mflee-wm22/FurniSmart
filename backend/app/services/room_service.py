@@ -366,6 +366,26 @@ async def staged_photo(
         return await asyncio.to_thread(work)
 
 
+async def room_view(*, analysis_id: UUID, layout: LayoutPlan, view: str, db: SupabaseRest) -> bytes:
+    """JPEG of the plan as a 3D room (room_view.py), in the photo's wall and floor colours."""
+    from app.ai import room_view as rv
+    from app.services.editing_service import check_layout
+
+    check_layout(layout)
+    analysis = await repository.get_analysis(db, analysis_id)
+    wall, floor = mappers.surfaces_from_row(analysis)
+    plan = _saved_plan(layout.model_dump(mode="json"))
+
+    def work() -> bytes:
+        image = rv.render(plan, view, wall_hex=wall.hex_code if wall else None,
+                          floor_hex=floor.hex_code if floor else None)
+        buf = io.BytesIO()
+        image.save(buf, format="JPEG", quality=88)
+        return buf.getvalue()
+
+    return await asyncio.to_thread(work)
+
+
 async def style_overview(*, analysis_id: UUID, db: SupabaseRest) -> StyleOverview:
     row = await repository.get_analysis(db, analysis_id)
     colours = [mappers.colour_from_row(c) for c in row.get("dominant_colours") or []]

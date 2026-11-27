@@ -82,6 +82,10 @@ class FurniSmartRepository {
     return (bytes, StagingCounts.parse(header));
   }
 
+  /// The plan drawn as a 3D room (v1.23) from [view]: 'front', 'left' or 'right'.
+  Future<Uint8List> roomView(String analysisId, LayoutPlan plan, String view) =>
+      _api.postForBytes('/v1/rooms/$analysisId/room-view', {'layout': plan.toJson(), 'view': view});
+
   Future<StyleOverview> styleOverview(String analysisId) async =>
       StyleOverview.fromJson(await _api.getJson('/v1/rooms/$analysisId/styles'));
 

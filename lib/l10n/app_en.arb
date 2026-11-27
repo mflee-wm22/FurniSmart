@@ -1275,10 +1275,10 @@
       }
     }
   },
-  "stagedButton": "See it in my photo",
-  "stagedButtonHint": "Shows every piece of this plan in your room photo, in its colour.",
-  "stagedTitle": "Your plan in your photo",
-  "stagedBusy": "Putting the furniture into your photo…\nThis takes about 5 to 20 seconds.",
+  "stagedButton": "New pieces in my photo",
+  "stagedButtonHint": "3D view: your whole plan as a room, in your wall and floor colours. In my photo: your room photo with the plan's new pieces added.",
+  "stagedTitle": "New pieces in your photo",
+  "stagedBusy": "Putting the new furniture into your photo…\nThis takes about 5 to 20 seconds.",
   "stagedDrawn": "New: {count}",
   "stagedMoved": "Moved: {count}",
   "stagedRemoved": "Removed: {count}",
@@ -1286,7 +1286,23 @@
   "stagedNothing": "Nothing to change: the photo already matches the plan.",
   "stagedHiddenTitle": "Not in this photo",
   "stagedHidden": "{count, plural, =1{1 piece is} other{{count} pieces are}} where this photo cannot see (behind the camera or outside the picture), so not shown.",
-  "stagedNote": "A preview: new pieces are simple 3D models in their colours, and where they stand is estimated from the photo. Moved pieces are cut out of your photo and the empty place is filled in.",
+  "stagedNote": "A preview: new pieces are simple 3D models in their colours, and where they stand is estimated from the photo. Your own furniture stays as the photo shows it; to see what you moved or removed, open the 3D view.",
+  "roomViewButton": "3D view",
+  "roomViewTitle": "3D view of your plan",
+  "roomViewFront": "Front",
+  "roomViewLeft": "Left corner",
+  "roomViewRight": "Right corner",
+  "roomViewBusy": "Drawing your room…",
+  "roomViewNote": "Drawn from your 2D plan: every piece where you put it, in its colour, with your wall and floor colours. Front is the side your photo was taken from.",
+  "stagedBlockedTitle": "Some new pieces are not shown",
+  "stagedBlocked": "{count, plural, =1{1 new piece would stand} other{{count} new pieces would stand}} where your own furniture is in the photo (your plan moves that furniture away). The 3D view shows the whole plan.",
+  "@stagedBlocked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@stagedDrawn": {
     "placeholders": {
       "count": {
@@ -1322,10 +1338,6 @@
       }
     }
   },
-  "stagedModeAll": "Whole plan",
-  "stagedModeNew": "New pieces only",
-  "stagedModeAllHint": "Moved and removed furniture is cut out and the empty place filled in.",
-  "stagedModeNewHint": "Your furniture stays as in the photo; only the plan's new pieces are added.",
   "stylePhotoTitle": "Your room in {style} colours",
   "stylePhotoHint": "Your furniture is repainted in this style's colours by itself. Tap a piece to change it, or keep your own colours.",
   "stylePhotoAdjust": "Change colours",
@@ -1334,7 +1346,7 @@
   "stylePhotoOwn": "Showing your furniture in its own colours.",
   "stylePhotoSave": "Save these colours to my plan",
   "stylePhotoIsSaved": "Saved in my plan",
-  "stylePhotoSaveHint": "The 2D plan and \"See it in my photo\" then use these colours too, and they stay saved with the room.",
+  "stylePhotoSaveHint": "The 2D plan, the 3D view and the photo then use these colours too, and they stay saved with the room.",
   "stylePhotoNoPlan": "Get recommendations first (Layout tab) to save colours to a plan.",
   "stylePhotoSaved": "Colours saved to your plan.",
   "@stylePhotoTitle": {

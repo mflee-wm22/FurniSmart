@@ -826,6 +826,7 @@ class StagingResult:
     drawn: int = 0          # pieces drawn as 3D models
     removed: int = 0        # real pieces erased
     hidden: int = 0         # plan pieces the photo cannot show (behind the camera, outside it)
+    blocked: int = 0        # new pieces left out: a real piece stands where they would go (moves=False)
     camera: Camera | None = None
 
 
@@ -862,6 +863,10 @@ def stage(photo: Image.Image, plan: LayoutPlan, detections: list[Detection], *,
     camera = estimate_camera(plan.room_length_m, W, H, foot_row, vanishing, span)
     look = Look.of(original)
     matches, to_draw = match_plan(plan, furniture, W, H)
+    # Only new pieces added: the real ones stay where the photo has them, which is not always
+    # where the plan moved them to; a new piece planned in such a spot would stand inside one.
+    standing = ([m.origin for m in matches if m.action != "remove" and m.origin.furniture_type != "rug"]
+                if not moves else [])
     if not moves:
         for m in matches:
             m.action = "keep"
@@ -956,6 +961,9 @@ def stage(photo: Image.Image, plan: LayoutPlan, detections: list[Detection], *,
         if m.action == "remove":
             result.removed += 1
     for item in to_draw:
+        if any(_clashes(item, o) for o in standing):
+            result.blocked += 1
+            continue
         shift = place.shift(item)
         if shift is None:
             result.hidden += 1
@@ -1052,6 +1060,18 @@ def _cutout(pixels: np.ndarray, mask: np.ndarray, foot_px: tuple[float, float]
     alpha = img.getchannel("A").filter(ImageFilter.GaussianBlur(1))
     img.putalpha(alpha)
     return img, (foot_px[0] - x0, foot_px[1] - y0)
+
+
+def _clashes(a: LayoutItem, b: LayoutItem) -> bool:
+    """Two pieces on the plan would stand in each other (more than a little touch). Rugs never do."""
+    if "rug" in (a.furniture_type, b.furniture_type):
+        return False
+    w = min(a.x_m + a.width_m, b.x_m + b.width_m) - max(a.x_m, b.x_m)
+    d = min(a.y_m + a.depth_m, b.y_m + b.depth_m) - max(a.y_m, b.y_m)
+    if w <= 0 or d <= 0:
+        return False
+    smaller = min(a.width_m * a.depth_m, b.width_m * b.depth_m)
+    return w * d > 0.2 * smaller
 
 
 def _overlap(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:

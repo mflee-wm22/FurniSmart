@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../../../core/utils/colour_utils.dart';
+import '../../../data/models/recommendations.dart';
 import '../../../data/models/room_analysis.dart';
 import '../../../data/models/style.dart';
 import '../../../l10n/l10n.dart';
@@ -180,6 +181,17 @@ class _StyleCard extends StatelessWidget {
   }
 }
 
+/// The furniture types this room has (seen in the photo or on its plan): the style list shows
+/// only those, not every type the server gives colours for. Before there is anything (an empty
+/// room without a plan) the usual living-room pieces are shown.
+Set<String> roomFurnitureTypes(RoomAnalysis analysis, LayoutPlan? plan) {
+  final types = {
+    for (final f in analysis.detectedFurniture) f.className,
+    for (final i in plan?.items ?? const <LayoutItem>[]) i.furnitureType,
+  };
+  return types.isEmpty ? {'sofa', 'armchair', 'coffee table', 'tv stand', 'rug'} : types;
+}
+
 class _StyleDetail extends ConsumerWidget {
   const _StyleDetail({required this.analysis, required this.styleKey});
   final RoomAnalysis analysis;
@@ -189,6 +201,8 @@ class _StyleDetail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.l10n;
     final detail = ref.watch(_styleDetailProvider((analysis.id, styleKey)));
+    final plan = ref.watch(currentAnalysisProvider.select((c) => c?.recommendations?.layout));
+    final inRoom = roomFurnitureTypes(analysis, plan);
     final theme = Theme.of(context);
 
     return detail.when(
@@ -220,7 +234,7 @@ class _StyleDetail extends ConsumerWidget {
             const SizedBox(height: 16),
             Text(t.stylePicks, style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
-            for (final entry in byType.entries)
+            for (final entry in byType.entries.where((e) => inRoom.contains(e.key)))
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(t.furniture(entry.key)),

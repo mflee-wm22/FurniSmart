@@ -10,10 +10,13 @@ import '../../../data/models/recommendations.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/photo_viewer.dart';
+import 'room_view_screen.dart';
 
-/// "See it in my photo": the room photo with every piece of [plan] in it (v1.20). Pieces that
-/// stay keep their real pixels, moved ones are cut out and put at their new place, removed ones
-/// are erased, new ones are drawn as simple 3D models in their colours (server: staging.py).
+/// "New pieces in my photo": the room photo with the plan's new pieces drawn in, as simple 3D
+/// models in their colours (server: staging.py). The user's own furniture stays as the photo
+/// shows it; since v1.23 moved and removed pieces are shown by the 3D view (RoomViewScreen)
+/// instead, which is always clean. New pieces that would stand where a real piece still is in
+/// the photo are left out and counted (StagingCounts.blocked).
 class StagedPhotoScreen extends ConsumerStatefulWidget {
   const StagedPhotoScreen({super.key, required this.analysisId, required this.photoUrl, required this.plan});
 
@@ -42,10 +45,7 @@ class _StagedPhotoScreenState extends ConsumerState<StagedPhotoScreen> {
   /// Where the before/after divider is: 0 = all "after", 1 = all "before".
   double _split = 0;
 
-  /// True: the whole plan (moved and removed pieces too). False: only the new pieces are added.
-  bool _moves = true;
-
-  String get _key => '${widget.analysisId}|$_moves|${jsonEncode(widget.plan.toJson())}';
+  String get _key => '${widget.analysisId}|new|${jsonEncode(widget.plan.toJson())}';
 
   @override
   void initState() {
@@ -73,11 +73,9 @@ class _StagedPhotoScreenState extends ConsumerState<StagedPhotoScreen> {
       _error = null;
       _image = null;
     });
-    final moves = _moves;
     try {
       final result =
-          await ref.read(furniSmartRepositoryProvider).stagedPhoto(widget.analysisId, widget.plan, moves: moves);
-      if (moves != _moves) return;                  // the user switched while it was being made
+          await ref.read(furniSmartRepositoryProvider).stagedPhoto(widget.analysisId, widget.plan, moves: false);
       if (StagedPhotoScreen._cache.length > 6) StagedPhotoScreen._cache.remove(StagedPhotoScreen._cache.keys.first);
       StagedPhotoScreen._cache[_key] = result;
       if (mounted) {
@@ -96,28 +94,9 @@ class _StagedPhotoScreenState extends ConsumerState<StagedPhotoScreen> {
     final t = context.l10n;
     final theme = Theme.of(context);
     final image = _image, counts = _counts;
-    final mode = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SegmentedButton<bool>(
-          segments: [
-            ButtonSegment(value: true, label: Text(t.stagedModeAll), icon: const Icon(Icons.open_with)),
-            ButtonSegment(value: false, label: Text(t.stagedModeNew), icon: const Icon(Icons.add_box_outlined)),
-          ],
-          selected: {_moves},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) {
-            setState(() => _moves = s.first);
-            _load();
-          },
-        ),
-        const SizedBox(height: 4),
-        Text(_moves ? t.stagedModeAllHint : t.stagedModeNewHint, style: theme.textTheme.bodySmall),
-      ]),
-    );
     return Scaffold(
       appBar: AppBar(title: Text(t.stagedTitle)),
-      body: Column(children: [mode, Expanded(child: _body(t, theme, image, counts))]),
+      body: _body(t, theme, image, counts),
     );
   }
 
@@ -185,6 +164,10 @@ class _StagedPhotoScreenState extends ConsumerState<StagedPhotoScreen> {
                         const SizedBox(height: 8),
                         Text(t.stagedNothing),
                       ],
+                      if (counts.blocked > 0) ...[
+                        const SizedBox(height: 12),
+                        WarningBanner(title: t.stagedBlockedTitle, message: t.stagedBlocked(counts.blocked)),
+                      ],
                       if (counts.hidden > 0) ...[
                         const SizedBox(height: 12),
                         WarningBanner(title: t.stagedHiddenTitle, message: t.stagedHidden(counts.hidden)),
@@ -196,6 +179,12 @@ class _StagedPhotoScreenState extends ConsumerState<StagedPhotoScreen> {
                       const SizedBox(width: 8),
                       Expanded(child: Text(t.stagedNote, style: theme.textTheme.bodySmall)),
                     ]),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => RoomViewScreen.open(context, analysisId: widget.analysisId, plan: widget.plan),
+                      icon: const Icon(Icons.view_in_ar),
+                      label: Text(t.roomViewButton),
+                    ),
                   ],
                 );
   }

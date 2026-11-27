@@ -50,3 +50,12 @@ def test_surface_colours_ignore_furniture():
     wall, floor = extract_surface_colours(img, [(100, 40, 200, 240)])
     assert wall and wall.hex_code == "#C8D2E6"
     assert floor and floor.hex_code == "#785032"
+
+
+def test_every_piece_the_app_plans_gets_style_colours():
+    from app.ai.furniture_classes import FURNITURE
+    wall, floor = colour("#ECE8E1"), colour("#B08A65")
+    typed = {p.furniture_type for p in style_picks("muji", [wall, floor], wall, floor)}
+    planned = {k for k, v in FURNITURE.items() if v.placement not in ("none", "flat")}
+    missing = planned - typed - {"potted plant", "refrigerator"}
+    assert not missing

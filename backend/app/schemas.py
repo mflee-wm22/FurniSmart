@@ -107,6 +107,12 @@ class StagedPhotoRequest(BaseModel):
     moves: bool = True
 
 
+class RoomViewRequest(BaseModel):
+    """3D view of the plan as the app shows it now (it may not be saved yet)."""
+    layout: LayoutPlan
+    view: Literal["front", "left", "right"] = "front"
+
+
 # --- Room analysis (UD1) ----------------------------------------------------
 
 class LightingFixInfo(BaseModel):
