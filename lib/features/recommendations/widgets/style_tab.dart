@@ -87,7 +87,7 @@ class _StyleTabState extends ConsumerState<StyleTab> {
               ),
             ),
             const SizedBox(height: 16),
-            _StyleDetail(analysis: widget.analysis, styleKey: style),
+            _StyleDetail(analysis: widget.analysis, styleKey: style, onPickStyle: _choose),
           ],
         );
       },
@@ -193,9 +193,10 @@ Set<String> roomFurnitureTypes(RoomAnalysis analysis, LayoutPlan? plan) {
 }
 
 class _StyleDetail extends ConsumerWidget {
-  const _StyleDetail({required this.analysis, required this.styleKey});
+  const _StyleDetail({required this.analysis, required this.styleKey, this.onPickStyle});
   final RoomAnalysis analysis;
   final String styleKey;
+  final ValueChanged<String>? onPickStyle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -269,6 +270,7 @@ class _StyleDetail extends ConsumerWidget {
               styleName: name,
               palette: d.palette,
               picksByType: picksByType,
+              onPickStyle: onPickStyle,
             ),
           ],
         );

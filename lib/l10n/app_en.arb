@@ -1347,6 +1347,59 @@
   "stylePhotoSave": "Save these colours to my plan",
   "stylePhotoIsSaved": "Saved in my plan",
   "stylePhotoSaveHint": "The 2D plan, the 3D view and the photo then use these colours too, and they stay saved with the room.",
+  "styleSchemeSave": "Save as a colour set",
+  "styleSchemeIsSaved": "Saved as “{name}”",
+  "styleSchemesTitle": "My colour sets ({count}/3)",
+  "styleSchemesHint": "Tap a set to use it: the 2D plan, the 3D view and the photo then show its colours.",
+  "styleSchemeNameTitle": "Name this colour set",
+  "styleSchemeNameLabel": "Name",
+  "styleSchemeDefaultName": "{style} {number}",
+  "styleSchemeReplaceTitle": "You already have 3 colour sets",
+  "styleSchemeReplaceBody": "Choose the one to replace:",
+  "styleSchemeInUse": "in use",
+  "styleSchemeUsed": "Using “{name}”",
+  "styleSchemeRename": "Rename",
+  "styleSchemeMore": "More",
+  "styleSchemeDeleteTitle": "Delete “{name}”?",
+  "styleSchemeDeleteBody": "Only this saved set is deleted; your plan keeps the colours it has now.",
+  "@styleSchemeIsSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@styleSchemesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@styleSchemeDefaultName": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "@styleSchemeUsed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@styleSchemeDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "stylePhotoNoPlan": "Get recommendations first (Layout tab) to save colours to a plan.",
   "stylePhotoSaved": "Colours saved to your plan.",
   "@stylePhotoTitle": {

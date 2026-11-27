@@ -8,6 +8,7 @@ import 'package:furnismart/core/providers.dart';
 import 'package:furnismart/data/models/recommendations.dart';
 import 'package:furnismart/data/repositories/furnismart_repository.dart';
 import 'package:furnismart/features/analysis/current_analysis_controller.dart';
+import 'package:furnismart/features/recommendations/widgets/colour_schemes.dart';
 import 'package:furnismart/features/recommendations/widgets/style_photo_card.dart';
 import 'package:furnismart/l10n/l10n.dart';
 
@@ -44,6 +45,8 @@ class _Repo extends Fake implements FurniSmartRepository {
 }
 
 void main() {
+  setUp(ColourSchemeStore.clearMemory);
+
   testWidgets('a style repaints the photo by itself, can go back to the own colours, and is saved to the plan',
       (tester) async {
     tester.view.physicalSize = const Size(1080, 3000);
@@ -112,15 +115,40 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(repo.previews, hasLength(1), reason: 'the same picture again comes from memory');
 
-    // Save: the photo's sofa and the new coffee table get the style's colours.
-    await tester.ensureVisible(find.text('Save these colours to my plan'));
-    await tester.tap(find.text('Save these colours to my plan'));
+    // Save as a colour set (named by default "MUJI 1"): the photo's sofa and the new coffee table
+    // get the style's colours in the plan.
+    await tester.ensureVisible(find.text('Save as a colour set'));
+    await tester.tap(find.text('Save as a colour set'));
+    await tester.pumpAndSettle();
+    expect(find.text('Name this colour set'), findsOneWidget);
+    await tester.tap(find.text('Save'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     final stored = repo.saved.single;
     expect(stored.items.firstWhere((i) => i.furnitureType == 'sofa').colourHex, '#EDE3D1');
     expect(stored.items.firstWhere((i) => i.furnitureType == 'coffee table').colourHex, '#B58A5B');
     expect(stored.items.firstWhere((i) => i.furnitureType == 'sofa').photoId, 'f1');
-    expect(find.text('Saved in my plan'), findsOneWidget);
+    expect(find.text('Saved as “MUJI 1”'), findsOneWidget);
+    expect(find.text('My colour sets (1/3)'), findsOneWidget);
+
+    // A second set that keeps the photo's own colours; then back to the first one.
+    await tester.ensureVisible(find.text('Keep my colours'));
+    await tester.tap(find.text('Keep my colours'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Save as a colour set'));
+    await tester.tap(find.text('Save as a colour set'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'As it is');
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(repo.saved.last.items.firstWhere((i) => i.furnitureType == 'sofa').colourHex, isNull);
+    expect(find.text('My colour sets (2/3)'), findsOneWidget);
+    await tester.ensureVisible(find.text('MUJI 1'));
+    await tester.tap(find.text('MUJI 1'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(repo.saved.last.items.firstWhere((i) => i.furnitureType == 'sofa').colourHex, '#EDE3D1');
+    expect(find.text('Saved as “MUJI 1”'), findsOneWidget);
   });
 }
