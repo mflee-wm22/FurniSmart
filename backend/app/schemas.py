@@ -366,3 +366,4 @@ class HealthResponse(BaseModel):
     model_loaded: bool
     version: str
     free_memory_mb: int | None = None   # what the server may still use (Linux cgroup); None = unknown
+    ai_helper: bool = False             # erasing furniture goes to the AI helper (STAGING_AI_URL set)

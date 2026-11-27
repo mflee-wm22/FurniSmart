@@ -108,7 +108,8 @@ async def site_style() -> FileResponse:
 async def health() -> HealthResponse:
     """Used by Render's health check and by the app to wake a sleeping free instance."""
     free = free_memory_mb()
-    if isinstance(app.state.inpainter, RemoteInpainter):
+    helper = isinstance(app.state.inpainter, RemoteInpainter)
+    if helper:
         app.state.inpainter.wake()          # the app wakes this server: wake the AI helper too
-    return HealthResponse(status="ok", model_loaded=app.state.detector.is_loaded,
-                          version=__version__, free_memory_mb=None if free is None else round(free))
+    return HealthResponse(status="ok", model_loaded=app.state.detector.is_loaded, version=__version__,
+                          free_memory_mb=None if free is None else round(free), ai_helper=helper)

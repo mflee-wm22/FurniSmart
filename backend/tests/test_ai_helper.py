@@ -91,6 +91,50 @@ def test_a_helper_that_does_not_answer_falls_back_and_is_skipped_for_a_while(mon
     assert calls == ["/inpaint"] and local.calls == 2           # not asked again so soon
 
 
+def _filling_handler(calls):
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = request.content
+        start = body.index(b"\x89PNG")
+        end = body.index(b"IEND", start) + 8
+        with Image.open(io.BytesIO(body[start:end])) as img:
+            crop = np.asarray(img.convert("RGB")).copy()
+        calls.append(crop.shape)
+        crop[:] = (90, 60, 30)
+        return httpx.Response(200, content=_png(crop))
+    return handler
+
+
+def test_areas_close_together_share_one_call(monkeypatch):
+    calls = []
+    _use_transport(monkeypatch, _filling_handler(calls))
+    remote = inpainting.RemoteInpainter("https://helper.example", "k", fallback=FakeLocal())
+    rgb = np.full((960, 1280, 3), 200, np.uint8)
+    hole = np.zeros((960, 1280), bool)
+    hole[500:650, 300:450] = True                                # a chair
+    hole[520:640, 480:600] = True                                # the chair beside it
+    out = remote.fill(rgb, hole)
+    assert len(calls) == 1 and remote.last_method == "lama"
+    assert (out[hole] == (90, 60, 30)).all() and (out[~hole] == 200).all()
+
+
+def test_when_time_runs_out_the_rest_gets_the_local_fill(monkeypatch):
+    calls = []
+    _use_transport(monkeypatch, _filling_handler(calls))
+    local = FakeLocal()
+    remote = inpainting.RemoteInpainter("https://helper.example", "k", fallback=local, budget_s=0)
+    rgb = np.full((960, 1280, 3), 200, np.uint8)
+    hole = np.zeros((960, 1280), bool)
+    hole[100:300, 50:300] = True                                 # biggest: goes to the helper
+    hole[700:800, 1100:1200] = True                              # far away, no time left
+    hole[5:9, 1270:1274] = True                                        # a speck: left to the soft blend
+    out = remote.fill(rgb, hole)
+    assert len(calls) == 1 and local.calls == 1
+    assert remote.last_method == "lama+simple"
+    assert (out[150, 100] == (90, 60, 30)).all()
+    assert (out[750, 1150] == (1, 2, 3)).all()
+    assert (out[6, 1271] == 200).all()
+
+
 # --------------------------------------------------------------------------- the helper itself
 
 @pytest.fixture

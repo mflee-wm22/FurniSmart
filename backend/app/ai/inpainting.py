@@ -128,19 +128,25 @@ class RemoteInpainter:
     """LaMa on the FurniSmart AI helper (ai_helper/, a second free 512 MB Render service that runs
     only this model), which erases furniture far better than the local fill.
 
-    Each erased area is sent on its own: a crop with room around it (at least 512 px, LaMa's own
-    size) and its mask; the helper returns the filled crop. If the helper does not answer (it
-    sleeps after 15 minutes without use and needs about a minute to start) or fails, `fallback` is
-    used, and the helper is skipped for a while so one sleeping helper does not slow every photo view. `wake()`
+    The erased areas go in as few calls as possible: areas close together share one crop (with room
+    around it, at least 512 px), since the free helper needs ~13 s per call whatever the crop size.
+    The biggest areas go first; when the time budget would run out, the rest get the local fill, so
+    the photo view always answers in time. If the helper does not answer at all (it sleeps after
+    15 minutes without use and needs about a minute to start) or fails, `fallback` is used and the
+    helper is skipped for a while, so one sleeping helper does not slow every photo view. `wake()`
     pings it without waiting, e.g. when the app wakes this server."""
 
     RETRY_AFTER_S = 120
+    FIRST_GUESS_S = 15.0          # time per call until one has been measured
 
-    def __init__(self, url: str, key: str, fallback: "Inpainter", timeout_s: float = 45.0):
-        self.url, self.key, self.fallback, self.timeout_s = url.rstrip("/"), key, fallback, timeout_s
+    def __init__(self, url: str, key: str, fallback: "Inpainter", timeout_s: float = 45.0,
+                 budget_s: float = 35.0):
+        self.url, self.key, self.fallback = url.rstrip("/"), key, fallback
+        self.timeout_s, self.budget_s = timeout_s, budget_s
         self.last_method = ""
         self._failed_at = 0.0
         self._woken_at = 0.0
+        self._per_call_s = self.FIRST_GUESS_S
 
     def wake(self) -> None:
         import time
@@ -165,46 +171,98 @@ class RemoteInpainter:
             return rgb
         if time.monotonic() - self._failed_at > self.RETRY_AFTER_S:
             try:
-                out = self._remote(rgb, hole)
-                self.last_method = "lama"
-                return out
+                out, left = self._remote(rgb, hole)
             except Exception:  # noqa: BLE001 - the photo view must never fail because of it
                 logger.warning("AI helper unavailable; using the local fill", exc_info=True)
                 self._failed_at = time.monotonic()
                 self.wake()
+            else:
+                self.last_method = "lama"
+                if left.any():
+                    out = self.fallback.fill(out, left)
+                    self.last_method = "lama+" + self.fallback.last_method
+                return out
         out = self.fallback.fill(rgb, hole)
         self.last_method = self.fallback.last_method
         return out
 
-    def _remote(self, rgb: np.ndarray, hole: np.ndarray) -> np.ndarray:
+    @staticmethod
+    def crops(hole: np.ndarray) -> list[tuple[int, int, int, int]]:
+        """Square crops (x0, y0, x1, y1) that together cover every erased area, biggest first;
+        areas close together share one crop."""
+        H, W = hole.shape
+        count, _, stats, _ = cv2.connectedComponentsWithStats(hole.astype(np.uint8), connectivity=8)
+        boxes = [(int(x), int(y), int(x + w), int(y + h)) for x, y, w, h, area in stats[1:] if area >= MIN_AREA]
+
+        def side(b):
+            s = max(b[2] - b[0], b[3] - b[1])
+            return min(max(2 * s, 512), max(H, W))
+
+        merged = True
+        while merged and len(boxes) > 1:
+            merged = False
+            for i in range(len(boxes)):
+                for j in range(i + 1, len(boxes)):
+                    a, b = boxes[i], boxes[j]
+                    u = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+                    # One call instead of two when the shared crop is not much bigger.
+                    if side(u) <= max(1.3 * max(side(a), side(b)), 640):
+                        boxes[i] = u
+                        del boxes[j]
+                        merged = True
+                        break
+                if merged:
+                    break
+        out = []
+        for b in sorted(boxes, key=lambda b: -(b[2] - b[0]) * (b[3] - b[1])):
+            s = side(b)
+            cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            x0 = int(min(max(cx - s / 2, 0), max(W - s, 0)))
+            y0 = int(min(max(cy - s / 2, 0), max(H - s, 0)))
+            out.append((x0, y0, min(x0 + s, W), min(y0 + s, H)))
+        return out
+
+    def _remote(self, rgb: np.ndarray, hole: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Returns the photo with what the helper filled, and the areas still to fill."""
         import io
+        import time
 
         import httpx
 
-        out = rgb.copy()
-        H, W = hole.shape
-        count, _, stats, _ = cv2.connectedComponentsWithStats(hole.astype(np.uint8), connectivity=8)
+        out, left = rgb.copy(), hole.copy()
+        start, calls = time.monotonic(), 0
         with httpx.Client(timeout=self.timeout_s) as client:
-            for k in range(1, count):
-                x, y, w, h, area = stats[k]
-                if area < MIN_AREA:
-                    continue
-                side = min(max(max(w, h) + 2 * round(0.5 * max(w, h)), 512), max(H, W))
-                cx, cy = x + w / 2, y + h / 2
-                x0 = int(min(max(cx - side / 2, 0), max(W - side, 0)))
-                y0 = int(min(max(cy - side / 2, 0), max(H - side, 0)))
-                x1, y1 = min(x0 + side, W), min(y0 + side, H)
-                crop, crop_hole = out[y0:y1, x0:x1], hole[y0:y1, x0:x1]
+            for x0, y0, x1, y1 in self.crops(hole):
+                crop_hole = left[y0:y1, x0:x1]
+                if not crop_hole.any():
+                    continue                          # already filled by an earlier crop
+                spent = time.monotonic() - start
+                if calls and spent + self._per_call_s > self.budget_s:
+                    break                             # out of time: the rest gets the local fill
+                crop = out[y0:y1, x0:x1]
                 img_buf, mask_buf = io.BytesIO(), io.BytesIO()
                 Image.fromarray(np.ascontiguousarray(crop)).save(img_buf, format="PNG")
                 Image.fromarray(crop_hole.astype(np.uint8) * 255).save(mask_buf, format="PNG")
-                r = client.post(self.url + "/inpaint", headers={"X-Key": self.key},
-                                files={"image": ("crop.png", img_buf.getvalue(), "image/png"),
-                                       "mask": ("mask.png", mask_buf.getvalue(), "image/png")})
-                r.raise_for_status()
-                with Image.open(io.BytesIO(r.content)) as got:
-                    filled = np.asarray(got.convert("RGB"))
-                if filled.shape != crop.shape:
-                    raise ValueError("The helper answered with another size")
+                t = time.monotonic()
+                try:
+                    r = client.post(self.url + "/inpaint", headers={"X-Key": self.key},
+                                    files={"image": ("crop.png", img_buf.getvalue(), "image/png"),
+                                           "mask": ("mask.png", mask_buf.getvalue(), "image/png")})
+                    r.raise_for_status()
+                    with Image.open(io.BytesIO(r.content)) as got:
+                        filled = np.asarray(got.convert("RGB"))
+                    if filled.shape != crop.shape:
+                        raise ValueError("The helper answered with another size")
+                except Exception:
+                    if not calls:
+                        raise                         # nothing done: the caller falls back
+                    logger.warning("AI helper failed part way; the rest gets the local fill", exc_info=True)
+                    break
+                self._per_call_s = time.monotonic() - t
+                calls += 1
                 out[y0:y1, x0:x1] = np.where(crop_hole[..., None], filled, crop)
-        return out
+                left[y0:y1, x0:x1] = False
+        if left.any():                                # specks are left to the soft blend, as before
+            count, labels, stats, _ = cv2.connectedComponentsWithStats(left.astype(np.uint8), connectivity=8)
+            left = np.isin(labels, [k for k in range(1, count) if stats[k, cv2.CC_STAT_AREA] >= MIN_AREA])
+        return out, left
