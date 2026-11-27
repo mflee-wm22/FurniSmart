@@ -42,10 +42,16 @@ class _Repo extends Fake implements FurniSmartRepository {
 
   @override
   Future<void> saveStyle(String analysisId, String? style) async {}
+
+  /// What the server keeps for the room (v1.25).
+  ColourSets stored = const ColourSets();
+
+  @override
+  Future<ColourSets> saveColourSets(String analysisId, ColourSets sets) async => stored = sets;
 }
 
 void main() {
-  setUp(ColourSchemeStore.clearMemory);
+  setUp(LegacyColourSets.clearMemory);
 
   testWidgets('a style repaints the photo by itself, can go back to the own colours, and is saved to the plan',
       (tester) async {
@@ -150,5 +156,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(repo.saved.last.items.firstWhere((i) => i.furnitureType == 'sofa').colourHex, '#EDE3D1');
     expect(find.text('Saved as “MUJI 1”'), findsOneWidget);
+    // Kept on the server, so another phone sees them too.
+    expect(repo.stored.sets.map((s) => s.name), ['MUJI 1', 'As it is']);
+    expect(repo.stored.activeSet?.name, 'MUJI 1');
   });
 }

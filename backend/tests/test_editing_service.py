@@ -223,3 +223,44 @@ def test_a_saved_plan_with_an_unknown_piece_is_refused():
                                                 "width_m": 1, "depth_m": 1, "status": "existing"}]})
     with pytest.raises(AppError):
         check_layout(bad)
+
+
+def test_colour_sets_are_stored_and_a_missing_active_set_is_cleared(monkeypatch):
+    """v1.25: up to three named colour sets per room, kept on the server."""
+    from app.schemas import ColourSet, ColourSets
+
+    stored = {}
+
+    async def save_colour_sets(db, analysis_id, sets):
+        stored["sets"] = sets
+        return True
+
+    monkeypatch.setattr(editing_service.repository, "save_colour_sets", save_colour_sets)
+    sets = ColourSets(sets=[ColourSet(id="1", name="MUJI 1", style="muji", colours={"f1": "#EDE3D1"},
+                                      style_colours={"bookshelf": "#A88B64"})], active="gone")
+    out = asyncio.run(editing_service.save_colour_sets(analysis_id=uuid4(), sets=sets, db=None))
+    assert out.active is None                                    # the set in use no longer exists
+    assert stored["sets"]["sets"][0]["colours"] == {"f1": "#EDE3D1"}
+    assert stored["sets"]["active"] is None
+
+
+def test_colour_sets_are_checked():
+    from pydantic import ValidationError
+
+    from app.schemas import ColourSet, ColourSets
+
+    with pytest.raises(ValidationError):
+        ColourSets(sets=[ColourSet(id=str(k), name="x", style="muji") for k in range(4)])
+    with pytest.raises(ValidationError):
+        ColourSet(id="1", name="x", style="muji", colours={"f1": "red"})
+    with pytest.raises(ValidationError):
+        ColourSet(id="1", name="x", style="baroque")
+
+
+def test_a_room_comes_back_with_its_colour_sets_and_bad_data_is_ignored():
+    from app.services import mappers
+
+    good = mappers._colour_sets({"sets": [{"id": "1", "name": "A", "style": "nordic", "colours": {}}], "active": "1"})
+    assert good.active == "1" and good.sets[0].name == "A"
+    assert mappers._colour_sets(None).sets == []
+    assert mappers._colour_sets({"sets": "oops"}).sets == []

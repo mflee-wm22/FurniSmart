@@ -7,6 +7,7 @@ import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
 import '../../core/settings/app_settings.dart';
 import '../../data/furniture_types.dart';
+import '../../data/models/colour_sets.dart';
 import '../../data/models/compatibility_result.dart';
 import '../../data/models/history.dart';
 import '../../data/models/recommendations.dart';
@@ -167,6 +168,17 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
   Future<void> useSavedPlan(int index) async {
     final saved = state?.analysis.savedPlans[index];
     if (saved != null) await saveLayout(saved.plan);
+  }
+
+  /// Stores the room's colour sets on the server (so every phone has them), then here.
+  Future<void> saveColourSets(ColourSets sets) async {
+    final current = state;
+    if (current == null) return;
+    final stored = await _repo.saveColourSets(current.analysis.id, sets);
+    final now = state;
+    if (now != null && now.analysis.id == current.analysis.id) {
+      state = now.copyWith(analysis: now.analysis.withColourSets(stored));
+    }
   }
 
   Future<void> _setSavedPlans(List<SavedPlan> plans) async {

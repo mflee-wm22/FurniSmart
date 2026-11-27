@@ -10,7 +10,7 @@ const _plan = LayoutPlan(roomLengthM: 4, roomWidthM: 3.5, items: [
 ]);
 
 void main() {
-  setUp(ColourSchemeStore.clearMemory);
+  setUp(LegacyColourSets.clearMemory);
 
   test('a colour set paints the photo pieces, old-plan pieces by type and new pieces in the style', () {
     const s = ColourScheme(id: '1', name: 'A', style: 'muji', colours: {'f1': '#EDE3D1'},
@@ -22,15 +22,28 @@ void main() {
     expect(own.applyTo(_plan, {'f1'}).items.first.colourHex, isNull);
   });
 
-  test('a room keeps at most three sets, and they survive being read back', () async {
-    final store = ColourSchemeStore(null);
-    final sets = [for (var k = 0; k < 4; k++) ColourScheme(id: '$k', name: 'S$k', style: 'nordic', colours: {'f1': '#FFFFFF'})];
-    await store.save('room', sets);
-    final back = store.load('room');
-    expect(back.map((s) => s.name), ['S0', 'S1', 'S2']);
-    expect(back.first.colours, {'f1': '#FFFFFF'});
-    await store.setActive('room', '1');
-    expect(store.activeId('room'), '1');
-    expect(store.load('other'), isEmpty);
+  test('the sets travel to and from the server as JSON, at most three', () {
+    final sets = ColourSets(
+      sets: [for (var k = 0; k < 4; k++) ColourScheme(id: '$k', name: 'S$k', style: 'nordic', colours: {'f1': '#FFFFFF'})],
+      active: '1',
+    );
+    final json = sets.toJson();
+    expect((json['sets'] as List).length, 3);
+    final back = ColourSets.fromJson(json);
+    expect(back.sets.map((s) => s.name), ['S0', 'S1', 'S2']);
+    expect(back.activeSet?.name, 'S1');
+    expect(ColourSets.fromJson(null).sets, isEmpty);
+    expect(ColourSets.fromJson({'sets': 'broken'}).sets, isEmpty);   // bad data never breaks a room
+  });
+
+  test('sets an older version kept on the phone can be read once and forgotten', () async {
+    LegacyColourSets.putForTest('room', [const ColourScheme(id: 'x', name: 'Old', style: 'muji', colours: {})],
+        active: 'x');
+    final legacy = LegacyColourSets(null);
+    final old = legacy.load('room');
+    expect(old.sets.single.name, 'Old');
+    expect(old.active, 'x');
+    await legacy.forget('room');
+    expect(legacy.load('room').sets, isEmpty);
   });
 }

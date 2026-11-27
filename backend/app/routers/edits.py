@@ -6,7 +6,7 @@ from fastapi import APIRouter, Response
 
 from app.deps import DbDep, SettingsDep
 from app.schemas import (
-    DetectedFurniture, FurnitureAddRequest, FurnitureRelabelRequest, LayoutSaveRequest, LayoutSaveResponse,
+    ColourSets, DetectedFurniture, FurnitureAddRequest, FurnitureRelabelRequest, LayoutSaveRequest, LayoutSaveResponse,
     RoomTypeRequest, SavedPlansRequest, StyleChoiceRequest,
 )
 from app.services import editing_service
@@ -25,6 +25,12 @@ async def save_layout(analysis_id: UUID, body: LayoutSaveRequest, db: DbDep,
 async def save_saved_plans(analysis_id: UUID, body: SavedPlansRequest, db: DbDep) -> SavedPlansRequest:
     """Replace the room's saved 2D plans (at most 3), used to compare arrangements."""
     return SavedPlansRequest(plans=await editing_service.save_saved_plans(analysis_id=analysis_id, plans=body.plans, db=db))
+
+
+@router.put("/{analysis_id}/colour-sets", response_model=ColourSets)
+async def save_colour_sets(analysis_id: UUID, body: ColourSets, db: DbDep) -> ColourSets:
+    """Replace the room's named colour sets (at most 3) and which one is in use."""
+    return await editing_service.save_colour_sets(analysis_id=analysis_id, sets=body, db=db)
 
 
 @router.put("/{analysis_id}/style", status_code=204)

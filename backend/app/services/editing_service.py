@@ -14,7 +14,7 @@ from app.core.errors import AppError, ErrorCode
 from app.db import repository
 from app.db.supabase_rest import SupabaseRest
 from app.schemas import (
-    DetectedFurniture, FurnitureAddRequest, LayoutPlan, LayoutSaveResponse, SavedPlan, SpaceSummary,
+    ColourSets, DetectedFurniture, FurnitureAddRequest, LayoutPlan, LayoutSaveResponse, SavedPlan, SpaceSummary,
 )
 from app.services import mappers
 
@@ -63,6 +63,15 @@ async def save_saved_plans(*, analysis_id: UUID, plans: list[SavedPlan], db: Sup
     if not await repository.save_saved_plans(db, analysis_id, [p.model_dump(mode="json") for p in plans]):
         raise AppError(ErrorCode.NOT_FOUND, 404)
     return plans
+
+
+async def save_colour_sets(*, analysis_id: UUID, sets: ColourSets, db: SupabaseRest) -> ColourSets:
+    """Replace the room's colour sets (at most 3) and the one in use."""
+    if sets.active is not None and all(s.id != sets.active for s in sets.sets):
+        sets = sets.model_copy(update={"active": None})
+    if not await repository.save_colour_sets(db, analysis_id, sets.model_dump(mode="json")):
+        raise AppError(ErrorCode.NOT_FOUND, 404)
+    return sets
 
 
 def check_layout(layout: LayoutPlan) -> None:

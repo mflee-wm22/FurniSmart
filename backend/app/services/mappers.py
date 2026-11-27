@@ -7,7 +7,7 @@ from app.ai.furniture_classes import CLASS_NAMES, FURNITURE, RECOLORABLE
 from app.ai.furniture_detection import Detection
 from app.ai.room_type import infer_room_type
 from app.schemas import (
-    ArrangementSuggestion, ColourRecommendation, CompatibilityResponse, DetectedFurniture,
+    ArrangementSuggestion, ColourRecommendation, ColourSets, CompatibilityResponse, DetectedFurniture,
     DominantColour, LayoutPlan, Message, ProductColourScore, RecommendationResponse, RoomEffect,
     RoomAnalysisResponse, RoomPhotoResponse, SavedPlan, SizeSuggestion, SpaceSummary,
 )
@@ -138,6 +138,7 @@ def analysis_schema(row: dict[str, Any], image_url: str, photo_urls: dict[str, s
         extra_photos=[room_photo_schema(p, (photo_urls or {}).get(p["image_path"], ""))
                       for p in sorted(row.get("room_photos") or [], key=lambda p: p["wall"])],
         saved_plans=[SavedPlan.model_validate(p) for p in row.get("saved_plans") or []],
+        colour_sets=_colour_sets(row.get("colour_sets")),
     )
 
 
@@ -208,3 +209,11 @@ def compatibility_schema(row: dict[str, Any], image_url: str) -> CompatibilityRe
         has_colour_clash=row["has_colour_clash"],
         created_at=row["created_at"],
     )
+
+
+def _colour_sets(raw: Any) -> ColourSets:
+    """The stored colour sets; anything unreadable counts as none (never breaks loading a room)."""
+    try:
+        return ColourSets.model_validate(raw or {})
+    except ValueError:
+        return ColourSets()

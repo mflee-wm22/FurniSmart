@@ -6,7 +6,7 @@ so the app can show it in the user's language.
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -154,6 +154,7 @@ class RoomAnalysisResponse(BaseModel):
     lighting_fix: LightingFixInfo | None = None
     extra_photos: list[RoomPhotoResponse] = []
     saved_plans: list["SavedPlan"] = []
+    colour_sets: "ColourSets" = Field(default_factory=lambda: ColourSets())
     # Only in the answer to adding a wall photo: "different_room" when its wall colour is far
     # from the main photo's, so the app can ask whether it is really the same room.
     photo_warning: str | None = None
@@ -240,6 +241,25 @@ class SavedPlan(BaseModel):
 
 class SavedPlansRequest(BaseModel):
     plans: list[SavedPlan] = Field(max_length=3)
+
+
+Hex = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
+
+
+class ColourSet(BaseModel):
+    """A named set of furniture colours for one room (v1.25), made in one style."""
+    id: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=30)
+    style: StyleKey
+    colours: dict[str, Hex] = Field(default={}, max_length=60)        # detected furniture id -> colour
+    by_type: dict[str, Hex] = Field(default={}, max_length=30)        # furniture type -> colour (old plans)
+    style_colours: dict[str, Hex] = Field(default={}, max_length=30)  # furniture type -> style's colour
+
+
+class ColourSets(BaseModel):
+    """The room's colour sets (at most 3) and which one is in use."""
+    sets: list[ColourSet] = Field(default=[], max_length=3)
+    active: str | None = Field(default=None, max_length=40)
 
 
 class LayoutSaveResponse(BaseModel):

@@ -60,10 +60,6 @@ class _StylePhotoCardState extends ConsumerState<StylePhotoCard> {
   double _split = 0;
   final _cache = <String, Uint8List>{};
 
-  late final ColourSchemeStore _store = ColourSchemeStore(_prefs());
-  late List<ColourScheme> _schemes = _store.load(widget.analysis.id);
-  late String? _activeId = _store.activeId(widget.analysis.id);
-
   SharedPreferences? _prefs() {
     try {
       return ref.read(sharedPreferencesProvider);
@@ -72,7 +68,30 @@ class _StylePhotoCardState extends ConsumerState<StylePhotoCard> {
     }
   }
 
-  ColourScheme? get _active => _schemes.where((s) => s.id == _activeId).firstOrNull;
+  /// The room's colour sets, kept with the room on the server (v1.25).
+  ColourSets get _sets => ref.read(currentAnalysisProvider)?.analysis.colourSets ?? widget.analysis.colourSets;
+  List<ColourScheme> get _schemes => _sets.sets;
+  String? get _activeId => _sets.active;
+  ColourScheme? get _active => _sets.activeSet;
+
+  Future<void> _store(ColourSets sets) => ref.read(currentAnalysisProvider.notifier).saveColourSets(sets);
+
+  /// Sets an older version kept only on this phone go to the server once (if the room has none).
+  Future<void> _moveOldSets() async {
+    final legacy = LegacyColourSets(_prefs());
+    final old = legacy.load(widget.analysis.id);
+    if (old.sets.isEmpty) return;
+    try {
+      if (_schemes.isEmpty) await _store(old);
+      await legacy.forget(widget.analysis.id);
+      if (mounted) {
+        setState(() => _chosen = _startingColours());
+        _render();
+      }
+    } on ApiException {
+      // Tried again the next time the card opens.
+    }
+  }
 
   /// The colours of [s] for the pieces of this photo.
   Map<String, String> _coloursOf(ColourScheme s) {
@@ -88,7 +107,10 @@ class _StylePhotoCardState extends ConsumerState<StylePhotoCard> {
   void initState() {
     super.initState();
     _chosen = _startingColours();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _render());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _render();
+      _moveOldSets();
+    });
   }
 
   @override
@@ -220,7 +242,7 @@ class _StylePhotoCardState extends ConsumerState<StylePhotoCard> {
     final t = context.l10n;
     var schemes = List.of(_schemes);
     String? replace;
-    if (schemes.length >= ColourSchemeStore.max) {
+    if (schemes.length >= ColourSets.max) {
       replace = await showReplaceSchemeDialog(context, schemes);
       if (replace == null || !mounted) return;
     }
@@ -244,9 +266,13 @@ class _StylePhotoCardState extends ConsumerState<StylePhotoCard> {
       },
     );
     schemes = [for (final s in schemes) if (s.id != replace) s, scheme];
-    await _store.save(widget.analysis.id, schemes);
+    try {
+      await _store(ColourSets(sets: schemes, active: _activeId == replace ? null : _activeId));
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, t.apiError(e), error: true);
+      return;
+    }
     if (!mounted) return;
-    setState(() => _schemes = schemes);
     await _use(scheme, announce: false);
     if (mounted) showSnack(context, t.stylePhotoSaved);
   }
@@ -256,9 +282,13 @@ class _StylePhotoCardState extends ConsumerState<StylePhotoCard> {
   Future<void> _use(ColourScheme scheme, {bool announce = true}) async {
     final t = context.l10n;
     final plan = _plan;
-    await _store.setActive(widget.analysis.id, scheme.id);
+    try {
+      await _store(ColourSets(sets: _schemes, active: scheme.id));
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, t.apiError(e), error: true);
+      return;
+    }
     if (!mounted) return;
-    setState(() => _activeId = scheme.id);
     if (scheme.style != widget.styleKey) {
       widget.onPickStyle?.call(scheme.style);       // the card for that style then shows the set
     } else if (!_same(_coloursOf(scheme), _chosen)) {
@@ -292,8 +322,11 @@ class _StylePhotoCardState extends ConsumerState<StylePhotoCard> {
     final name = await showSchemeNameDialog(context, initial: scheme.name);
     if (name == null || name == scheme.name) return;
     final schemes = [for (final s in _schemes) s.id == scheme.id ? s.renamed(name) : s];
-    await _store.save(widget.analysis.id, schemes);
-    if (mounted) setState(() => _schemes = schemes);
+    try {
+      await _store(ColourSets(sets: schemes, active: _activeId));
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, context.l10n.apiError(e), error: true);
+    }
   }
 
   Future<void> _delete(ColourScheme scheme) async {
@@ -302,13 +335,11 @@ class _StylePhotoCardState extends ConsumerState<StylePhotoCard> {
         title: t.styleSchemeDeleteTitle(scheme.name), message: t.styleSchemeDeleteBody);
     if (!ok) return;
     final schemes = [for (final s in _schemes) if (s.id != scheme.id) s];
-    await _store.save(widget.analysis.id, schemes);
-    if (_activeId == scheme.id) await _store.setActive(widget.analysis.id, null);
-    if (!mounted) return;
-    setState(() {
-      _schemes = schemes;
-      if (_activeId == scheme.id) _activeId = null;
-    });
+    try {
+      await _store(ColourSets(sets: schemes, active: _activeId == scheme.id ? null : _activeId));
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, t.apiError(e), error: true);
+    }
   }
 
   @override
@@ -318,6 +349,7 @@ class _StylePhotoCardState extends ConsumerState<StylePhotoCard> {
     if (_items.isEmpty) return const SizedBox.shrink();
     // Rebuild when the plan changes (saved here or in the 2D editor).
     final hasPlan = ref.watch(currentAnalysisProvider.select((c) => c?.recommendations?.layout != null));
+    ref.watch(currentAnalysisProvider.select((c) => c?.analysis.colourSets));
     final image = _image;
     final aspect = widget.analysis.imageWidth / widget.analysis.imageHeight;
     final matching = _matching;

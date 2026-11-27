@@ -3,6 +3,7 @@
 library;
 
 import '../furniture_types.dart';
+import 'colour_sets.dart';
 import 'recommendations.dart';
 
 double _d(Object? v) => (v as num).toDouble();
@@ -192,6 +193,7 @@ class RoomAnalysis {
     this.lightingFix,
     this.extraPhotos = const [],
     this.savedPlans = const [],
+    this.colourSets = const ColourSets(),
     this.photoWarning,
   });
 
@@ -223,6 +225,7 @@ class RoomAnalysis {
         savedPlans: [
           for (final p in j['saved_plans'] as List? ?? const []) SavedPlan.fromJson(p as Map<String, dynamic>),
         ],
+        colourSets: ColourSets.fromJson(j['colour_sets']),
         photoWarning: j['photo_warning'] as String?,
       );
 
@@ -231,6 +234,9 @@ class RoomAnalysis {
 
   /// 2D plans the user kept to compare (at most 3).
   final List<SavedPlan> savedPlans;
+
+  /// Named furniture colour sets of this room (at most 3) and the one in use (v1.25).
+  final ColourSets colourSets;
 
   /// Optional photos of the other walls (left, right, bottom); empty for a one-photo room.
   final List<RoomPhoto> extraPhotos;
@@ -285,6 +291,8 @@ class RoomAnalysis {
 
   RoomAnalysis withSavedPlans(List<SavedPlan> plans) => _copy(selectedStyle: selectedStyle, savedPlans: plans);
 
+  RoomAnalysis withColourSets(ColourSets sets) => _copy(selectedStyle: selectedStyle, colourSets: sets);
+
   /// Separate from copyWith because `null` is a valid value ("no style").
   RoomAnalysis withStyle(String? style) => _copy(selectedStyle: style);
 
@@ -301,6 +309,7 @@ class RoomAnalysis {
     bool? roomTypeChosen,
     List<RoomPhoto>? extraPhotos,
     List<SavedPlan>? savedPlans,
+    ColourSets? colourSets,
   }) {
     final furniture = detectedFurniture ?? this.detectedFurniture;
     return RoomAnalysis(
@@ -323,6 +332,7 @@ class RoomAnalysis {
       recommendationsStale: recommendationsStale ?? this.recommendationsStale,
       extraPhotos: extraPhotos ?? this.extraPhotos,
       savedPlans: savedPlans ?? this.savedPlans,
+      colourSets: colourSets ?? this.colourSets,
     );
   }
 }

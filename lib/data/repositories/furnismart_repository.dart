@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../core/network/api_client.dart';
+import '../models/colour_sets.dart';
 import '../models/compatibility_result.dart';
 import '../models/history.dart';
 import '../models/profile.dart';
@@ -85,6 +86,10 @@ class FurniSmartRepository {
   /// The plan drawn as a 3D room (v1.23) from [view]: 'front', 'left' or 'right'.
   Future<Uint8List> roomView(String analysisId, LayoutPlan plan, String view) =>
       _api.postForBytes('/v1/rooms/$analysisId/room-view', {'layout': plan.toJson(), 'view': view});
+
+  /// Replaces the room's colour sets (at most 3) and which one is in use; returns what was stored.
+  Future<ColourSets> saveColourSets(String analysisId, ColourSets sets) async =>
+      ColourSets.fromJson(await _api.putJson('/v1/rooms/$analysisId/colour-sets', sets.toJson()));
 
   Future<StyleOverview> styleOverview(String analysisId) async =>
       StyleOverview.fromJson(await _api.getJson('/v1/rooms/$analysisId/styles'));
