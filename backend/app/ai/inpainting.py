@@ -144,14 +144,14 @@ class RemoteInpainter:
         self.url, self.key, self.fallback = url.rstrip("/"), key, fallback
         self.timeout_s, self.budget_s = timeout_s, budget_s
         self.last_method = ""
-        self._failed_at = 0.0
-        self._woken_at = 0.0
+        self._failed_at: float | None = None    # None = never failed (monotonic() may start near 0)
+        self._woken_at: float | None = None
         self._per_call_s = self.FIRST_GUESS_S
 
     def wake(self) -> None:
         import time
 
-        if time.monotonic() - self._woken_at < 600:
+        if self._woken_at is not None and time.monotonic() - self._woken_at < 600:
             return
         self._woken_at = time.monotonic()
 
@@ -169,7 +169,7 @@ class RemoteInpainter:
 
         if not hole.any():
             return rgb
-        if time.monotonic() - self._failed_at > self.RETRY_AFTER_S:
+        if self._failed_at is None or time.monotonic() - self._failed_at > self.RETRY_AFTER_S:
             try:
                 out, left = self._remote(rgb, hole)
             except Exception:  # noqa: BLE001 - the photo view must never fail because of it

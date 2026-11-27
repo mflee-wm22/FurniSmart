@@ -3,6 +3,7 @@
 import importlib.util
 import io
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -38,6 +39,17 @@ class FakeLocal:
 def _use_transport(monkeypatch, handler):
     real = httpx.Client
     monkeypatch.setattr(httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+
+
+def test_a_fresh_machine_uses_the_helper_at_once(monkeypatch):
+    """monotonic() starts near 0 on a just-booted machine: that is not 'failed a moment ago'."""
+    calls = []
+    _use_transport(monkeypatch, _filling_handler(calls))
+    monkeypatch.setattr(time, "monotonic", lambda: 5.0)
+    remote = inpainting.RemoteInpainter("https://helper.example", "k", fallback=FakeLocal())
+    rgb, hole = _room()
+    remote.fill(rgb, hole)
+    assert len(calls) == 1 and remote.last_method == "lama"
 
 
 def _room():
