@@ -1,4 +1,4 @@
-"""The AI helper (ai_space/app.py, a Hugging Face Space) and the server's client for it."""
+"""The AI helper (ai_helper/app.py, a second Render service) and the server's client for it."""
 
 import importlib.util
 import io
@@ -96,10 +96,10 @@ def test_a_helper_that_does_not_answer_falls_back_and_is_skipped_for_a_while(mon
 @pytest.fixture
 def helper(monkeypatch):
     monkeypatch.setenv("FURNISMART_KEY", "secret")
-    path = Path(__file__).resolve().parents[2] / "ai_space" / "app.py"
-    spec = importlib.util.spec_from_file_location("ai_space_app", path)
+    path = Path(__file__).resolve().parents[2] / "ai_helper" / "app.py"
+    spec = importlib.util.spec_from_file_location("ai_helper_app", path)
     module = importlib.util.module_from_spec(spec)
-    sys.modules["ai_space_app"] = module
+    sys.modules["ai_helper_app"] = module
     spec.loader.exec_module(module)
 
     class FakeLama:

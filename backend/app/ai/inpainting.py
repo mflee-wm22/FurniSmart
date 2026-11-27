@@ -125,13 +125,13 @@ def opencv_fill(rgb: np.ndarray, hole: np.ndarray) -> np.ndarray:
 
 
 class RemoteInpainter:
-    """LaMa on the FurniSmart AI helper (a free Hugging Face Space with 16 GB, ai_space/), which
-    erases furniture far better than anything that fits in the 512 MB server.
+    """LaMa on the FurniSmart AI helper (ai_helper/, a second free 512 MB Render service that runs
+    only this model), which erases furniture far better than the local fill.
 
     Each erased area is sent on its own: a crop with room around it (at least 512 px, LaMa's own
-    size) and its mask; the helper returns the filled crop. If the helper does not answer (it sleeps
-    after 48 h without use and needs a minute or two to start) or fails, `fallback` is used, and the
-    helper is skipped for a while so one sleeping helper does not slow every photo view. `wake()`
+    size) and its mask; the helper returns the filled crop. If the helper does not answer (it
+    sleeps after 15 minutes without use and needs about a minute to start) or fails, `fallback` is
+    used, and the helper is skipped for a while so one sleeping helper does not slow every photo view. `wake()`
     pings it without waiting, e.g. when the app wakes this server."""
 
     RETRY_AFTER_S = 120
