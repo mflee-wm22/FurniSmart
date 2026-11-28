@@ -12,12 +12,12 @@ import '../../../shared/widgets/colour_palette.dart';
 import '../../../shared/widgets/feedback.dart';
 import 'geometry.dart';
 import 'layout_check_text.dart';
-import 'arrange_choices.dart';
 import 'layout_checker.dart';
 import 'layout_note_text.dart';
 import 'layout_planner.dart';
 import 'piece_catalog.dart';
 import 'piece_gesture.dart';
+import 'plan_compare.dart' show samePlan;
 import 'plan_pieces.dart';
 import 'size_dialog.dart';
 
@@ -73,6 +73,10 @@ class LayoutEditor extends StatefulWidget {
 
   /// Replace the layout with a freshly generated suggestion.
   final Future<void> Function() onReset;
+
+  /// Picks the next "Arrange for me" layout (tests set a seeded one).
+  @visibleForTesting
+  static math.Random arrangeRandom = math.Random();
 
   @override
   State<LayoutEditor> createState() => _LayoutEditorState();
@@ -308,15 +312,15 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
   // --- actions ----------------------------------------------------------------
 
   /// "Arrange for me": up to three layouts to choose from (only one when the room allows no other).
-  Future<void> _arrange() async {
+  /// "Arrange for me" (v1.29): the best layout first; pressed again right after, another of the
+  /// planner's layouts at random (never the one on screen), so each press tries something new.
+  void _arrange() {
     final plan = _plan;
     final results = arrangeLayouts(plan);
-    var pick = 0;
-    if (results.length > 1) {
-      final chosen = await showArrangeChoices(context, plan: plan, results: results, colours: widget.colours);
-      if (chosen == null || !mounted) return;
-      pick = chosen;
-    }
+    if (results.isEmpty) return;
+    final shown = [for (var i = 0; i < results.length; i++) if (samePlan(plan.withItems(results[i].items), plan)) i];
+    final others = [for (var i = 0; i < results.length; i++) if (!shown.contains(i)) i];
+    final pick = shown.isEmpty || others.isEmpty ? 0 : others[LayoutEditor.arrangeRandom.nextInt(others.length)];
     final result = results[pick];
     setState(() {
       _selected = null;

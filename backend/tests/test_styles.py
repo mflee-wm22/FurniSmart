@@ -59,3 +59,38 @@ def test_every_piece_the_app_plans_gets_style_colours():
     planned = {k for k, v in FURNITURE.items() if v.placement not in ("none", "flat")}
     missing = planned - typed - {"potted plant", "refrigerator"}
     assert not missing
+
+
+# --- "room" style (v1.29): the colour-harmony advice used like a style ------------------------
+
+def test_room_style_is_made_from_the_harmony_advice():
+    from app.ai.colour_harmony import recommend_colours
+    from app.ai.styles import ALL_STYLES, FURNITURE_ROLES, ROOM_STYLE, palette_hexes, room_palette
+
+    room = [colour("#D8CFC2", 55), colour("#7A5A3C", 30), colour("#2E5A88", 15)]
+    harmony = {r.recommended_hex for r in recommend_colours(room)}
+    pal = room_palette(room)
+    assert ROOM_STYLE in ALL_STYLES and ROOM_STYLE not in STYLE_KEYS
+    assert {h for h, _ in pal} == harmony                        # nothing but the harmony colours
+    assert {role for _, role in pal} >= {"base", "wood", "accent", "dark"}
+    assert len(palette_hexes(ROOM_STYLE, room)) == len(set(palette_hexes(ROOM_STYLE, room)))
+
+    wall, floor = room[0], room[1]
+    picks = style_picks(ROOM_STYLE, room, wall, floor)
+    assert {p.furniture_type for p in picks} == set(FURNITURE_ROLES)   # every piece gets a colour
+    assert all(p.hex_code in harmony for p in picks)
+
+
+def test_room_style_without_colours_is_empty_and_has_no_match_score():
+    from app.ai.styles import ROOM_STYLE, room_palette
+
+    assert room_palette([]) == []
+    assert style_picks(ROOM_STYLE, [], None, None) == []
+    assert ROOM_STYLE not in {m.style for m in style_matches([colour("#F4F1EA", 100)])}
+
+
+def test_room_style_can_be_chosen_and_saved_in_a_colour_set():
+    from app.schemas import ColourSet, StyleChoiceRequest
+
+    assert StyleChoiceRequest(style="room").style == "room"
+    assert ColourSet(id="1", name="Mine", style="room").style == "room"

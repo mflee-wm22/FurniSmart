@@ -168,7 +168,8 @@ class RoomAnalysisResponse(BaseModel):
 
 # --- Style presets ------------------------------------------------------------
 
-StyleKey = Literal["muji", "nordic", "modern", "industrial", "cream"]
+# "room" (v1.29): the colour-harmony advice for this room, used like a style (styles.room_palette).
+StyleKey = Literal["room", "muji", "nordic", "modern", "industrial", "cream"]
 
 
 class StyleMatch(BaseModel):
@@ -273,7 +274,7 @@ class LayoutSaveResponse(BaseModel):
 
 
 class StyleChoiceRequest(BaseModel):
-    style: Literal["muji", "nordic", "modern", "industrial", "cream"] | None
+    style: StyleKey | None
 
 
 class RoomTypeRequest(BaseModel):

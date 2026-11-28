@@ -15,14 +15,27 @@ Colour picks: for each furniture role, rank the style's colours of the allowed
 roles by compatibility with the wall and floor. Large items that would be
 almost the same colour as the wall get a penalty so they don't disappear.
 Names, descriptions and tips of each style are translated in the app.
+
+"room" (v1.29, "Colours for your room") is not a fixed palette: it is made from the colour-harmony
+advice for this room (app.ai.colour_harmony, Algorithm 3), so the harmony colours can be shown on
+the photo, saved as a colour set and used in the plan like any style. Roles:
+    neutral       -> base    (large pieces)
+    analogous     -> wood    (tables, shelves: close to the room's hues)
+    complementary -> accent  (small pieces that stand out)
+    darkest one   -> dark    (contrast)
+It has no match score: it is made for the room.
 """
 
 from dataclasses import dataclass
 
 from app.ai.colour_extraction import ColourResult, rgb_to_hsv
+from app.ai.colour_harmony import recommend_colours
 from app.ai.compatibility import calculate_compatibility, colour_distance
 
 STYLE_KEYS = ("muji", "nordic", "modern", "industrial", "cream")
+ROOM_STYLE = "room"                                 # made from the room's colour-harmony advice
+ALL_STYLES = (ROOM_STYLE, *STYLE_KEYS)
+HARMONY_ROLES = {"neutral": "base", "analogous": "wood", "complementary": "accent"}
 SAME_AS_WALL_DISTANCE = 0.08
 SAME_AS_WALL_PENALTY = 25.0
 
@@ -74,6 +87,36 @@ LARGE_ITEMS = {"sofa", "rug", "curtain", "tv stand", "bed", "wardrobe"}
 _PALETTE_COLOURS = {k: [(_c(h), role) for h, role in v] for k, v in PALETTES.items()}
 
 
+def room_palette(dominant: list[ColourResult]) -> list[tuple[str, str]]:
+    """(hex, role) for the "room" style: the harmony colours, best first within each rule, plus
+    the darkest of them again as "dark" so tables and stands also get a colour."""
+    recs = recommend_colours(dominant)
+    if not recs:
+        return []
+    order = ("neutral", "analogous", "complementary")
+    ranked = sorted(recs, key=lambda r: (order.index(r.rule_type), -r.harmony_score))
+    palette: list[tuple[str, str]] = []
+    for r in ranked:
+        if all(h != r.recommended_hex for h, _ in palette):
+            palette.append((r.recommended_hex, HARMONY_ROLES[r.rule_type]))
+    darkest = min(palette, key=lambda p: _c(p[0]).value_pct)[0]
+    palette.append((darkest, "dark"))
+    return palette
+
+
+def palette(style: str, dominant: list[ColourResult]) -> list[tuple[str, str]]:
+    """(hex, role) of a style; "room" is worked out from the room's colours."""
+    return room_palette(dominant) if style == ROOM_STYLE else PALETTES[style]
+
+
+def palette_hexes(style: str, dominant: list[ColourResult]) -> list[str]:
+    out: list[str] = []
+    for h, _ in palette(style, dominant):
+        if h not in out:
+            out.append(h)
+    return out
+
+
 @dataclass(frozen=True)
 class StyleMatch:
     style: str
@@ -102,10 +145,12 @@ def style_matches(dominant: list[ColourResult]) -> list[StyleMatch]:
 def style_picks(style: str, dominant: list[ColourResult], wall: ColourResult | None,
                 floor: ColourResult | None, per_item: int = 2) -> list[StylePick]:
     references = [c for c in (wall, floor) if c] or dominant[:2]
+    colours = (_PALETTE_COLOURS[style] if style in _PALETTE_COLOURS
+               else [(_c(h), role) for h, role in palette(style, dominant)])
     picks: list[StylePick] = []
     for ftype, roles in FURNITURE_ROLES.items():
         scored = []
-        for colour, role in _PALETTE_COLOURS[style]:
+        for colour, role in colours:
             if role not in roles:
                 continue
             score = calculate_compatibility(colour, references).compatibility_score_pct

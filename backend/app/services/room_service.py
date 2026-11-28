@@ -437,7 +437,7 @@ async def _scene_colours(analysis_id: UUID, analysis: dict, plan: space_planning
                 _PHOTO_COLOURS.pop(next(iter(_PHOTO_COLOURS)))
     style_colours: dict[str, str] = {}
     style = analysis.get("selected_style")
-    if style in styles.PALETTES:
+    if style in styles.ALL_STYLES:
         colours = [mappers.colour_from_row(c) for c in analysis.get("dominant_colours") or []]
         wall, floor = mappers.surfaces_from_row(analysis)
         if colours or wall or floor:                 # the picks are scored against the room's colours
@@ -502,6 +502,6 @@ async def style_recommendation(*, analysis_id: UUID, style: str, db: SupabaseRes
     wall, floor = mappers.surfaces_from_row(row)
     return StyleRecommendation(
         style=style,
-        palette=[h for h, _ in styles.PALETTES[style]],
+        palette=styles.palette_hexes(style, colours),
         picks=[StylePick(**asdict(p)) for p in styles.style_picks(style, colours, wall, floor)],
     )

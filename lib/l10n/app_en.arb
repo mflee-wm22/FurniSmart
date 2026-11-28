@@ -97,8 +97,7 @@
     }
   },
   "tabLayout": "Layout",
-  "tabStyle": "Style",
-  "tabColours": "Colours",
+  "tabStyle": "Style & colours",
   "tabSize": "Size & tips",
   "layoutTitle": "2D layout plan",
   "layoutExisting": "In your room",
@@ -577,32 +576,6 @@
   },
   "chkWindowOk": "Nothing tall blocks the windows.",
   "layoutArrange": "Arrange for me",
-  "arrangeChoicesTitle": "{count} ways to arrange this room",
-  "@arrangeChoicesTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "arrangeChoicesHint": "Each puts the main piece against a different wall; the rest follows the same design rules. Pick one to use: you can still move pieces and undo.",
-  "arrangeChoiceName": "Layout {n}",
-  "@arrangeChoiceName": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "arrangeChoiceScore": "{score} / 100 fit",
-  "@arrangeChoiceScore": {
-    "placeholders": {
-      "score": {
-        "type": "int"
-      }
-    }
-  },
-  "arrangeChoiceUse": "Use this layout",
   "layoutNotesTitle": "Why it is arranged this way",
   "layoutNotesClose": "Hide",
   "wallTop": "the wall in your photo",
@@ -1104,7 +1077,7 @@
   "ob1Title": "Photograph your room",
   "ob1Body": "Take or upload one photo. FurniSmart finds the furniture, the doors and windows, and the wall and floor colours.",
   "ob2Title": "Plan it, see it in 3D",
-  "ob2Body": "Your room becomes a 2D floor plan. Drag the pieces, or tap “{arrange}” and pick one of up to 3 layouts. Then turn the whole room around in 3D.",
+  "ob2Body": "Your room becomes a 2D floor plan. Drag the pieces, or tap “{arrange}”: each tap tries another layout. Then turn the whole room around in 3D.",
   "ob3Title": "Pick a style and colours",
   "ob3Body": "Choose a style such as MUJI or Nordic: every piece gets a colour that suits your wall and floor. Keep the colours you like as a colour set.",
   "ob4Title": "Check and share",
@@ -1447,7 +1420,7 @@
   },
   "tipLayoutTitle": "Your room, seen from above",
   "tipLayout1": "Drag a piece to move it. Tap it to turn, resize, colour or remove it.",
-  "tipLayout2": "“{button}”: the app places every piece for you and offers up to 3 layouts. You can undo it.",
+  "tipLayout2": "“{button}”: the app places every piece for you; tap again for another layout. You can undo it.",
   "@tipLayout2": {
     "placeholders": {
       "button": {
@@ -1465,11 +1438,11 @@
   },
   "tipLayout4": "The tabs at the top give style, colour and size advice. The ? button at the top explains this page again.",
   "tipStyleTitle": "Pick a style",
-  "tipStyle1": "Each style gives every piece a colour that suits your wall and floor.",
+  "tipStyle1": "Pick “For your room” (colours worked out from your wall and floor) or a style such as MUJI: every piece gets a colour that suits your room.",
   "tipStyle2": "See the colours on your photo, change any piece, and save them as a colour set (up to 3).",
   "tipStyle3": "Tap a saved set to use it: the 2D plan, the 3D view and the report then use its colours.",
   "helpButton": "How to use this page",
-  "helpLayout": "Drag pieces to move them; tap one to turn, resize, colour or remove it. “{arrange}” places everything for you (up to 3 layouts to choose from). “{view3d}” shows the room in 3D. Below the plan you can save it and compare it with another one.",
+  "helpLayout": "Drag pieces to move them; tap one to turn, resize, colour or remove it. “{arrange}” places everything for you, and each tap tries another layout. “{view3d}” shows the room in 3D. Below the plan you can save it and compare it with another one.",
   "@helpLayout": {
     "placeholders": {
       "arrange": {
@@ -1482,8 +1455,7 @@
   },
   "helpRoomSizeTitle": "Room size",
   "helpRoomSize": "Leave it empty and the app estimates it from the photo. Type the real size, or measure one piece, for a more exact plan.",
-  "helpStyle": "Pick a style: every piece gets a colour that suits your wall and floor. See them on your photo, change any piece, and save them as a colour set. The set in use colours the 2D plan, the 3D view and the report.",
-  "helpColours": "Colours that go with your room, by colour rule. Tap one to see it on the furniture in your photo.",
+  "helpStyle": "Pick “For your room” (colours worked out from your wall and floor with colour rules) or a style such as MUJI: every piece gets a colour that suits your room. See them on your photo, change any piece, and save them as a colour set. The set in use colours the 2D plan, the 3D view and the report.",
   "helpSize": "How much floor is still free, which furniture sizes fit, and tips for arranging the room.",
   "helpShareTitle": "Report",
   "helpShare": "The share button at the top makes a PDF report with the photo, the plan, the 3D picture, the style and the colours. Open the 3D view first to put that exact angle in the report.",
@@ -1526,5 +1498,16 @@
   "reportNoStyle": "No style chosen yet.",
   "reportPieceColours": "Colour of each piece",
   "reportPhotoColour": "as in the photo",
-  "reportNewPiece": "new"
+  "reportNewPiece": "new",
+  "styleRoom": "For your room",
+  "styleRoomDesc": "Colours worked out from your own wall and floor with colour rules: neutral colours for big pieces, close (analogous) colours for tables and shelves, and a contrasting (complementary) colour for small pieces.",
+  "styleRoomCard": "Made for your room",
+  "styleRoomWhy": "Where these colours come from",
+  "settingsPreferences": "Preferences",
+  "settingsAppearance": "Appearance",
+  "settingsAccountSecurity": "Account and security",
+  "settingsAccountSecurityHint": "Sign-in methods, password, delete account",
+  "settingsHelp": "Help",
+  "settingsShowTips": "Show the tips again",
+  "settingsTipsShown": "The tips will show again on each page."
 }

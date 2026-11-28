@@ -93,6 +93,7 @@ extension FurniSmartText on AppLocalizations {
       };
 
   String styleName(String key) => switch (key) {
+        'room' => styleRoom,
         'muji' => styleMuji,
         'nordic' => styleNordic,
         'modern' => styleModern,
@@ -102,6 +103,7 @@ extension FurniSmartText on AppLocalizations {
       };
 
   String styleDescription(String key) => switch (key) {
+        'room' => styleRoomDesc,
         'muji' => styleMujiDesc,
         'nordic' => styleNordicDesc,
         'modern' => styleModernDesc,

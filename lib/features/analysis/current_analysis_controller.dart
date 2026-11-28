@@ -3,9 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/network/api_exception.dart';
 import '../../core/providers.dart';
-import '../../core/settings/app_settings.dart';
 import '../../data/furniture_types.dart';
 import '../../data/models/colour_sets.dart';
 import '../../data/models/compatibility_result.dart';
@@ -52,7 +50,6 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
 
   void setAnalysis(RoomAnalysis analysis) {
     state = CurrentAnalysis(analysis: analysis);
-    _remember(analysis.id);
   }
 
   void loadFromDetail(AnalysisDetail detail) {
@@ -61,38 +58,10 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
       recommendations: detail.recommendations,
       checks: detail.compatibilityChecks,
     );
-    _remember(detail.analysis.id);
   }
 
-  static const _lastKey = 'room.last';
-
-  void _remember(String? id) {
-    try {
-      final prefs = ref.read(sharedPreferencesProvider);
-      id == null ? prefs.remove(_lastKey) : prefs.setString(_lastKey, id);
-    } catch (_) {
-      // No preferences (tests): nothing to remember.
-    }
-  }
-
-  /// On start: reopen the room the user was working on, with its plan and checks.
-  /// A room deleted meanwhile is simply forgotten.
-  Future<void> restoreLast() async {
-    if (state != null) return;
-    String? id;
-    try {
-      id = ref.read(sharedPreferencesProvider).getString(_lastKey);
-    } catch (_) {
-      return;
-    }
-    if (id == null) return;
-    try {
-      final detail = await _repo.analysisDetail(id);
-      if (state == null) loadFromDetail(detail);
-    } on ApiException catch (e) {
-      if (e.code == ApiErrorCode.notFound) _remember(null);
-    }
-  }
+  // Until v1.28 the room worked on last was reopened when the app started. Since v1.29 the app
+  // starts on an empty Room page (take or upload a photo); earlier rooms are opened from History.
 
   void setRecommendations(Recommendations recs) {
     final current = state;
@@ -331,7 +300,6 @@ class CurrentAnalysisController extends Notifier<CurrentAnalysis?> {
   void clearIfMatches(String analysisId) {
     if (state?.analysis.id == analysisId) {
       state = null;
-      _remember(null);
     }
   }
 }

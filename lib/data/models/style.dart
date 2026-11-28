@@ -3,7 +3,10 @@ library;
 
 import 'room_analysis.dart';
 
-const styleKeys = ['muji', 'nordic', 'modern', 'industrial', 'cream'];
+/// 'room' (v1.29): the colour-harmony advice for this room, worked out from its wall and floor and
+/// used like a style. It has no match score.
+const roomStyle = 'room';
+const styleKeys = [roomStyle, 'muji', 'nordic', 'modern', 'industrial', 'cream'];
 
 class StyleMatch {
   const StyleMatch({required this.style, required this.score});

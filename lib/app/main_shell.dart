@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/network/server_status.dart';
-import '../features/analysis/current_analysis_controller.dart';
+import '../core/settings/app_settings.dart';
 import '../core/theme/app_theme.dart';
 import '../l10n/l10n.dart';
 
@@ -22,14 +22,11 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   void initState() {
     super.initState();
-    // Reopen the room the user was working on last time (it is saved, see RoomAnalysisScreen).
-    Future.microtask(() async {
-      try {
-        await ref.read(currentAnalysisProvider.notifier).restoreLast();
-      } catch (_) {
-        // Not signed in yet, or offline: start with no room, as before.
-      }
-    });
+    // v1.29: no room is reopened; the app starts on the empty Room page. Forget what older
+    // versions kept for that.
+    try {
+      ref.read(sharedPreferencesProvider).remove('room.last');
+    } catch (_) {/* no settings in tests */}
   }
 
   StatefulNavigationShell get navigationShell => widget.navigationShell;

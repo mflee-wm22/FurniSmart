@@ -86,7 +86,7 @@ class _StyleTabState extends ConsumerState<StyleTab> {
                       padding: const EdgeInsets.only(right: 8),
                       child: _StyleCard(
                         styleKey: key,
-                        score: scores[key] ?? 0,
+                        score: key == roomStyle ? null : scores[key] ?? 0,
                         selected: key == style,
                         onTap: () => _choose(key),
                       ),
@@ -148,7 +148,9 @@ class _Surface extends StatelessWidget {
 class _StyleCard extends StatelessWidget {
   const _StyleCard({required this.styleKey, required this.score, required this.selected, required this.onTap});
   final String styleKey;
-  final double score;
+
+  /// How close the room already is; null for "For your room" (made for it).
+  final double? score;
   final bool selected;
   final VoidCallback onTap;
 
@@ -176,11 +178,21 @@ class _StyleCard extends StatelessWidget {
             children: [
               Text(t.styleName(styleKey),
                   style: Theme.of(context).textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(t.styleMatch(score.round().toString()), style: Theme.of(context).textTheme.bodySmall),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(value: score / 100, minHeight: 6),
-              ),
+              if (score case final score?) ...[
+                Text(t.styleMatch(score.round().toString()), style: Theme.of(context).textTheme.bodySmall),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(value: score / 100, minHeight: 6),
+                ),
+              ] else
+                Row(children: [
+                  Icon(Icons.auto_awesome, size: 16, color: scheme.primary),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(t.styleRoomCard,
+                        style: Theme.of(context).textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  ),
+                ]),
             ],
           ),
         ),
@@ -239,6 +251,7 @@ class _StyleDetail extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(t.styleDescription(styleKey), style: theme.textTheme.bodyMedium),
+            if (styleKey == roomStyle) const _HarmonyRules(),
             const SizedBox(height: 12),
             Text(t.stylePalette, style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
@@ -292,6 +305,59 @@ class _StyleDetail extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// "For your room": the colour rules its colours come from (complementary, analogous, neutral),
+/// each with its colours and how well they fit the room. Tap a colour to try it in the photo.
+class _HarmonyRules extends ConsumerWidget {
+  const _HarmonyRules();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.l10n;
+    final theme = Theme.of(context);
+    final current = ref.watch(currentAnalysisProvider);
+    final recs = current?.recommendations;
+    if (current == null || recs == null || recs.colourRecommendations.isEmpty) return const SizedBox.shrink();
+    final labels = {
+      HarmonyRule.complementary: (t.ruleComplementary, t.ruleComplementaryDesc),
+      HarmonyRule.analogous: (t.ruleAnalogous, t.ruleAnalogousDesc),
+      HarmonyRule.neutral: (t.ruleNeutral, t.ruleNeutralDesc),
+    };
+    final all = [for (final r in recs.colourRecommendations) r.recommendedHex];
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: ExpansionTile(
+          shape: const Border(),
+          leading: Icon(Icons.palette_outlined, color: theme.colorScheme.primary),
+          title: Text(t.styleRoomWhy, style: theme.textTheme.titleSmall),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final rule in HarmonyRule.values)
+              if (recs.colourRecommendations.any((r) => r.ruleType == rule)) ...[
+                Text(labels[rule]!.$1, style: theme.textTheme.titleSmall),
+                Text(labels[rule]!.$2, style: theme.textTheme.bodySmall),
+                const SizedBox(height: 6),
+                Wrap(spacing: 10, runSpacing: 6, children: [
+                  for (final r in recs.colourRecommendations.where((r) => r.ruleType == rule))
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => showColourPreview(context,
+                          analysis: current.analysis, colours: all, initialHex: r.recommendedHex),
+                      child: ColourChip(hex: r.recommendedHex, caption: '${r.harmonyScore.round()}'),
+                    ),
+                ]),
+                const SizedBox(height: 12),
+              ],
+            Text(t.harmonyNote, style: theme.textTheme.bodySmall),
+          ],
+        ),
+      ),
     );
   }
 }

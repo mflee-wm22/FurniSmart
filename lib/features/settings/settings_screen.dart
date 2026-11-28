@@ -15,10 +15,12 @@ import '../../core/utils/validators.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/widgets/feedback.dart';
+import '../../shared/widgets/first_tip.dart';
 import '../auth/auth_widgets.dart';
 import 'profile_controller.dart';
 
-/// "Me" tab: profile, language, theme, account actions.
+/// "Me" tab (v1.29 layout, like most apps): the profile on top, then grouped rows - preferences,
+/// account and security (its own page), help, about - and Log out at the bottom.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -26,67 +28,108 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.l10n;
     final settings = ref.watch(appSettingsProvider);
+    final themeLabel = switch (settings.themeMode) {
+      ThemeMode.light => t.themeLight,
+      ThemeMode.dark => t.themeDark,
+      ThemeMode.system => t.themeSystem,
+    };
 
     return Scaffold(
       appBar: AppBar(title: Text(t.settingsTitle)),
       body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           const _ProfileCard(),
-          const SizedBox(height: 8),
-          _SectionHeader(t.settingsLanguage),
-          ListTile(
-            leading: const Icon(Icons.translate),
-            title: Text(t.settingsLanguage),
-            subtitle: Text(settings.locale == null ? t.settingsLanguageSystem : localeLabel(settings.locale!)),
-            onTap: () => _pickLanguage(context, ref, settings.locale),
-          ),
-          _SectionHeader(t.settingsTheme),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SegmentedButton<ThemeMode>(
-              segments: [
-                ButtonSegment(value: ThemeMode.system, label: Text(t.themeSystem), icon: const Icon(Icons.brightness_auto)),
-                ButtonSegment(value: ThemeMode.light, label: Text(t.themeLight), icon: const Icon(Icons.light_mode)),
-                ButtonSegment(value: ThemeMode.dark, label: Text(t.themeDark), icon: const Icon(Icons.dark_mode)),
-              ],
-              selected: {settings.themeMode},
-              onSelectionChanged: (s) => ref.read(appSettingsProvider.notifier).setThemeMode(s.first),
+          _Group(title: t.settingsPreferences, children: [
+            ListTile(
+              leading: const Icon(Icons.translate),
+              title: Text(t.settingsLanguage),
+              subtitle: Text(settings.locale == null ? t.settingsLanguageSystem : localeLabel(settings.locale!)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _pickLanguage(context, ref, settings.locale),
             ),
-          ),
-          const SizedBox(height: 8),
-          _SectionHeader(t.settingsSignInMethods),
-          const _SignInMethods(),
-          _SectionHeader(t.settingsAccount),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: Text(t.settingsLogout),
-            onTap: () async {
+            ListTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: Text(t.settingsAppearance),
+              subtitle: Text(themeLabel),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _pickTheme(context, ref, settings.themeMode),
+            ),
+          ]),
+          _Group(title: t.settingsAccount, children: [
+            ListTile(
+              leading: const Icon(Icons.shield_outlined),
+              title: Text(t.settingsAccountSecurity),
+              subtitle: Text(t.settingsAccountSecurityHint),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _AccountScreen())),
+            ),
+          ]),
+          _Group(title: t.settingsHelp, children: [
+            ListTile(
+              leading: const Icon(Icons.school_outlined),
+              title: Text(t.settingsTutorial),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(Routes.welcome),
+            ),
+            ListTile(
+              leading: const Icon(Icons.lightbulb_outline),
+              title: Text(t.settingsShowTips),
+              onTap: () async {
+                try {
+                  await FirstTip.showAllAgain(ref.read(sharedPreferencesProvider));
+                } catch (_) {/* no settings */}
+                if (context.mounted) showSnack(context, t.settingsTipsShown);
+              },
+            ),
+          ]),
+          _Group(title: t.settingsAbout, children: [
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(t.appName),
+              subtitle: Text(t.settingsVersion(appVersion)),
+            ),
+          ]),
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            icon: const Icon(Icons.logout),
+            label: Text(t.settingsLogout),
+            onPressed: () async {
               final ok = await confirmDialog(context,
                   title: t.settingsLogout, message: t.settingsLogoutConfirm, confirmLabel: t.settingsLogout,
                   destructive: false);
               if (ok) await ref.read(authRepositoryProvider).logout();
             },
           ),
-          ListTile(
-            leading: Icon(Icons.delete_forever, color: Theme.of(context).colorScheme.error),
-            title: Text(t.settingsDeleteAccount, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            onTap: () => _deleteAccount(context, ref),
-          ),
-          _SectionHeader(t.settingsAbout),
-          ListTile(
-            leading: const Icon(Icons.school_outlined),
-            title: Text(t.settingsTutorial),
-            onTap: () => context.push(Routes.welcome),
-          ),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: Text(t.appName),
-            subtitle: Text(t.settingsVersion(appVersion)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickTheme(BuildContext context, WidgetRef ref, ThemeMode current) async {
+    final t = context.l10n;
+    final chosen = await showDialog<ThemeMode>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(t.settingsAppearance),
+        children: [
+          RadioGroup<ThemeMode>(
+            groupValue: current,
+            onChanged: (v) => Navigator.pop(ctx, v),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              RadioListTile<ThemeMode>(
+                  value: ThemeMode.system, title: Text(t.themeSystem), secondary: const Icon(Icons.brightness_auto)),
+              RadioListTile<ThemeMode>(
+                  value: ThemeMode.light, title: Text(t.themeLight), secondary: const Icon(Icons.light_mode)),
+              RadioListTile<ThemeMode>(
+                  value: ThemeMode.dark, title: Text(t.themeDark), secondary: const Icon(Icons.dark_mode)),
+            ]),
           ),
         ],
       ),
     );
+    if (chosen != null) await ref.read(appSettingsProvider.notifier).setThemeMode(chosen);
   }
 
   Future<void> _pickLanguage(BuildContext context, WidgetRef ref, Locale? current) async {
@@ -115,49 +158,95 @@ class SettingsScreen extends ConsumerWidget {
     if (chosen == null) return;
     await ref.read(appSettingsProvider.notifier).setLocale(chosen == system ? null : chosen);
   }
+}
 
-  Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
-    final t = context.l10n;
-    final ok = await showDialog<bool>(context: context, builder: (_) => const _DeleteAccountDialog());
-    if (ok != true || !context.mounted) return;
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final overlay = navigator.overlay!;
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          content: Row(children: [
-            const CircularProgressIndicator(),
-            const SizedBox(width: 20),
-            Expanded(child: Text(t.settingsDeleting)),
-          ]),
-        ),
+/// Deletes the account after typing DELETE; the router then goes to Login.
+Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+  final t = context.l10n;
+  final ok = await showDialog<bool>(context: context, builder: (_) => const _DeleteAccountDialog());
+  if (ok != true || !context.mounted) return;
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final overlay = navigator.overlay!;
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Row(children: [
+          const CircularProgressIndicator(),
+          const SizedBox(width: 20),
+          Expanded(child: Text(t.settingsDeleting)),
+        ]),
       ),
-    );
-    try {
-      // Straight to Supabase: no wait for the analysis server to wake up.
-      await ref.read(authRepositoryProvider).deleteAccount();
-      navigator.pop();
-      showToast(overlay, t.settingsDeleted);
-      // The session is cleared; the router goes to Login.
-    } catch (_) {
-      navigator.pop();
-      showToast(overlay, t.errGeneric, kind: ToastKind.error);
-    }
+    ),
+  );
+  try {
+    // Straight to Supabase: no wait for the analysis server to wake up.
+    await ref.read(authRepositoryProvider).deleteAccount();
+    navigator.pop();
+    showToast(overlay, t.settingsDeleted);
+    // The session is cleared; the router goes to Login.
+  } catch (_) {
+    navigator.pop();
+    showToast(overlay, t.errGeneric, kind: ToastKind.error);
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.text);
-  final String text;
+/// Account and security (v1.29): how the user signs in (password, Google) and deleting the account.
+class _AccountScreen extends ConsumerWidget {
+  const _AccountScreen();
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Text(text, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary)),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.l10n;
+    final error = Theme.of(context).colorScheme.error;
+    return Scaffold(
+      appBar: AppBar(title: Text(t.settingsAccountSecurity)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          _Group(title: t.settingsSignInMethods, children: const [_SignInMethods()]),
+          _Group(title: t.settingsDeleteAccount, children: [
+            ListTile(
+              leading: Icon(Icons.delete_forever, color: error),
+              title: Text(t.settingsDeleteAccount, style: TextStyle(color: error)),
+              subtitle: Text(t.settingsDeleteWarning),
+              onTap: () => _deleteAccount(context, ref),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+/// A titled group of rows in one rounded card, as in most apps' settings.
+class _Group extends StatelessWidget {
+  const _Group({required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 20, 4, 6),
+        child: Text(title, style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary)),
+      ),
+      Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 56),
+            children[i],
+          ],
+        ]),
+      ),
+    ]);
+  }
 }
 
 class _ProfileCard extends ConsumerStatefulWidget {
@@ -207,70 +296,60 @@ class _ProfileCardState extends ConsumerState<_ProfileCard> {
     final name = p?.displayName;
     final theme = Theme.of(context);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Semantics(
-                button: true,
-                label: t.profileChangePhoto,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: _uploading ? null : _changeAvatar,
-                  child: Stack(
-                    children: [
-                      CircleAvatar(
-                        radius: 36,
-                        backgroundImage: p?.avatarUrl == null ? null : NetworkImage(p!.avatarUrl!),
-                        child: p?.avatarUrl == null
-                            ? Text(_initial(name, email), style: theme.textTheme.headlineSmall)
-                            : null,
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: CircleAvatar(
-                          radius: 12,
-                          backgroundColor: theme.colorScheme.primary,
-                          child: _uploading
-                              ? const SizedBox.square(
-                                  dimension: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.camera_alt, size: 14, color: Colors.white),
-                        ),
-                      ),
-                    ],
+    final shown = (name == null || name.isEmpty) ? (_googleName(ref) ?? email.split('@').first) : name;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+        child: Column(children: [
+          Semantics(
+            button: true,
+            label: t.profileChangePhoto,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: _uploading ? null : _changeAvatar,
+              child: Stack(children: [
+                CircleAvatar(
+                  radius: 44,
+                  backgroundImage: p?.avatarUrl == null ? null : NetworkImage(p!.avatarUrl!),
+                  child: p?.avatarUrl == null ? Text(_initial(name, email), style: theme.textTheme.headlineMedium) : null,
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: CircleAvatar(
+                    radius: 14,
+                    backgroundColor: theme.colorScheme.primary,
+                    child: _uploading
+                        ? const SizedBox.square(
+                            dimension: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.camera_alt, size: 16, color: Colors.white),
                   ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      (name == null || name.isEmpty) ? (_googleName(ref) ?? email.split('@').first) : name,
-                      style: theme.textTheme.titleMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(email, style: theme.textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    if (profile.hasError)
-                      Text(t.apiError(profile.error!), style: TextStyle(color: theme.colorScheme.error, fontSize: 12)),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: t.profileName,
-                icon: const Icon(Icons.edit_outlined),
-                // Always available: a slow or failed profile load must not lock editing.
-                onPressed: () => _editName(name),
-              ),
-            ],
+              ]),
+            ),
           ),
-        ),
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const SizedBox(width: 40),
+            Flexible(
+              child: Text(shown,
+                  style: theme.textTheme.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+            ),
+            IconButton(
+              tooltip: t.profileName,
+              icon: const Icon(Icons.edit_outlined, size: 20),
+              // Always available: a slow or failed profile load must not lock editing.
+              onPressed: () => _editName(name),
+            ),
+          ]),
+          Text(email, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (profile.hasError) ...[
+            const SizedBox(height: 4),
+            Text(t.apiError(profile.error!), style: TextStyle(color: theme.colorScheme.error, fontSize: 12)),
+          ],
+        ]),
       ),
     );
   }

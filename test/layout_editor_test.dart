@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:furnismart/core/network/api_exception.dart';
 import 'package:furnismart/data/models/recommendations.dart';
 import 'package:furnismart/features/recommendations/layout/layout_editor.dart';
 import 'package:furnismart/features/recommendations/layout/layout_planner.dart';
+import 'package:furnismart/features/recommendations/layout/plan_compare.dart' show samePlan;
 import 'package:furnismart/features/recommendations/layout/plan_pieces.dart';
 import 'package:furnismart/l10n/l10n.dart';
 
@@ -78,17 +81,11 @@ Color? _fillOf(WidgetTester tester, String name) {
   return (box.decoration as BoxDecoration).color;
 }
 
-/// Taps "Arrange for me" and, when it offers more than one layout, uses the first.
+/// Taps "Arrange for me".
 Future<void> _arrange(WidgetTester tester) async {
   await tester.tap(find.text('Arrange for me'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
-  final use = find.text('Use this layout');
-  if (use.evaluate().isNotEmpty) {
-    await tester.tap(use.first);
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-  }
 }
 
 void main() {
@@ -398,40 +395,36 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('"Arrange for me" offers different layouts; the one tapped is used, closing keeps the plan',
-      (tester) async {
+  testWidgets('"Arrange for me" uses the best layout first, then another one at random each time', (tester) async {
+    LayoutEditor.arrangeRandom = math.Random(7);
     final h = _Harness();
     await _pump(tester, h, plan: messy());
-    await tester.tap(find.text('Arrange for me'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Layout 1'), findsOneWidget);
-    expect(find.text('Layout 2'), findsOneWidget);
-    expect(find.textContaining('fit'), findsWidgets);
+    final layouts = arrangeLayouts(messy());
+    expect(layouts.length, greaterThan(1));
+    Offset sofaAt(LayoutPlan p) {
+      final sofa = p.items.firstWhere((i) => i.furnitureType == 'sofa');
+      return Offset(sofa.xM, sofa.yM);
+    }
 
-    await tester.tapAt(const Offset(10, 10));                       // closed: nothing changes
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 2));
-    expect(h.saved, isEmpty);
-    expect(find.text('Why it is arranged this way'), findsNothing);
+    Future<Offset> press() async {
+      await _arrange(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      return sofaAt(h.saved.last);
+    }
 
-    await tester.tap(find.text('Arrange for me'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.ensureVisible(find.text('Use this layout').at(1));
-    await tester.pump();
-    await tester.tap(find.text('Use this layout').at(1));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    final first = await press();
+    expect(first, sofaAt(messy().withItems(layouts.first.items)), reason: 'the best one first');
     expect(find.text('Why it is arranged this way'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pump();
-    final second = arrangeLayouts(messy())[1].items;
-    final sofa = h.saved.last.items.firstWhere((i) => i.furnitureType == 'sofa');
-    final want = second.firstWhere((i) => i.furnitureType == 'sofa');
-    expect(sofa.xM, closeTo(want.xM, 0.01));
-    expect(sofa.yM, closeTo(want.yM, 0.01));
+    var before = first;
+    for (var i = 0; i < 4; i++) {
+      final next = await press();
+      final plan = h.saved.last;
+      expect(samePlan(plan, messy().withItems(layouts.first.items)) || next != before, isTrue,
+          reason: 'never the layout that is already on screen');
+      expect(layouts.any((l) => samePlan(messy().withItems(l.items), plan)), isTrue, reason: "one of the planner's");
+      before = next;
+    }
   });
 
   testWidgets('a manual change hides the explanation, which no longer applies', (tester) async {

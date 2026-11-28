@@ -8,9 +8,7 @@ import '../../core/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/validators.dart';
 import '../../data/models/recommendations.dart';
-import '../../data/models/room_analysis.dart';
 import '../../l10n/l10n.dart';
-import '../../shared/widgets/colour_palette.dart';
 import '../../shared/widgets/feedback.dart';
 import '../../shared/widgets/first_tip.dart';
 import '../../shared/widgets/save_analysis_button.dart';
@@ -20,12 +18,14 @@ import '../report/report_button.dart';
 import 'layout/plan_compare.dart';
 import 'layout/room_view_screen.dart';
 import 'layout/layout_editor.dart';
-import 'widgets/colour_preview_sheet.dart';
 import 'widgets/measure_dialog.dart';
 import 'widgets/style_tab.dart';
 
 /// Recommendations Module (RSW3 UD2) plus v1.1 extras: optional room size,
 /// 2D layout plan, style presets and furniture colour preview.
+///
+/// Since v1.29 the colour-harmony advice is not a tab of its own: it is the "For your room" choice
+/// on the Style & colours tab, where it can be seen on the photo and saved like any style.
 class RecommendationsScreen extends ConsumerStatefulWidget {
   const RecommendationsScreen({super.key, this.openLayout});
 
@@ -39,7 +39,7 @@ class RecommendationsScreen extends ConsumerStatefulWidget {
 class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> with SingleTickerProviderStateMixin {
   // Our own controller (not DefaultTabController) so the screen can go back to Layout: the
   // screen stays alive between visits and used to reopen on the last page seen, e.g. Colours.
-  late final _tabs = TabController(length: 4, vsync: this);
+  late final _tabs = TabController(length: 3, vsync: this);
   final _formKey = GlobalKey<FormState>();
   final _length = TextEditingController();
   final _width = TextEditingController();
@@ -221,7 +221,6 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
                   tabs: [
                     Tab(icon: const Icon(Icons.grid_view), text: t.tabLayout),
                     Tab(icon: const Icon(Icons.style_outlined), text: t.tabStyle),
-                    Tab(icon: const Icon(Icons.palette_outlined), text: t.tabColours),
                     Tab(icon: const Icon(Icons.straighten), text: t.tabSize),
                   ],
                 ),
@@ -261,7 +260,6 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
                       ),
                     ]),
                     StyleTab(analysis: current.analysis),
-                    _scroll([_ColourSection(recs: recs, analysis: current.analysis)]),
                     _scroll([
                       ..._staleBanner(current),
                       const RoomTypeSelector(),
@@ -283,7 +281,6 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
       (Icons.grid_view, t.tabLayout, t.helpLayout(t.layoutArrange, t.roomViewButton)),
       (Icons.straighten, t.helpRoomSizeTitle, t.helpRoomSize),
       (Icons.style_outlined, t.tabStyle, t.helpStyle),
-      (Icons.palette_outlined, t.tabColours, t.helpColours),
       (Icons.square_foot, t.tabSize, t.helpSize),
       (Icons.share_outlined, t.helpShareTitle, t.helpShare),
     ]);
@@ -515,57 +512,6 @@ class _SpaceSection extends StatelessWidget {
             title: Text(size.sizeLabel == null ? t.furniture(size.furnitureType) : t.sizeLabel(size.sizeLabel!)),
             subtitle: Text(t.message(size.message.code, size.message.params)),
           ),
-      ],
-    );
-  }
-}
-
-class _ColourSection extends StatelessWidget {
-  const _ColourSection({required this.recs, required this.analysis});
-  final Recommendations recs;
-  final RoomAnalysis analysis;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.l10n;
-    final labels = {
-      HarmonyRule.complementary: (t.ruleComplementary, t.ruleComplementaryDesc),
-      HarmonyRule.analogous: (t.ruleAnalogous, t.ruleAnalogousDesc),
-      HarmonyRule.neutral: (t.ruleNeutral, t.ruleNeutralDesc),
-    };
-    final allHex = [for (final r in recs.colourRecommendations) r.recommendedHex];
-
-    return _Section(
-      title: t.coloursTitle,
-      icon: Icons.palette_outlined,
-      children: [
-        for (final rule in HarmonyRule.values)
-          if (recs.colourRecommendations.any((r) => r.ruleType == rule)) ...[
-            Text(labels[rule]!.$1, style: Theme.of(context).textTheme.titleSmall),
-            Text(labels[rule]!.$2, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                for (final r in recs.colourRecommendations.where((r) => r.ruleType == rule))
-                  InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () =>
-                        showColourPreview(context, analysis: analysis, colours: allHex, initialHex: r.recommendedHex),
-                    child: ColourChip(hex: r.recommendedHex, caption: '${r.harmonyScore.round()}'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
-        Text(t.harmonyNote, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () => showColourPreview(context, analysis: analysis, colours: allHex),
-          icon: const Icon(Icons.format_paint_outlined),
-          label: Text(t.previewButton),
-        ),
       ],
     );
   }
