@@ -49,9 +49,10 @@ async def lifespan(app: FastAPI):
     # Loaded only for the moment it erases something (photo view of the plan).
     app.state.inpainter = Inpainter(settings.inpaint_model_path, make_room=make_room_for_inpainting)
     if settings.staging_ai_url and settings.staging_ai_key:
+        # Only app versions before v1.27 use the photo view: the helper is woken when one asks
+        # for it (rooms.staged_photo), not at start-up, so it does not use free hours for nothing.
         app.state.inpainter = RemoteInpainter(settings.staging_ai_url, settings.staging_ai_key,
                                               fallback=app.state.inpainter)
-        app.state.inpainter.wake()
     if settings.app_env != "test":
         # Load the model during startup so the first user request is not slow.
         await asyncio.to_thread(app.state.detector.warm_up)
@@ -109,7 +110,5 @@ async def health() -> HealthResponse:
     """Used by Render's health check and by the app to wake a sleeping free instance."""
     free = free_memory_mb()
     helper = isinstance(app.state.inpainter, RemoteInpainter)
-    if helper:
-        app.state.inpainter.wake()          # the app wakes this server: wake the AI helper too
     return HealthResponse(status="ok", model_loaded=app.state.detector.is_loaded, version=__version__,
                           free_memory_mb=None if free is None else round(free), ai_helper=helper)

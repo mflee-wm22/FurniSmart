@@ -129,6 +129,19 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
       _notes = null;
       _edited = widget.edited;
       _report = checkLayout(widget.plan);
+    } else if (!identical(old.plan, widget.plan) && old.plan.items.length == widget.plan.items.length) {
+      // Colours changed elsewhere (a colour set used on the style page) while a move here is not
+      // saved yet: keep both, so the save that follows does not put the old colours back.
+      final items = List.of(_items);
+      var changed = false;
+      for (var i = 0; i < widget.plan.items.length && i < items.length; i++) {
+        final was = old.plan.items[i], now = widget.plan.items[i];
+        if (was.colourHex != now.colourHex && items[i].furnitureType == now.furnitureType) {
+          items[i] = items[i].withColour(now.colourHex);
+          changed = true;
+        }
+      }
+      if (changed) setState(() => _items = items);
     }
   }
 

@@ -177,6 +177,35 @@ def _saved_plan(raw: dict) -> space_planning.LayoutPlan:
     )
 
 
+def apply_active_colour_set(layout: space_planning.LayoutPlan, raw: object) -> space_planning.LayoutPlan:
+    """The room's colour set in use (room_analyses.colour_sets), on the pieces of a new plan that
+    have no colour yet: a plan made again keeps the colours the app says are in use. Same rules as
+    the app's ColourScheme.applyTo: a photo piece by its detection, an older piece by its type, a
+    new piece by the style's colour for its type."""
+    if not isinstance(raw, dict):
+        return layout
+    active = next((s for s in raw.get("sets") or [] if isinstance(s, dict) and s.get("id") == raw.get("active")), None)
+    if active is None:
+        return layout
+
+    def table(key: str) -> dict[str, str]:
+        value = active.get(key)
+        return {str(k): v for k, v in value.items() if isinstance(v, str)} if isinstance(value, dict) else {}
+
+    by_photo, by_type, style = table("colours"), table("by_type"), table("style_colours")
+
+    def colour(item: space_planning.LayoutItem) -> str | None:
+        if item.colour_hex:
+            return item.colour_hex
+        if item.photo_id:
+            return by_photo.get(item.photo_id)
+        if item.status == "suggested":
+            return style.get(item.furniture_type)
+        return by_type.get(item.furniture_type)
+
+    return replace(layout, items=[replace(i, colour_hex=colour(i)) for i in layout.items])
+
+
 async def generate_recommendations(
     *, analysis_id: UUID, length_m: float | None, width_m: float | None,
     db: SupabaseRest, settings: Settings, keep_edits: bool = False,
@@ -231,6 +260,7 @@ async def generate_recommendations(
         occupied = sum(i.width_m * i.depth_m for i in layout.items if i.furniture_type != "rug")
         summary = space_planning.summarise_area(occupied, room.length_m, room.width_m,
                                                 settings.high_occupancy_threshold)
+    layout = apply_active_colour_set(layout, row.get("colour_sets"))
     arrangement = space_planning.suggest_arrangement(detections, image_width, summary, known_type)
     recs = colour_harmony.recommend_colours(colours)
 

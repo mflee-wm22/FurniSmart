@@ -124,3 +124,22 @@ def test_without_any_room_colour_new_pieces_keep_the_plain_colour(monkeypatch):
         ApiItem(furniture_type="chair", x_m=3.0, y_m=2.5, width_m=0.5, depth_m=0.5, status="suggested")])
     s = asyncio.run(room_service.room_scene(analysis_id=uuid4(), layout=layout, db=None))
     assert s["pieces"][0]["colour"] == DEFAULT_COLOUR["chair"]
+
+
+def test_a_plan_made_again_gets_the_colours_of_the_set_in_use():
+    plan = LayoutPlan(4.0, 3.5, [
+        LayoutItem("sofa", 0, 0, 2.1, 0.9, "existing", photo_id="7"),
+        LayoutItem("chair", 3, 2, 0.5, 0.5, "existing"),
+        LayoutItem("rug", 1, 1, 2, 1.4, "suggested"),
+        LayoutItem("lamp", 0, 3, 0.4, 0.4, "suggested", colour_hex="#010203"),   # the user's own: kept
+    ])
+    sets = {"active": "b", "sets": [
+        {"id": "a", "colours": {"7": "#FFFFFF"}},
+        {"id": "b", "colours": {"7": "#112233"}, "by_type": {"chair": "#445566"},
+         "style_colours": {"rug": "#778899", "lamp": "#AAAAAA"}},
+    ]}
+    out = room_service.apply_active_colour_set(plan, sets)
+    assert [i.colour_hex for i in out.items] == ["#112233", "#445566", "#778899", "#010203"]
+    assert room_service.apply_active_colour_set(plan, {"active": None, "sets": sets["sets"]}) == plan
+    assert room_service.apply_active_colour_set(plan, None) == plan
+    assert room_service.apply_active_colour_set(plan, {"active": "b", "sets": "broken"}) == plan

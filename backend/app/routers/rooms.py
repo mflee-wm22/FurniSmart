@@ -96,7 +96,12 @@ async def recolour(analysis_id: UUID, body: RecolourRequest, db: DbDep, ai_slots
 async def staged_photo(analysis_id: UUID, body: StagedPhotoRequest, db: DbDep, ai_slots: AiSlotsDep,
                        detector: DetectorDep, segmenter: SegmenterDep, inpainter: InpainterDep) -> Response:
     """The room photo showing the plan: kept, moved, removed and new pieces (3D models).
-    X-Staging tells how many of each, and how many the photo cannot show."""
+    X-Staging tells how many of each, and how many the photo cannot show.
+    Only app versions before v1.27 ask for this (the app now shows the 3D view instead)."""
+    from app.ai.inpainting import RemoteInpainter
+
+    if isinstance(inpainter, RemoteInpainter):
+        inpainter.wake()        # for the next one: this call falls back to the local fill if it sleeps
     jpeg, result = await room_service.staged_photo(
         analysis_id=analysis_id, layout=body.layout, db=db, ai_slots=ai_slots, detector=detector,
         segmenter=segmenter, inpainter=inpainter, moves=body.moves,

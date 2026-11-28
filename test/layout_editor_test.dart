@@ -515,4 +515,22 @@ void main() {
     expect(find.text('door'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
   });
+
+  testWidgets('colours put on the plan elsewhere while a move is not saved yet are kept by the save', (tester) async {
+    final h = _Harness();
+    final plan = _goodPlan();
+    await _pump(tester, h, plan: plan);
+    await tester.tap(find.text('Flip left ↔ right'));                  // a change, saved in 1.2 s
+    await tester.pump(const Duration(milliseconds: 300));
+    // Meanwhile a colour set is used on the style page: the same plan, coloured.
+    final coloured = plan.withItems([for (final i in plan.items) i.withColour('#123456')]);
+    await _pump(tester, h, plan: coloured);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    final last = h.saved.last;
+    expect(last.items.every((i) => i.colourHex == '#123456'), isTrue, reason: 'the colours stay');
+    final sofa = last.items.firstWhere((i) => i.furnitureType == 'sofa');
+    final before = plan.items.firstWhere((i) => i.furnitureType == 'sofa');
+    expect(sofa.xM, isNot(closeTo(before.xM, 0.001)), reason: 'and so does the move');
+  });
 }
