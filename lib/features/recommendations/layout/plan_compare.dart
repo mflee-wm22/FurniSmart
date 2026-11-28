@@ -55,9 +55,42 @@ bool samePlan(LayoutPlan a, LayoutPlan b) {
   return true;
 }
 
-/// Below the 2D plan: save the plan as A/B/C, see the saved ones, open the comparison.
+/// Below the 2D plan (v1.28): one button that opens the plan comparison in a sheet, so the
+/// page stays short. It says how many plans are saved.
+class PlanCompareButton extends ConsumerWidget {
+  const PlanCompareButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.l10n;
+    final saved = ref.watch(currentAnalysisProvider.select((c) => c?.analysis.savedPlans.length ?? 0));
+    return OutlinedButton.icon(
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
+            child: const SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(0, 0, 0, 16),
+              child: PlanCompareCard(bare: true),
+            ),
+          ),
+        ),
+      ),
+      icon: const Icon(Icons.compare),
+      label: Text(saved == 0 ? t.cmpOpen : '${t.cmpOpen} · ${t.cmpOpenCount(saved)}'),
+    );
+  }
+}
+
+/// Save the plan as A/B/C, see the saved ones, open the comparison.
 class PlanCompareCard extends ConsumerStatefulWidget {
-  const PlanCompareCard({super.key});
+  const PlanCompareCard({super.key, this.bare = false});
+
+  /// In the sheet of [PlanCompareButton]: no card around it.
+  final bool bare;
 
   @override
   ConsumerState<PlanCompareCard> createState() => _PlanCompareCardState();
@@ -99,9 +132,8 @@ class _PlanCompareCardState extends ConsumerState<PlanCompareCard> {
     // Saving the same arrangement twice would only make a pointless comparison.
     final duplicate = saved.where((p) => samePlan(p.plan, plan)).firstOrNull;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    final content = Padding(
+        padding: widget.bare ? const EdgeInsets.fromLTRB(16, 0, 16, 0) : const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Icon(Icons.compare, color: theme.colorScheme.primary),
@@ -163,8 +195,8 @@ class _PlanCompareCardState extends ConsumerState<PlanCompareCard> {
             ),
           ],
         ]),
-      ),
-    );
+      );
+    return widget.bare ? content : Card(child: content);
   }
 }
 

@@ -621,9 +621,9 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
           icon: const Icon(Icons.auto_fix_high),
           label: Text(t.layoutArrange),
         ),
-        const SizedBox(height: 4),
-        Text(t.layoutArrangeHint, style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 12),
+        // The longer explanations (Arrange for me, 3D, colours) are in the page's first-time tip
+        // and its "How to use this page" sheet (v1.28), so the plan itself stays short.
         Text(t.layoutEditHint, style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 8),
         _toolbar(t, selected, selectedOpening),
@@ -650,8 +650,6 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
             icon: const Icon(Icons.view_in_ar),
             label: Text(t.roomViewButton),
           ),
-          const SizedBox(height: 4),
-          Text(t.roomViewButtonHint, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
         ],
         if (selected != null) ...[
           const SizedBox(height: 4),
@@ -661,10 +659,6 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
         ],
         const SizedBox(height: 8),
         PlanLegend(showOpenings: _openings.isNotEmpty),
-        if (widget.colours.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(t.layoutColourNote, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-        ],
         const SizedBox(height: 4),
         _statusLine(t),
         if (_notes != null && _notes!.isNotEmpty) ...[

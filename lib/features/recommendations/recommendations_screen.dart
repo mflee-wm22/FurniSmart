@@ -12,6 +12,7 @@ import '../../data/models/room_analysis.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/widgets/colour_palette.dart';
 import '../../shared/widgets/feedback.dart';
+import '../../shared/widgets/first_tip.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import '../analysis/current_analysis_controller.dart';
 import '../analysis/room_type_selector.dart';
@@ -46,6 +47,9 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
   bool _busy = false;
   bool _autoSyncFailed = false;
   bool _syncScheduled = false;
+
+  /// The room-size fields are folded into one line once there is a plan (v1.28).
+  bool _sizeOpen = false;
 
   @override
   void didUpdateWidget(RecommendationsScreen old) {
@@ -160,6 +164,7 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
       final recs = await ref.read(furniSmartRepositoryProvider).generateRecommendations(analysisId,
           lengthM: length, widthM: width, referenceFurnitureId: reference?.$1, referenceWidthM: reference?.$2);
       ref.read(currentAnalysisProvider.notifier).setRecommendations(recs);
+      if (mounted) setState(() => _sizeOpen = false);
       _showLayout(); // the new plan is what the user wants to see
     } on ApiException catch (e) {
       if (mounted) showSnack(context, t.apiError(e), error: true);
@@ -201,7 +206,12 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
     return Scaffold(
         appBar: AppBar(
           title: const RoomTitle(),
-          actions: [const ReportButton(), if (!current.analysis.isSaved) const SaveAnalysisButton()],
+          actions: [
+            if (recs != null)
+              IconButton(tooltip: t.helpButton, icon: const Icon(Icons.help_outline), onPressed: _help),
+            const ReportButton(),
+            if (!current.analysis.isSaved) const SaveAnalysisButton(),
+          ],
           bottom: recs == null
               ? null
               : TabBar(
@@ -226,6 +236,17 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
                   children: [
                     _scroll([
                       ..._staleBanner(current),
+                      FirstTip(
+                        id: 'layout',
+                        icon: Icons.grid_view,
+                        title: t.tipLayoutTitle,
+                        lines: [
+                          t.tipLayout1,
+                          t.tipLayout2(t.layoutArrange),
+                          t.tipLayout3(t.roomViewButton),
+                          t.tipLayout4,
+                        ],
+                      ),
                       const RoomTypeSelector(),
                       const SizedBox(height: 16),
                       _form(current, recs),
@@ -255,6 +276,19 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
     );
   }
 
+  /// "How to use this page": every tab explained, whenever the user asks.
+  void _help() {
+    final t = context.l10n;
+    showHelpSheet(context, title: t.helpButton, parts: [
+      (Icons.grid_view, t.tabLayout, t.helpLayout(t.layoutArrange, t.roomViewButton)),
+      (Icons.straighten, t.helpRoomSizeTitle, t.helpRoomSize),
+      (Icons.style_outlined, t.tabStyle, t.helpStyle),
+      (Icons.palette_outlined, t.tabColours, t.helpColours),
+      (Icons.square_foot, t.tabSize, t.helpSize),
+      (Icons.share_outlined, t.helpShareTitle, t.helpShare),
+    ]);
+  }
+
   Widget _scroll(List<Widget> children) => ListView(padding: const EdgeInsets.all(16), children: children);
 
   /// Shown when furniture was corrected after the recommendations were made.
@@ -273,8 +307,49 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
     ];
   }
 
+  /// With a plan, the room size is one line ("Room size: 4.0 × 3.2 m, estimated from the photo")
+  /// with Change; an estimated size stands out and offers to measure a piece.
+  Widget _sizeLine(CurrentAnalysis current, Recommendations recs) {
+    final t = context.l10n;
+    final theme = Theme.of(context);
+    final estimated = recs.dimensionsEstimated;
+    final colour = estimated ? StatusColours.warning : theme.colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: estimated ? StatusColours.warning.withValues(alpha: 0.10) : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        border: estimated ? Border.all(color: StatusColours.warning) : null,
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(estimated ? Icons.warning_amber_rounded : Icons.straighten, color: colour),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.recSizeRow(recs.roomLengthM.toStringAsFixed(1), recs.roomWidthM.toStringAsFixed(1)),
+                  style: theme.textTheme.titleSmall),
+              Text(estimated ? t.recSizeEstimatedTag : t.recSizeSetTag, style: theme.textTheme.bodySmall),
+            ]),
+          ),
+          TextButton(onPressed: () => setState(() => _sizeOpen = true), child: Text(t.recSizeChange)),
+        ]),
+        if (estimated && current.analysis.detectedFurniture.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _measure(current),
+              icon: const Icon(Icons.straighten, size: 18),
+              label: Text(t.recMeasureInline),
+            ),
+          ),
+      ]),
+    );
+  }
+
   Widget _form(CurrentAnalysis current, Recommendations? recs) {
     final t = context.l10n;
+    if (recs != null && !_sizeOpen) return _sizeLine(current, recs);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -397,7 +472,7 @@ class _LayoutCard extends StatelessWidget {
                 stylePicks: stylePicks,
                 onShow3D: onShow3D,
               ),
-        if (plan != null) ...[const SizedBox(height: 16), const PlanCompareCard()],
+        if (plan != null) ...[const SizedBox(height: 12), const PlanCompareButton()],
       ],
     );
   }

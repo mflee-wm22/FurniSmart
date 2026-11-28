@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,9 @@ import '../../../data/models/recommendations.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../../shared/widgets/photo_viewer.dart';
+import '../../analysis/current_analysis_controller.dart';
+import '../../report/report_button.dart';
+import 'plan_compare.dart' show samePlan;
 
 /// "3D view": the whole plan as a room, with every piece where the plan puts it, in its colour,
 /// and the photo's wall and floor colours. It always shows the plan exactly: moved, removed and
@@ -21,6 +25,9 @@ import '../../../shared/widgets/photo_viewer.dart';
 /// assets/room3d): light and soft shadows, and the user turns it with one finger and zooms with
 /// two. The backend only sends what to draw (room_scene.py). Where the phone cannot draw 3D (no
 /// WebGL, or tests), the server's picture of the room is shown instead, as before (room_view.py).
+///
+/// Once the room is drawn the page takes a picture of it for the PDF report (v1.28), and the
+/// share button makes the report with the angle the user turned to.
 class RoomViewScreen extends ConsumerStatefulWidget {
   const RoomViewScreen({super.key, required this.analysisId, required this.plan});
 
@@ -34,6 +41,23 @@ class RoomViewScreen extends ConsumerStatefulWidget {
 
   /// The last scenes (per plan), so opening the same plan again needs no server.
   static final _scenes = <String, Map<String, dynamic>>{};
+
+  /// Pictures of the 3D room for the report, per plan (the last few).
+  static final _shots = <String, Uint8List>{};
+
+  static String _keyOf(String analysisId, LayoutPlan plan) => '$analysisId|${jsonEncode(plan.toJson())}';
+
+  /// The picture the 3D view took of exactly this plan, if it was opened since the app started.
+  static Uint8List? shotFor(String analysisId, LayoutPlan plan) => _shots[_keyOf(analysisId, plan)];
+
+  @visibleForTesting
+  static void keepShot(String analysisId, LayoutPlan plan, Uint8List jpeg) => _keepShot(_keyOf(analysisId, plan), jpeg);
+
+  static void _keepShot(String key, Uint8List jpeg) {
+    _shots.remove(key);
+    if (_shots.length > 3) _shots.remove(_shots.keys.first);
+    _shots[key] = jpeg;
+  }
 
   static Future<void> open(BuildContext context, {required String analysisId, required LayoutPlan plan}) =>
       Navigator.of(context).push(MaterialPageRoute<void>(
@@ -58,7 +82,11 @@ class _RoomViewScreenState extends ConsumerState<RoomViewScreen> {
   // Picture from the server (fallback)
   Uint8List? _image;
 
-  late final String _planKey = '${widget.analysisId}|${jsonEncode(widget.plan.toJson())}';
+  late final String _planKey = RoomViewScreen._keyOf(widget.analysisId, widget.plan);
+
+  // Picture for the report
+  Completer<Uint8List?>? _shot;
+  bool _sharing = false;
   String _key(String view) => '$_planKey|$view';
 
   @override
@@ -126,6 +154,19 @@ class _RoomViewScreenState extends ConsumerState<RoomViewScreen> {
     if (!mounted) return;
     if (message == 'ready') {
       setState(() => _shown = true);
+      _takeShot(); // ready for the report, even if the user does not share from here
+    } else if (message.startsWith('shot:')) {
+      Uint8List? jpeg;
+      try {
+        final data = message.substring(5);
+        if (data.isNotEmpty) jpeg = base64Decode(data);
+      } on FormatException {
+        jpeg = null;
+      }
+      if (jpeg != null) RoomViewScreen._keepShot(_planKey, jpeg);
+      final waiting = _shot;
+      _shot = null;
+      if (waiting != null && !waiting.isCompleted) waiting.complete(jpeg);
     } else if (message == 'nowebgl' || message.startsWith('error:')) {
       if (kDebugMode) debugPrint('3D view: $message');
       _fallBack();
@@ -141,6 +182,30 @@ class _RoomViewScreenState extends ConsumerState<RoomViewScreen> {
       _error = null;
     });
     _loadPicture();
+  }
+
+  /// Asks the page for a picture of the room as it is seen now.
+  Future<Uint8List?> _takeShot() {
+    final web = _web;
+    if (web == null || !_shown) return Future.value(null);
+    final waiting = _shot ??= Completer<Uint8List?>();
+    web.runJavaScript('snapshot(1400, 1000);').catchError((Object _) {
+      if (!waiting.isCompleted) waiting.complete(null);
+      _shot = null;
+    });
+    return waiting.future.timeout(const Duration(seconds: 15), onTimeout: () => null);
+  }
+
+  /// The report with this room as seen now (or the picture the page has of the plan already).
+  Future<void> _share() async {
+    setState(() => _sharing = true);
+    try {
+      final picture = _live ? await _takeShot() : _image;
+      if (!mounted) return;
+      await shareRoomReport(context, ref, view3d: picture ?? RoomViewScreen._shots[_planKey]);
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
   }
 
   void _pick(String view) {
@@ -252,8 +317,22 @@ class _RoomViewScreenState extends ConsumerState<RoomViewScreen> {
       showSelectedIcon: false,
       onSelectionChanged: (s) => _pick(s.first),
     );
+    // Sharing is for the room's own plan: a preview of unsaved colours or moves is not the report.
+    final saved = ref.watch(currentAnalysisProvider.select((c) => c?.recommendations?.layout));
+    final canShare = saved != null &&
+        samePlan(saved, widget.plan) &&
+        (_live ? _shown : _image != null);
     return Scaffold(
-      appBar: AppBar(title: Text(t.roomViewTitle)),
+      appBar: AppBar(title: Text(t.roomViewTitle), actions: [
+        if (canShare)
+          IconButton(
+            tooltip: t.roomViewShare,
+            onPressed: _sharing ? null : _share,
+            icon: _sharing
+                ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.share_outlined),
+          ),
+      ]),
       body: _live
           ? Padding(
               padding: const EdgeInsets.all(16),

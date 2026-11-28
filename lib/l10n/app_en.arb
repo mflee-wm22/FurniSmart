@@ -577,7 +577,6 @@
   },
   "chkWindowOk": "Nothing tall blocks the windows.",
   "layoutArrange": "Arrange for me",
-  "layoutArrangeHint": "The plan follows where things are in your photo, and only adds what is missing. Want a fresh start? This moves EVERY piece by interior-design rules and explains each choice. You can undo it.",
   "arrangeChoicesTitle": "{count} ways to arrange this room",
   "@arrangeChoicesTitle": {
     "placeholders": {
@@ -798,7 +797,6 @@
   "layoutColourTitle": "Colour for {item}",
   "layoutColourHint": "These are the colours recommended for your room.",
   "layoutColourDefault": "Default colour",
-  "layoutColourNote": "New pieces are painted in the best colour recommended for your room. Tap a piece, then Colour, to choose another.",
   "@layoutColourTitle": {
     "placeholders": {
       "item": {
@@ -1104,13 +1102,13 @@
   "obNext": "Next",
   "obStart": "Get started",
   "ob1Title": "Photograph your room",
-  "ob1Body": "Take or upload one photo. FurniSmart finds the wall, floor and main colours, and the furniture in the room.",
-  "ob2Title": "Get ideas",
-  "ob2Body": "Colour advice, furniture sizes that fit, and a 2D floor plan where you can move every piece.",
-  "ob3Title": "Will it match?",
-  "ob3Body": "Thinking of buying a sofa or a lamp? Upload its photo in Match to see if its colours suit your room.",
-  "ob4Title": "Save and share",
-  "ob4Body": "Your rooms are kept in History. Export a PDF report to share with family or a designer.",
+  "ob1Body": "Take or upload one photo. FurniSmart finds the furniture, the doors and windows, and the wall and floor colours.",
+  "ob2Title": "Plan it, see it in 3D",
+  "ob2Body": "Your room becomes a 2D floor plan. Drag the pieces, or tap “{arrange}” and pick one of up to 3 layouts. Then turn the whole room around in 3D.",
+  "ob3Title": "Pick a style and colours",
+  "ob3Body": "Choose a style such as MUJI or Nordic: every piece gets a colour that suits your wall and floor. Keep the colours you like as a colour set.",
+  "ob4Title": "Check and share",
+  "ob4Body": "Thinking of buying a sofa? Upload its photo in {match} to see if it suits your room. Share a PDF report with the plan, the 3D picture and the colours with family or a designer.",
   "settingsTutorial": "How to use FurniSmart",
   "settingsDeleting": "Deleting your account...",
   "settingsDeleted": "Your account has been deleted.",
@@ -1325,11 +1323,16 @@
   "roomViewBusy": "Drawing your room…",
   "roomViewNote": "Drawn from your 2D plan: every piece where you put it, with your wall and floor colours. Colours: a colour set you use first; otherwise pieces from your photo keep their own colour and new pieces get your style's colour. Front is the side your photo was taken from.",
   "roomViewHint": "Turn the room with one finger, zoom with two. Tap twice to go back to the side you picked.",
-  "roomViewButtonHint": "Your whole plan as a 3D room: turn and zoom it to see where every piece is, in its colour.",
   "styleNewTitle": "Colours of the new pieces",
   "styleNewHint": "These pieces were added in your 2D plan, so they are not in the photo above. Tap one to change its colour. Saved in a colour set, the colours go into the 2D plan and the 3D view.",
   "styleNewPickTitle": "Colour of the {item}",
-  "@styleNewPickTitle": {"placeholders": {"item": {"type": "String"}}},
+  "@styleNewPickTitle": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
   "styleNewPicks": "This style recommends",
   "styleNewPalette": "Other colours of this style",
   "styleNew3D": "Preview these colours in 3D",
@@ -1403,5 +1406,125 @@
         "type": "String"
       }
     }
-  }
+  },
+  "obWhatTitle": "What FurniSmart does",
+  "obWhatBody": "From one photo of your room, FurniSmart plans where your furniture can go and which colours suit it. No tape measure or design know-how needed.",
+  "@ob2Body": {
+    "placeholders": {
+      "arrange": {
+        "type": "String"
+      }
+    }
+  },
+  "@ob4Body": {
+    "placeholders": {
+      "match": {
+        "type": "String"
+      }
+    }
+  },
+  "homeStepsTitle": "How it works",
+  "homeStep1": "Take a photo of your room, or pick one from your gallery.",
+  "homeStep2": "Check the furniture found, then get a 2D plan and a 3D view.",
+  "homeStep3": "Pick a style and colours, then share the PDF report.",
+  "tipGotIt": "Got it",
+  "tipAnalysisTitle": "Your room is analysed",
+  "tipAnalysis1": "Below are the furniture and colours found. If something is wrong, tap “{button}”.",
+  "@tipAnalysis1": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
+  "tipAnalysis2": "Then tap “{button}” for your plan, 3D view, style and colours.",
+  "@tipAnalysis2": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
+  "tipLayoutTitle": "Your room, seen from above",
+  "tipLayout1": "Drag a piece to move it. Tap it to turn, resize, colour or remove it.",
+  "tipLayout2": "“{button}”: the app places every piece for you and offers up to 3 layouts. You can undo it.",
+  "@tipLayout2": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
+  "tipLayout3": "“{button}”: turn and zoom the whole room in 3D.",
+  "@tipLayout3": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
+  "tipLayout4": "The tabs at the top give style, colour and size advice. The ? button at the top explains this page again.",
+  "tipStyleTitle": "Pick a style",
+  "tipStyle1": "Each style gives every piece a colour that suits your wall and floor.",
+  "tipStyle2": "See the colours on your photo, change any piece, and save them as a colour set (up to 3).",
+  "tipStyle3": "Tap a saved set to use it: the 2D plan, the 3D view and the report then use its colours.",
+  "helpButton": "How to use this page",
+  "helpLayout": "Drag pieces to move them; tap one to turn, resize, colour or remove it. “{arrange}” places everything for you (up to 3 layouts to choose from). “{view3d}” shows the room in 3D. Below the plan you can save it and compare it with another one.",
+  "@helpLayout": {
+    "placeholders": {
+      "arrange": {
+        "type": "String"
+      },
+      "view3d": {
+        "type": "String"
+      }
+    }
+  },
+  "helpRoomSizeTitle": "Room size",
+  "helpRoomSize": "Leave it empty and the app estimates it from the photo. Type the real size, or measure one piece, for a more exact plan.",
+  "helpStyle": "Pick a style: every piece gets a colour that suits your wall and floor. See them on your photo, change any piece, and save them as a colour set. The set in use colours the 2D plan, the 3D view and the report.",
+  "helpColours": "Colours that go with your room, by colour rule. Tap one to see it on the furniture in your photo.",
+  "helpSize": "How much floor is still free, which furniture sizes fit, and tips for arranging the room.",
+  "helpShareTitle": "Report",
+  "helpShare": "The share button at the top makes a PDF report with the photo, the plan, the 3D picture, the style and the colours. Open the 3D view first to put that exact angle in the report.",
+  "recSizeRow": "Room size: {length} × {width} m",
+  "@recSizeRow": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      },
+      "width": {
+        "type": "String"
+      }
+    }
+  },
+  "recSizeEstimatedTag": "estimated from the photo",
+  "recSizeSetTag": "set by you",
+  "recSizeChange": "Change",
+  "cmpOpen": "Save and compare plans",
+  "cmpOpenCount": "{count} saved",
+  "@cmpOpenCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "roomViewShare": "Share report with this 3D picture",
+  "report3dTitle": "3D view",
+  "report3dNote": "Your plan drawn as a room, with your wall and floor colours and the colour chosen for each piece.",
+  "reportStyleTitle": "Style and colours",
+  "reportColourSet": "Colour set in use: {name}",
+  "@reportColourSet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportNoColourSet": "No colour set in use: pieces from the photo keep their own colour.",
+  "reportNoStyle": "No style chosen yet.",
+  "reportPieceColours": "Colour of each piece",
+  "reportPhotoColour": "as in the photo",
+  "reportNewPiece": "new"
 }

@@ -8,7 +8,7 @@
  * One finger turns the room, two fingers zoom; setView('front' | 'left' | 'right') moves the
  * camera to a corner. The walls between the camera and the room are left out ("doll's house"),
  * but they still cast their shadows, so the light does not jump while turning.
- * Messages to the app (channel FurniSmart): ready, nowebgl, error:<text>.
+ * Messages to the app (channel FurniSmart): ready, nowebgl, error:<text>, shot:<base64 JPEG>.
  */
 (function () {
   'use strict';
@@ -707,5 +707,48 @@
     }
   };
   window.setView = function (name) { goTo(name, true); };
+
+  /**
+   * A picture for the report (v1.28): the room as seen now (same direction and zoom), drawn at
+   * w × h on the page's background, sent as "shot:<base64 JPEG>" ("shot:" alone if it failed).
+   * It is drawn and read in one go, so the view on screen does not change.
+   */
+  window.snapshot = function (w, h) {
+    if (!root) { post('shot:'); return; }
+    w = w || 1400; h = h || 1000;
+    var saved = { theta: view.theta, phi: view.phi, dist: view.dist };
+    var aspect = camera.aspect, ratio = renderer.getPixelRatio();
+    var url = '';
+    try {
+      var zoom = view.dist / fitDistance();            // how far the user zoomed from "whole room"
+      renderer.setPixelRatio(1);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      view.dist = fitDistance() * zoom;
+      place();
+      renderer.render(scene, camera);
+      var c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      var g = c.getContext('2d');
+      var bg = g.createRadialGradient(w / 2, h * 0.4, 0, w / 2, h * 0.4, Math.max(w, h) * 0.75);
+      bg.addColorStop(0, '#FBFAF8'); bg.addColorStop(0.75, '#ECE9E3'); bg.addColorStop(1, '#E4E0D9');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, w, h);
+      g.drawImage(renderer.domElement, 0, 0, w, h);
+      url = c.toDataURL('image/jpeg', 0.88);
+    } catch (e) {
+      url = '';
+    }
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    view = saved;
+    place();
+    renderer.render(scene, camera);
+    var comma = url.indexOf(',');
+    post('shot:' + (comma > 0 ? url.substring(comma + 1) : ''));
+  };
   post('loaded');
 })();

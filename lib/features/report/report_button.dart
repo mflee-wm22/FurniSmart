@@ -7,14 +7,64 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 
+import '../../core/providers.dart';
+import '../../data/models/style.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/widgets/feedback.dart';
 import '../analysis/current_analysis_controller.dart';
+import '../recommendations/layout/room_view_screen.dart';
 import 'plan_image.dart';
 import 'report_pdf.dart';
 
-/// App-bar action: make a PDF report of the current room and open the share sheet
-/// (save to Files, send by WhatsApp or e-mail, print).
+/// Makes the PDF report of the current room and opens the share sheet (save to Files, send by
+/// WhatsApp or e-mail, print). Returns false if it could not be made.
+///
+/// The report has the plan in 3D (v1.28): [view3d] when the user shares from the 3D view (the
+/// angle they turned to), else the picture the 3D view took of this exact plan when it was last
+/// opened, else the server's picture of it.
+Future<bool> shareRoomReport(BuildContext context, WidgetRef ref, {Uint8List? view3d}) async {
+  final t = context.l10n;
+  final current = ref.read(currentAnalysisProvider);
+  if (current == null) return false;
+  showSnack(context, t.reportBusy, info: true);
+  final repo = ref.read(furniSmartRepositoryProvider);
+  final id = current.analysis.id;
+  final plan = current.recommendations?.layout;
+  final styleKey = current.analysis.selectedStyle;
+
+  Future<StyleRecommendation?> style() async {
+    if (styleKey == null) return null;
+    try {
+      return await repo.styleRecommendation(id, styleKey);
+    } catch (_) {
+      return null; // the report still has the style's name and the colours of the plan
+    }
+  }
+
+  Future<Uint8List?> picture() async {
+    if (plan == null) return null;
+    final shot = view3d ?? RoomViewScreen.shotFor(id, plan);
+    if (shot != null) return shot;
+    try {
+      return await repo.roomView(id, plan, 'front');
+    } catch (_) {
+      return null; // left out
+    }
+  }
+
+  try {
+    final styleF = style(), pictureF = picture();
+    final bytes = await makeRoomReport(current, t, view3d: await pictureF, style: await styleF);
+    if (!context.mounted) return false;
+    await Printing.sharePdf(bytes: bytes, filename: reportFileName(current.analysis.title));
+    return true;
+  } catch (_) {
+    if (context.mounted) showSnack(context, t.reportFailed, error: true);
+    return false;
+  }
+}
+
+/// App-bar action: share the PDF report of the current room (see [shareRoomReport]).
 class ReportButton extends ConsumerStatefulWidget {
   const ReportButton({super.key});
 
@@ -26,17 +76,9 @@ class _ReportButtonState extends ConsumerState<ReportButton> {
   bool _busy = false;
 
   Future<void> _export() async {
-    final t = context.l10n;
-    final current = ref.read(currentAnalysisProvider);
-    if (current == null) return;
     setState(() => _busy = true);
-    showSnack(context, t.reportBusy, info: true);
     try {
-      final bytes = await makeRoomReport(current, t);
-      if (!mounted) return;
-      await Printing.sharePdf(bytes: bytes, filename: reportFileName(current.analysis.title));
-    } catch (_) {
-      if (mounted) showSnack(context, t.reportFailed, error: true);
+      await shareRoomReport(context, ref);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -64,7 +106,8 @@ String reportFileName(String title) {
 }
 
 /// Downloads the pictures, draws the plan and builds the PDF.
-Future<Uint8List> makeRoomReport(CurrentAnalysis current, AppLocalizations t) async {
+Future<Uint8List> makeRoomReport(CurrentAnalysis current, AppLocalizations t,
+    {Uint8List? view3d, StyleRecommendation? style}) async {
   final recs = current.recommendations;
   final dio = Dio(BaseOptions(responseType: ResponseType.bytes, receiveTimeout: const Duration(seconds: 30)));
   Future<Uint8List?> fetch(String url) async {
@@ -107,6 +150,8 @@ Future<Uint8List> makeRoomReport(CurrentAnalysis current, AppLocalizations t) as
         for (var i = 0; i < walls.length; i++)
           if (wallBytes[i] != null) walls[i].wall: wallBytes[i]!,
       },
+      view3d: view3d,
+      style: style,
     ),
     t,
     fonts: await fontsF,

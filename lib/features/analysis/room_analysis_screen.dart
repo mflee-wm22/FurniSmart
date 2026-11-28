@@ -17,6 +17,7 @@ import '../../l10n/l10n.dart';
 import '../../shared/widgets/colour_palette.dart';
 import '../../shared/widgets/detection_overlay.dart';
 import '../../shared/widgets/feedback.dart';
+import '../../shared/widgets/first_tip.dart';
 import '../../shared/widgets/photo_viewer.dart';
 import '../../shared/widgets/save_analysis_button.dart';
 import '../report/report_button.dart';
@@ -205,6 +206,14 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
               const SizedBox(height: 8),
               TextButton(onPressed: _reset, child: Text(t.actionCancel)),
             ] else if (current != null) ...[
+              FirstTip(
+                id: 'analysis',
+                icon: Icons.check_circle_outline,
+                title: t.tipAnalysisTitle,
+                lines: [t.tipAnalysis1(t.analysisFixDetections), t.tipAnalysis2(t.analysisGetRecommendations)],
+                actionLabel: t.analysisGetRecommendations,
+                onAction: () => context.go(Routes.recommendationsLayout()),
+              ),
               TapToZoom(
                 onOpen: () => showPhotoViewer(
                   context,
@@ -303,6 +312,8 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
               const SizedBox(height: 24),
               _PickButtons(onPick: _pick),
               const SizedBox(height: 24),
+              const _HowItWorks(),
+              const SizedBox(height: 24),
               const PhotoTipsCard(),
             ],
           ],
@@ -317,6 +328,48 @@ class _RoomAnalysisScreenState extends ConsumerState<RoomAnalysisScreen> {
       counts[n] = (counts[n] ?? 0) + 1;
     }
     return counts.entries;
+  }
+}
+
+/// For someone new: the three steps from a photo to a shared report (v1.28).
+class _HowItWorks extends StatelessWidget {
+  const _HowItWorks();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final steps = [
+      (Icons.photo_camera_outlined, t.homeStep1),
+      (Icons.view_in_ar, t.homeStep2),
+      (Icons.palette_outlined, t.homeStep3),
+    ];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(t.homeStepsTitle, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 12),
+          for (var i = 0; i < steps.length; i++)
+            Padding(
+              padding: EdgeInsets.only(bottom: i == steps.length - 1 ? 0 : 12),
+              child: Row(children: [
+                CircleAvatar(
+                  radius: 16,
+                  backgroundColor: scheme.primaryContainer,
+                  child: Text('${i + 1}',
+                      style: TextStyle(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(width: 12),
+                Icon(steps[i].$1, size: 20, color: scheme.primary),
+                const SizedBox(width: 8),
+                Expanded(child: Text(steps[i].$2)),
+              ]),
+            ),
+        ]),
+      ),
+    );
   }
 }
 

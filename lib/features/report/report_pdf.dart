@@ -9,6 +9,7 @@ import '../../app/app_info.dart';
 import '../../data/models/compatibility_result.dart';
 import '../../data/models/recommendations.dart';
 import '../../data/models/room_analysis.dart';
+import '../../data/models/style.dart';
 import '../../l10n/l10n.dart';
 import '../compatibility/compatibility_screen.dart' show reasonText;
 import '../recommendations/layout/layout_check_text.dart';
@@ -27,7 +28,15 @@ class ReportData {
     this.plan,
     this.productPhotos = const {},
     this.wallPhotos = const {},
+    this.view3d,
+    this.style,
   });
+
+  /// A picture of the plan as a 3D room (JPEG), from the phone's 3D view or the server (v1.28).
+  final Uint8List? view3d;
+
+  /// The chosen style's palette and picks, for the style and colours section (v1.28).
+  final StyleRecommendation? style;
 
   /// Photos of the other walls by wall (left, right, bottom), when the user added any.
   final Map<String, Uint8List> wallPhotos;
@@ -82,7 +91,8 @@ String _date(DateTime when, String localeName) {
 }
 
 /// A one-file summary of a room: photo and colours, the colour advice, size and space,
-/// the 2D plan with its checks, and every product checked against the room.
+/// the 2D plan with its checks, the plan in 3D, the style and colours of every piece (v1.28),
+/// and every product checked against the room.
 /// Sections without data (no recommendations yet, no product checks) are left out.
 Future<Uint8List> buildReportPdf(ReportData d, AppLocalizations t, {ReportFonts? fonts}) {
   final theme = fonts == null
@@ -120,6 +130,8 @@ Future<Uint8List> buildReportPdf(ReportData d, AppLocalizations t, {ReportFonts?
         ..._titled(t.coloursTitle, _colourAdvice(t, recs)),
         ..._titled(t.spaceTitle, _space(t, recs)),
         if (recs.layout != null) ..._titled(t.layoutTitle, _plan(t, recs.layout!, d.plan)),
+        if (recs.layout != null && d.view3d != null) ..._titled(t.report3dTitle, [_view3d(t, d.view3d!)]),
+        if (recs.layout != null) ..._titled(t.reportStyleTitle, _styleAndColours(t, d.analysis, recs.layout!, d.style)),
         if (recs.arrangementSuggestions.isNotEmpty)
           ..._titled(recs.arrangementSuggestions.first.scenario == 'empty' ? t.tipsEmptyTitle : t.tipsTitle, [
             for (final a in recs.arrangementSuggestions)
@@ -433,6 +445,84 @@ List<pw.Widget> _plan(AppLocalizations t, LayoutPlan plan, Uint8List? png) {
               CheckStatus.warning => _warning,
               CheckStatus.error => _danger,
             }),
+  ];
+}
+
+pw.Widget _view3d(AppLocalizations t, Uint8List jpeg) => pw.Column(children: [
+      pw.ConstrainedBox(
+        constraints: const pw.BoxConstraints(maxHeight: 360, maxWidth: 515),
+        child: pw.ClipRRect(
+          horizontalRadius: 6,
+          verticalRadius: 6,
+          child: pw.Image(pw.MemoryImage(jpeg), fit: pw.BoxFit.contain),
+        ),
+      ),
+      pw.SizedBox(height: 4),
+      pw.Text(t.report3dNote, style: const pw.TextStyle(fontSize: 8, color: _grey)),
+    ]);
+
+/// The chosen style (its name, what it is, its palette), the colour set in use, and the colour
+/// of every piece on the plan: its own colour from the photo, the set's, or the style's.
+List<pw.Widget> _styleAndColours(AppLocalizations t, RoomAnalysis a, LayoutPlan plan, StyleRecommendation? style) {
+  final key = a.selectedStyle;
+  final picks = <String, String>{
+    if (style != null)
+      for (final p in style.picks.reversed) p.furnitureType: p.hexCode, // reversed: the first pick wins
+  };
+  final set = a.colourSets.activeSet;
+  // One line per kind of piece and colour: "Sofa", "Chair × 2", "TV stand (new)".
+  final rows = <(String, String?, bool), int>{};
+  for (final item in plan.items) {
+    final hex = item.colourHex ?? (item.suggested ? picks[item.furnitureType] : null);
+    final k = (item.furnitureType, hex?.toUpperCase(), item.suggested);
+    rows[k] = (rows[k] ?? 0) + 1;
+  }
+  pw.Widget piece((String, String?, bool) k, int n) => pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: pw.BoxDecoration(border: pw.Border.all(color: _line, width: 0.6), borderRadius: pw.BorderRadius.circular(4)),
+        child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
+          pw.Container(
+            width: 12,
+            height: 12,
+            decoration: pw.BoxDecoration(
+              color: k.$2 == null ? PdfColors.white : _hex(k.$2!),
+              border: pw.Border.all(color: k.$2 == null ? _grey : _line, width: 0.6),
+              borderRadius: pw.BorderRadius.circular(2),
+            ),
+          ),
+          pw.SizedBox(width: 5),
+          pw.Text(
+            '${t.furniture(k.$1)}${n > 1 ? ' × $n' : ''}${k.$3 ? ' (${t.reportNewPiece})' : ''}'
+            '${k.$2 == null ? ' · ${t.reportPhotoColour}' : ' · ${k.$2}'}',
+            style: const pw.TextStyle(fontSize: 8),
+          ),
+        ]),
+      );
+  return [
+    pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      if (key == null)
+        pw.Text(t.reportNoStyle, style: const pw.TextStyle(color: _grey))
+      else ...[
+        pw.Text(t.styleName(key), style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+        pw.Text(t.styleDescription(key), style: const pw.TextStyle(color: _grey)),
+        if (style != null && style.palette.isNotEmpty) ...[
+          pw.SizedBox(height: 6),
+          pw.Text(t.stylePalette, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 3),
+          pw.Wrap(spacing: 8, runSpacing: 6, children: [for (final hex in style.palette) _swatch(hex, size: 26)]),
+        ],
+      ],
+      pw.SizedBox(height: 8),
+      pw.Text(set == null ? t.reportNoColourSet : t.reportColourSet(set.name),
+          style: pw.TextStyle(fontWeight: set == null ? pw.FontWeight.normal : pw.FontWeight.bold)),
+    ]),
+    if (rows.isNotEmpty)
+      pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.SizedBox(height: 8),
+        pw.Text(t.reportPieceColours, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 4),
+        pw.Wrap(spacing: 6, runSpacing: 6, children: [for (final e in rows.entries) piece(e.key, e.value)]),
+      ]),
   ];
 }
 

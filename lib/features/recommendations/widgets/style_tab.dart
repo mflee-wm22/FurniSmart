@@ -10,6 +10,7 @@ import '../../../data/models/style.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/colour_palette.dart';
 import '../../../shared/widgets/feedback.dart';
+import '../../../shared/widgets/first_tip.dart';
 import '../../analysis/current_analysis_controller.dart';
 import 'colour_preview_sheet.dart';
 import 'style_photo_card.dart';
@@ -63,6 +64,12 @@ class _StyleTabState extends ConsumerState<StyleTab> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            FirstTip(
+              id: 'style',
+              icon: Icons.style_outlined,
+              title: t.tipStyleTitle,
+              lines: [t.tipStyle1, t.tipStyle2, t.tipStyle3],
+            ),
             Text(t.styleIntro, style: Theme.of(context).textTheme.bodyMedium),
             const SizedBox(height: 12),
             _SurfaceRow(wall: o.wallColour, floor: o.floorColour),

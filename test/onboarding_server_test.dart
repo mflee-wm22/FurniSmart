@@ -22,8 +22,8 @@ class _FakeRepo extends Fake implements FurniSmartRepository {
 }
 
 void main() {
-  testWidgets('tutorial: 4 pages, then remembered as done', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+  testWidgets('tutorial: 5 pages, then remembered as done and the tips shown again', (tester) async {
+    SharedPreferences.setMockInitialValues({'tip.layout': true});
     final prefs = await SharedPreferences.getInstance();
     final router = GoRouter(initialLocation: '/welcome', routes: [
       GoRoute(path: '/welcome', builder: (_, _) => const OnboardingScreen()),
@@ -45,8 +45,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Photograph your room'), findsOneWidget);
-    for (final title in ['Get ideas', 'Will it match?', 'Save and share']) {
+    expect(find.text('What FurniSmart does'), findsOneWidget);
+    for (final title in ['Photograph your room', 'Plan it, see it in 3D', 'Pick a style and colours', 'Check and share']) {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(find.text(title), findsOneWidget);
@@ -57,6 +57,7 @@ void main() {
 
     expect(find.text('home'), findsOneWidget);
     expect(prefs.getBool(OnboardingScreen.doneKey), isTrue);
+    expect(prefs.getBool('tip.layout'), isNull);
   });
 
   test('server status: quiet when fast, "waking" when slow, "offline" on failure', () async {

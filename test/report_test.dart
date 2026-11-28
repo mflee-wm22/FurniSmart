@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:furnismart/data/models/colour_sets.dart';
+import 'package:furnismart/data/models/style.dart';
 import 'package:furnismart/features/report/plan_image.dart';
 import 'package:furnismart/features/report/report_button.dart';
 import 'package:furnismart/features/report/report_pdf.dart';
@@ -53,6 +55,33 @@ void main() {
     expect(pdf.length, greaterThan(5000));
     final text = latin1.decode(pdf);
     expect(RegExp(r'/Type\s*/Page\b').allMatches(text).length, greaterThanOrEqualTo(2));
+  });
+
+  test('the report has the plan in 3D and the style and colours of every piece (v1.28)', () async {
+    final room = sampleRoom().withStyle('muji').withColourSets(const ColourSets(sets: [
+      ColourScheme(id: 's1', name: 'Light wood', style: 'muji', colours: {'f1': '#C8A27A'}),
+    ], active: 's1'));
+    const style = StyleRecommendation(style: 'muji', palette: ['#F2EDE4', '#C8A27A', '#8B6B4A'], picks: [
+      StylePick(furnitureType: 'coffee table', hexCode: '#C8A27A', score: 90),
+    ]);
+    Future<Uint8List> build({Uint8List? view3d, StyleRecommendation? style}) async => buildReportPdf(
+          ReportData(
+            analysis: room,
+            recommendations: sampleRecs(),
+            madeAt: DateTime(2026, 11, 29),
+            view3d: view3d,
+            style: style,
+          ),
+          t,
+        );
+    final without = await build();
+    final full = await build(view3d: await _png(1400, 1000), style: style);
+    expect(latin1.decode(full.sublist(0, 5)), '%PDF-');
+    expect(full.length, greaterThan(without.length), reason: 'the 3D picture is in it');
+    // Without a style or a colour set it still works.
+    final plain = await buildReportPdf(
+        ReportData(analysis: sampleRoom(), recommendations: sampleRecs(), madeAt: DateTime(2026, 11, 29)), t);
+    expect(latin1.decode(plain.sublist(0, 5)), '%PDF-');
   });
 
   test('a room without recommendations or checks still makes a report', () async {

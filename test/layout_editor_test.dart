@@ -100,7 +100,6 @@ void main() {
       final suggested = _fillOf(tester, 'coffee table')!;
       expect((suggested.g * 255).round(), greaterThan((suggested.r * 255).round()), reason: 'it is green');
       expect(_fillOf(tester, 'sofa'), isNot(equals(suggested)));
-      expect(find.textContaining('best colour recommended'), findsOneWidget);
     });
 
     testWidgets('a piece can be given another recommended colour, which is saved with the plan', (tester) async {

@@ -37,7 +37,8 @@ const _plan = LayoutPlan(roomLengthM: 4, roomWidthM: 3.5, items: [
 ]);
 
 Widget _app(Widget home, {List overrides = const []}) => ProviderScope(
-      overrides: [...overrides],
+      // The 3D view looks at the room's own plan (sharing is only for that): no one signed in here.
+      overrides: [currentSessionProvider.overrideWithValue(null), ...overrides],
       child: MaterialApp(
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,

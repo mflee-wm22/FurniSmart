@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../app/routes.dart';
 import '../../core/settings/app_settings.dart';
 import '../../l10n/l10n.dart';
+import '../../shared/widgets/first_tip.dart';
 
-/// Shown once, on the first launch (and again from Me > How to use FurniSmart):
-/// photo -> ideas -> match a product -> save and share.
+/// Shown once, on the first launch (and again from Me > How to use FurniSmart): what the app is
+/// for, then photo -> plan and 3D -> style and colours -> match a product and share (v1.28).
+/// Finishing it shows the pages' first-time tips again.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -37,7 +39,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _finish() async {
-    await ref.read(sharedPreferencesProvider).setBool(OnboardingScreen.doneKey, true);
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(OnboardingScreen.doneKey, true);
+    await FirstTip.showAllAgain(prefs);
     if (!mounted) return;
     // Opened again from the Me tab: go back there. First launch: on to login.
     if (context.canPop()) {
@@ -53,10 +57,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final pages = [
+      _Page(Icons.chair_outlined, t.obWhatTitle, t.obWhatBody),
       _Page(Icons.photo_camera_outlined, t.ob1Title, t.ob1Body),
-      _Page(Icons.auto_awesome_outlined, t.ob2Title, t.ob2Body),
-      _Page(Icons.chair_outlined, t.ob3Title, t.ob3Body),
-      _Page(Icons.picture_as_pdf_outlined, t.ob4Title, t.ob4Body),
+      _Page(Icons.view_in_ar, t.ob2Title, t.ob2Body(t.layoutArrange)),
+      _Page(Icons.palette_outlined, t.ob3Title, t.ob3Body),
+      _Page(Icons.share_outlined, t.ob4Title, t.ob4Body(t.navCheck)),
     ];
     final last = _index == pages.length - 1;
 
