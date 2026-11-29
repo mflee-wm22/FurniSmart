@@ -5,6 +5,7 @@ import '../models/colour_sets.dart';
 import '../models/compatibility_result.dart';
 import '../models/history.dart';
 import '../models/profile.dart';
+import '../models/piece_colours.dart';
 import '../models/recommendations.dart';
 import '../models/room_analysis.dart';
 import '../models/style.dart';
@@ -89,6 +90,11 @@ class FurniSmartRepository {
 
   Future<StyleOverview> styleOverview(String analysisId) async =>
       StyleOverview.fromJson(await _api.getJson('/v1/rooms/$analysisId/styles'));
+
+  /// How the 3D view colours pieces without a colour of their own (v1.29): the 2D plan and the
+  /// report use the same colours.
+  Future<PieceColours> pieceColours(String analysisId) async =>
+      PieceColours.fromJson(await _api.getJson('/v1/rooms/$analysisId/piece-colours'));
 
   Future<StyleRecommendation> styleRecommendation(String analysisId, String style) async =>
       StyleRecommendation.fromJson(await _api.getJson('/v1/rooms/$analysisId/styles/$style'));

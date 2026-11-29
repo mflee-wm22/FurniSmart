@@ -15,7 +15,9 @@ import '../../shared/widgets/save_analysis_button.dart';
 import '../analysis/current_analysis_controller.dart';
 import '../analysis/room_type_selector.dart';
 import '../report/report_button.dart';
+import '../../data/models/piece_colours.dart';
 import 'layout/plan_compare.dart';
+import 'piece_colours_provider.dart';
 import 'layout/room_view_screen.dart';
 import 'layout/layout_editor.dart';
 import 'widgets/measure_dialog.dart';
@@ -202,6 +204,8 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
     final style = current.analysis.selectedStyle;
     final styleDetail = style == null ? null : ref.watch(styleDetailProvider((current.analysis.id, style))).value;
     final stylePicks = styleDetail == null ? const <String, List<String>>{} : picksByTypeOf(styleDetail);
+    // Every piece in the 3D view's colour (photo colour, style colour, default), v1.29.
+    final pieceColours = ref.watch(pieceColoursProvider).value;
 
     return Scaffold(
         appBar: AppBar(
@@ -256,6 +260,7 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
                         onSave: ref.read(currentAnalysisProvider.notifier).saveLayout,
                         onReset: () => _regenerateSameSize(current, confirm: false),
                         stylePicks: stylePicks,
+                        pieceColours: pieceColours,
                         onShow3D: (plan) => RoomViewScreen.open(context, analysisId: current.analysis.id, plan: plan),
                       ),
                     ]),
@@ -440,9 +445,11 @@ class _LayoutCard extends StatelessWidget {
     required this.onReset,
     required this.colours,
     this.stylePicks = const {},
+    this.pieceColours,
     this.onShow3D,
   });
 
+  final PieceColours? pieceColours;
   final Recommendations recs;
   final List<String> colours;
   final Map<String, List<String>> stylePicks;
@@ -467,6 +474,7 @@ class _LayoutCard extends StatelessWidget {
                 onSave: onSave,
                 onReset: onReset,
                 stylePicks: stylePicks,
+                pieceColours: pieceColours,
                 onShow3D: onShow3D,
               ),
         if (plan != null) ...[const SizedBox(height: 12), const PlanCompareButton()],

@@ -1509,5 +1509,27 @@
   "settingsAccountSecurityHint": "Sign-in methods, password, delete account",
   "settingsHelp": "Help",
   "settingsShowTips": "Show the tips again",
-  "settingsTipsShown": "The tips will show again on each page."
+  "settingsTipsShown": "The tips will show again on each page.",
+  "reportShoppingTitle": "Furniture to add",
+  "reportShoppingHint": "New pieces the plan suggests: the floor space each takes (width × depth) and its colour. Measure before you buy.",
+  "reportSetsTitle": "My colour sets",
+  "reportSavedPlansTitle": "Saved plans",
+  "reportPlanFacts": "Fit {score}/100 · {problems} to check · {free}% of the floor free · {pieces} pieces",
+  "@reportPlanFacts": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      },
+      "problems": {
+        "type": "int"
+      },
+      "free": {
+        "type": "int"
+      },
+      "pieces": {
+        "type": "int"
+      }
+    }
+  },
+  "reportCurrentPlan": "(the plan above)"
 }

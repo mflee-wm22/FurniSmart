@@ -143,3 +143,35 @@ def test_a_plan_made_again_gets_the_colours_of_the_set_in_use():
     assert room_service.apply_active_colour_set(plan, {"active": None, "sets": sets["sets"]}) == plan
     assert room_service.apply_active_colour_set(plan, None) == plan
     assert room_service.apply_active_colour_set(plan, {"active": "b", "sets": "broken"}) == plan
+
+
+def test_piece_colours_give_the_app_the_same_colours_as_the_3d_view(monkeypatch):
+    """v1.29: the 2D plan and the report colour every piece as the 3D view does."""
+    photo = Image.new("RGB", (400, 300), (230, 230, 230))
+    photo.paste((40, 70, 140), (100, 100, 300, 250))
+    buf = io.BytesIO()
+    photo.save(buf, format="JPEG", quality=95)
+
+    async def get_analysis(db, analysis_id):
+        return {"image_path": "p.jpg", "selected_style": "nordic", "dominant_colours": [],
+                "wall_colour": WALL, "floor_colour": None,
+                "detected_furniture": [{"id": 9, "class_name": "sofa", "bbox_x": 100, "bbox_y": 100,
+                                        "bbox_width": 200, "bbox_height": 150, "confidence_score": 0.9}]}
+
+    class Db:
+        async def download(self, path):
+            return buf.getvalue()
+
+    monkeypatch.setattr(room_service.repository, "get_analysis", get_analysis)
+    rid = uuid4()
+    colours = asyncio.run(room_service.piece_colours(analysis_id=rid, db=Db()))
+    layout = ApiPlan(room_length_m=4.0, room_width_m=3.5, items=[
+        ApiItem(furniture_type="sofa", x_m=1.0, y_m=0.0, width_m=2.0, depth_m=0.9, status="existing", photo_id="9"),
+        ApiItem(furniture_type="chair", x_m=3.0, y_m=2.5, width_m=0.5, depth_m=0.5, status="suggested"),
+        ApiItem(furniture_type="lamp", x_m=0.1, y_m=2.5, width_m=0.4, depth_m=0.4, status="existing")])
+    scene = asyncio.run(room_service.room_scene(analysis_id=rid, layout=layout, db=Db()))
+    sofa, chair, lamp = scene["pieces"]
+    assert colours.photo["9"] == sofa["colour"]                     # photo piece: its own colour
+    assert colours.style["chair"] == chair["colour"]                # new piece: the style's
+    assert colours.defaults["lamp"] == lamp["colour"]               # neither: the type's default
+    assert colours.fallback == room_scene.FALLBACK_COLOUR

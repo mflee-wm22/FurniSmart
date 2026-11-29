@@ -17,20 +17,18 @@ final _scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF8B5E3C));
 const _doorColour = Color(0xFF8D6E63);
 const _windowColour = Color(0xFF4FC3F7);
 
-/// Legend colours for the report: pieces already in the room, and suggested pieces.
-Color get planExistingColour => _scheme.primary;
-Color get planSuggestedColour => _scheme.tertiary;
-
 /// The 2D plan drawn as a PNG for the PDF report, the same way the app draws it: floor-plan
 /// symbols facing their wall, a 1 m grid, door swings, doors and windows, and each piece's name.
 ///
 /// [label] turns a furniture type into its name in the user's language. [colours] are the
 /// room's recommended colours, best first (new pieces are drawn in the first one, as in the app).
+/// [colourOf] gives every piece its colour as in the 3D view (PieceColours.of, v1.29).
 Future<Uint8List> renderPlanPng(
   LayoutPlan plan, {
   required String Function(String type) label,
   List<String> colours = const [],
   double maxWidthPx = 1400,
+  String? Function(LayoutItem item)? colourOf,
 }) async {
   final length = plan.roomLengthM, width = plan.roomWidthM;
   final scale = math.min(160.0, maxWidthPx / length); // pixels per metre
@@ -66,7 +64,7 @@ Future<Uint8List> renderPlanPng(
   final order = List.generate(plan.items.length, (i) => i)
     ..sort((a, b) => (plan.items[a].furnitureType == 'rug' ? 0 : 1).compareTo(plan.items[b].furnitureType == 'rug' ? 0 : 1));
   for (final i in order) {
-    _piece(canvas, plan, i, scale, report.statusOf(i), colours.firstOrNull, label);
+    _piece(canvas, plan, i, scale, report.statusOf(i), colours.firstOrNull, label, colourOf);
   }
 
   // Doors and windows on top.
@@ -106,9 +104,9 @@ void _paintAt(Canvas canvas, Box b, double scale, CustomPainter painter) {
 }
 
 void _piece(Canvas canvas, LayoutPlan plan, int i, double scale, CheckStatus? status, String? newColour,
-    String Function(String) label) {
+    String Function(String) label, String? Function(LayoutItem item)? colourOf) {
   final item = plan.items[i];
-  final hex = item.colourHex ?? (item.suggested ? newColour : null);
+  final hex = item.colourHex ?? colourOf?.call(item) ?? (item.suggested ? newColour : null);
   final colour = hex == null ? null : colorFromHex(hex);
   final base = colour ?? (item.suggested ? _scheme.tertiary : _scheme.primary);
   final isRug = item.furnitureType == 'rug';

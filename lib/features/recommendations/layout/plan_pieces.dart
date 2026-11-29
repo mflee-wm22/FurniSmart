@@ -223,8 +223,10 @@ class PlanLegend extends StatelessWidget {
       runSpacing: 4,
       alignment: WrapAlignment.center,
       children: [
-        _swatch(context, scheme.primary, t.layoutExisting, dashed: false),
-        _swatch(context, scheme.tertiary, t.layoutSuggested, dashed: true),
+        // Pieces are drawn in their own colours (as in the 3D view, v1.29): the border tells them
+        // apart - solid for pieces in the room, dashed for suggested ones.
+        _swatch(context, scheme.onSurfaceVariant, t.layoutExisting, dashed: false, fill: 0.25),
+        _swatch(context, scheme.onSurfaceVariant, t.layoutSuggested, dashed: true, fill: 0.08),
         if (showOpenings) ...[
           _swatch(context, const Color(0xFF8D6E63), t.furnDoor, dashed: false),
           _swatch(context, const Color(0xFF4FC3F7), t.furnWindow, dashed: false),
@@ -233,7 +235,7 @@ class PlanLegend extends StatelessWidget {
     );
   }
 
-  Widget _swatch(BuildContext context, Color colour, String label, {required bool dashed}) => Row(
+  Widget _swatch(BuildContext context, Color colour, String label, {required bool dashed, double? fill}) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
@@ -241,7 +243,7 @@ class PlanLegend extends StatelessWidget {
             height: 12,
             child: CustomPaint(
               painter: DashedBorderPainter(colour: colour, dashed: dashed),
-              child: ColoredBox(color: colour.withValues(alpha: dashed ? 0.15 : 0.85)),
+              child: ColoredBox(color: colour.withValues(alpha: fill ?? (dashed ? 0.15 : 0.85))),
             ),
           ),
           const SizedBox(width: 6),

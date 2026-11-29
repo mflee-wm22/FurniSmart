@@ -752,5 +752,11 @@
   "settingsAccountSecurityHint": "登入方式、密碼、刪除帳號",
   "settingsHelp": "幫助",
   "settingsShowTips": "重新顯示使用提示",
-  "settingsTipsShown": "每一頁的使用提示會再出現。"
+  "settingsTipsShown": "每一頁的使用提示會再出現。",
+  "reportShoppingTitle": "需要添購的家具",
+  "reportShoppingHint": "方案建議新增的家具：每件佔的地面大小（寬 × 深）和顏色。購買前請再量一次。",
+  "reportSetsTitle": "我的配色方案",
+  "reportSavedPlansTitle": "儲存的方案",
+  "reportPlanFacts": "合適度 {score}/100 · {problems} 個要注意 · 地板空出 {free}% · {pieces} 件家具",
+  "reportCurrentPlan": "（就是上面的方案）"
 }

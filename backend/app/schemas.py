@@ -190,6 +190,16 @@ class StyleRecommendation(BaseModel):
     picks: list[StylePick]
 
 
+class PieceColours(BaseModel):
+    """How the 3D view colours a piece the plan gives no colour (v1.29), so the app's 2D plan and
+    report colour it the same way: the photo piece's own colour (by detection id), else for a new
+    piece the chosen style's colour for its type, else the type's default (else fallback)."""
+    photo: dict[str, str]
+    style: dict[str, str]
+    defaults: dict[str, str]
+    fallback: str
+
+
 class StyleOverview(BaseModel):
     matches: list[StyleMatch]          # best first
     wall_colour: DominantColour | None

@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 
 import '../../core/providers.dart';
+import '../../data/models/piece_colours.dart';
 import '../../data/models/style.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/widgets/feedback.dart';
@@ -41,6 +42,15 @@ Future<bool> shareRoomReport(BuildContext context, WidgetRef ref, {Uint8List? vi
     }
   }
 
+  Future<PieceColours?> pieceColours() async {
+    if (plan == null) return null;
+    try {
+      return await repo.pieceColours(id);
+    } catch (_) {
+      return null; // the plan's own colours only
+    }
+  }
+
   Future<Uint8List?> picture() async {
     if (plan == null) return null;
     final shot = view3d ?? RoomViewScreen.shotFor(id, plan);
@@ -53,8 +63,9 @@ Future<bool> shareRoomReport(BuildContext context, WidgetRef ref, {Uint8List? vi
   }
 
   try {
-    final styleF = style(), pictureF = picture();
-    final bytes = await makeRoomReport(current, t, view3d: await pictureF, style: await styleF);
+    final styleF = style(), pictureF = picture(), coloursF = pieceColours();
+    final bytes = await makeRoomReport(current, t,
+        view3d: await pictureF, style: await styleF, pieceColours: await coloursF);
     if (!context.mounted) return false;
     await Printing.sharePdf(bytes: bytes, filename: reportFileName(current.analysis.title));
     return true;
@@ -107,7 +118,7 @@ String reportFileName(String title) {
 
 /// Downloads the pictures, draws the plan and builds the PDF.
 Future<Uint8List> makeRoomReport(CurrentAnalysis current, AppLocalizations t,
-    {Uint8List? view3d, StyleRecommendation? style}) async {
+    {Uint8List? view3d, StyleRecommendation? style, PieceColours? pieceColours}) async {
   final recs = current.recommendations;
   final dio = Dio(BaseOptions(responseType: ResponseType.bytes, receiveTimeout: const Duration(seconds: 30)));
   Future<Uint8List?> fetch(String url) async {
@@ -130,7 +141,16 @@ Future<Uint8List> makeRoomReport(CurrentAnalysis current, AppLocalizations t,
   final walls = current.analysis.extraPhotos;
   final wallF = Future.wait([for (final w in walls) fetch(w.imageUrl)]);
   final fontsF = _loadFonts(t, current);
-  final plan = recs?.layout == null ? null : await renderPlanPng(recs!.layout!, label: t.furniture, colours: colours);
+  final colourOf = pieceColours?.of;
+  final plan = recs?.layout == null
+      ? null
+      : await renderPlanPng(recs!.layout!, label: t.furniture, colours: colours, colourOf: colourOf);
+  final saved = current.analysis.savedPlans;
+  final savedImages = <int, Uint8List>{
+    if (recs != null)
+      for (var i = 0; i < saved.length; i++)
+        i: await renderPlanPng(saved[i].plan, label: t.furniture, colours: colours, colourOf: colourOf, maxWidthPx: 600),
+  };
   final products = await productF;
   final wallBytes = await wallF;
 
@@ -152,6 +172,8 @@ Future<Uint8List> makeRoomReport(CurrentAnalysis current, AppLocalizations t,
       },
       view3d: view3d,
       style: style,
+      pieceColours: pieceColours,
+      savedPlanImages: savedImages,
     ),
     t,
     fonts: await fontsF,

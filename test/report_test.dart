@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:furnismart/data/models/colour_sets.dart';
+import 'package:furnismart/data/models/piece_colours.dart';
+import 'package:furnismart/data/models/recommendations.dart';
+import 'package:furnismart/data/models/room_analysis.dart';
 import 'package:furnismart/data/models/style.dart';
 import 'package:furnismart/features/report/plan_image.dart';
 import 'package:furnismart/features/report/report_button.dart';
@@ -82,6 +85,35 @@ void main() {
     final plain = await buildReportPdf(
         ReportData(analysis: sampleRoom(), recommendations: sampleRecs(), madeAt: DateTime(2026, 11, 29)), t);
     expect(latin1.decode(plain.sublist(0, 5)), '%PDF-');
+  });
+
+  test('the report has everything the room saved: furniture to add, colour sets, saved plans (v1.30)', () async {
+    final recs = sampleRecs();
+    final plan = recs.layout!;
+    final room = sampleRoom().withColourSets(const ColourSets(sets: [
+      ColourScheme(id: 's1', name: 'Light wood', style: 'muji', colours: {'f1': '#C8A97E'}, styleColours: {'rug': '#E6E1D8'}),
+      ColourScheme(id: 's2', name: 'Blue', style: 'room', colours: {}, byType: {'sofa': '#2E5A88'}),
+    ], active: 's2')).withSavedPlans([
+      SavedPlan(name: 'Plan A', plan: plan, savedAt: DateTime(2026, 11, 28)),
+      SavedPlan(name: 'Plan B', plan: plan.withItems(plan.items.take(2).toList()), savedAt: DateTime(2026, 11, 29)),
+    ]);
+    const colours = PieceColours(photo: {'f1': '#963C28'}, style: {'rug': '#E6E1D8'}, defaults: {'coffee table': '#8B6B4A'});
+    Future<Uint8List> png(LayoutPlan p) => renderPlanPng(p, label: t.furniture, maxWidthPx: 300, colourOf: colours.of);
+    final bare = await buildReportPdf(
+        ReportData(analysis: sampleRoom(), recommendations: recs, madeAt: DateTime(2026, 11, 29)), t);
+    final full = await buildReportPdf(
+      ReportData(
+        analysis: room,
+        recommendations: recs,
+        madeAt: DateTime(2026, 11, 29),
+        plan: await png(plan),
+        pieceColours: colours,
+        savedPlanImages: {0: await png(room.savedPlans[0].plan), 1: await png(room.savedPlans[1].plan)},
+      ),
+      t,
+    );
+    expect(latin1.decode(full.sublist(0, 5)), '%PDF-');
+    expect(full.length, greaterThan(bare.length + 2000), reason: 'the saved plans and colour sets are in it');
   });
 
   test('a room without recommendations or checks still makes a report', () async {

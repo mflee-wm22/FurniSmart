@@ -752,5 +752,11 @@
   "settingsAccountSecurityHint": "Cara log masuk, kata laluan, padam akaun",
   "settingsHelp": "Bantuan",
   "settingsShowTips": "Tunjukkan tip semula",
-  "settingsTipsShown": "Tip akan dipaparkan semula pada setiap halaman."
+  "settingsTipsShown": "Tip akan dipaparkan semula pada setiap halaman.",
+  "reportShoppingTitle": "Perabot untuk ditambah",
+  "reportShoppingHint": "Perabot baharu yang dicadangkan oleh pelan: ruang lantai setiap satu (lebar × dalam) dan warnanya. Ukur sebelum membeli.",
+  "reportSetsTitle": "Set warna saya",
+  "reportSavedPlansTitle": "Pelan yang disimpan",
+  "reportPlanFacts": "Kesesuaian {score}/100 · {problems} perlu disemak · {free}% lantai kosong · {pieces} perabot",
+  "reportCurrentPlan": "(pelan di atas)"
 }

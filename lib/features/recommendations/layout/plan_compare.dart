@@ -12,6 +12,7 @@ import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/feedback.dart';
 import '../../analysis/current_analysis_controller.dart';
 import '../../report/plan_image.dart';
+import '../piece_colours_provider.dart';
 import 'layout_check_text.dart';
 import 'layout_checker.dart';
 
@@ -255,6 +256,7 @@ class _ComparePlansScreenState extends ConsumerState<ComparePlansScreen> {
     final plan = current?.recommendations?.layout;
     if (current == null || plan == null) return Scaffold(appBar: AppBar(title: Text(t.cmpTitle)));
     final saved = current.analysis.savedPlans;
+    final pieceColours = ref.watch(pieceColoursProvider).value;
     final names = <int, String>{-1: t.cmpCurrent, for (var i = 0; i < saved.length; i++) i: saved[i].name};
     final left = names.containsKey(_left) ? _left : -1;
     final right = names.containsKey(_right) ? _right : (saved.isEmpty ? -1 : 0);
@@ -272,7 +274,10 @@ class _ComparePlansScreenState extends ConsumerState<ComparePlansScreen> {
       final sizeChanged = index >= 0 &&
           ((f.plan.roomLengthM - plan.roomLengthM).abs() > 0.05 || (f.plan.roomWidthM - plan.roomWidthM).abs() > 0.05);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _PlanPicture(plan: f.plan, colours: current.recommendations!.colourRecommendations.map((c) => c.recommendedHex).toList()),
+        _PlanPicture(
+            plan: f.plan,
+            colours: current.recommendations!.colourRecommendations.map((c) => c.recommendedHex).toList(),
+            colourOf: pieceColours?.of),
         if (index >= 0) ...[
           const SizedBox(height: 8),
           FilledButton.tonal(
@@ -322,9 +327,10 @@ class _ComparePlansScreenState extends ConsumerState<ComparePlansScreen> {
 }
 
 class _PlanPicture extends StatefulWidget {
-  const _PlanPicture({required this.plan, required this.colours});
+  const _PlanPicture({required this.plan, required this.colours, this.colourOf});
   final LayoutPlan plan;
   final List<String> colours;
+  final String? Function(LayoutItem item)? colourOf;
 
   @override
   State<_PlanPicture> createState() => _PlanPictureState();
@@ -333,13 +339,17 @@ class _PlanPicture extends StatefulWidget {
 class _PlanPictureState extends State<_PlanPicture> {
   Future<Uint8List>? _png;
   LayoutPlan? _for;
+  Object? _colourFor;
 
   @override
   Widget build(BuildContext context) {
-    if (!identical(_for, widget.plan)) {
+    // Drawn again for another plan, or when the room's piece colours arrive.
+    if (!identical(_for, widget.plan) || _colourFor != widget.colourOf) {
       _for = widget.plan;
+      _colourFor = widget.colourOf;
       final t = context.l10n;
-      _png = renderPlanPng(widget.plan, label: t.furniture, colours: widget.colours, maxWidthPx: 600);
+      _png = renderPlanPng(widget.plan,
+          label: t.furniture, colours: widget.colours, maxWidthPx: 600, colourOf: widget.colourOf);
     }
     return AspectRatio(
       aspectRatio: widget.plan.roomLengthM / widget.plan.roomWidthM,

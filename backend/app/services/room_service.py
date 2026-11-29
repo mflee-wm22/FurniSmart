@@ -27,7 +27,7 @@ from app.db import repository
 from app.db.supabase_rest import SupabaseRest
 from app.schemas import (
     ArrangementSuggestion, ColourRecommendation, LayoutPlan, LightingFixInfo, RecommendationResponse,
-    RoomAnalysisResponse, SizeSuggestion, SpaceSummary, StyleMatch, StyleOverview, StylePick,
+    PieceColours, RoomAnalysisResponse, SizeSuggestion, SpaceSummary, StyleMatch, StyleOverview, StylePick,
     StyleRecommendation,
 )
 from app.services import mappers
@@ -406,10 +406,17 @@ async def _scene_colours(analysis_id: UUID, analysis: dict, plan: space_planning
                          ) -> tuple[dict[str, str], dict[str, str]]:
     """What the 3D view needs to colour the pieces the plan gives no colour (room_scene.py):
     the photo pieces' own colours, and the colours the room's chosen style gives each type."""
+    wanted = {i.photo_id for i in plan.items if i.photo_id and not i.colour_hex}
+    known = await _photo_colours(analysis_id, analysis, wanted, db)
+    return known, _style_colours(analysis)
+
+
+async def _photo_colours(analysis_id: UUID, analysis: dict, wanted: set[str], db: SupabaseRest) -> dict[str, str]:
+    """Each photo piece's own colour (the middle of its box), by detection id; read from the
+    photo once per room and kept (_PHOTO_COLOURS)."""
     from app.ai import room_scene
 
     key = str(analysis_id)
-    wanted = {i.photo_id for i in plan.items if i.photo_id and not i.colour_hex}
     known = _PHOTO_COLOURS.get(key, {})
     if wanted - set(known) and analysis.get("image_path"):
         rows = {str(d["id"]): d for d in analysis.get("detected_furniture") or [] if d.get("id") is not None}
@@ -435,6 +442,11 @@ async def _scene_colours(analysis_id: UUID, analysis: dict, plan: space_planning
             _PHOTO_COLOURS[key] = known
             while len(_PHOTO_COLOURS) > _PHOTO_COLOURS_MAX:
                 _PHOTO_COLOURS.pop(next(iter(_PHOTO_COLOURS)))
+    return known
+
+
+def _style_colours(analysis: dict) -> dict[str, str]:
+    """The chosen style's first colour per furniture type (new pieces without a colour get it)."""
     style_colours: dict[str, str] = {}
     style = analysis.get("selected_style")
     if style in styles.ALL_STYLES:
@@ -443,7 +455,24 @@ async def _scene_colours(analysis_id: UUID, analysis: dict, plan: space_planning
         if colours or wall or floor:                 # the picks are scored against the room's colours
             for pick in styles.style_picks(style, colours, wall, floor):
                 style_colours.setdefault(pick.furniture_type, pick.hex_code)
-    return known, style_colours
+    return style_colours
+
+
+async def piece_colours(*, analysis_id: UUID, db: SupabaseRest) -> PieceColours:
+    """What the 3D view colours a piece with when the plan gives it no colour (v1.29), so the 2D
+    plan and the report can colour every piece the same way (room_scene.piece_colour):
+    the photo piece's own colour, else the style's colour for a new piece, else the type's default."""
+    from app.ai import room_scene
+
+    analysis = await repository.get_analysis(db, analysis_id)
+    ids = {str(d["id"]) for d in analysis.get("detected_furniture") or [] if d.get("id") is not None}
+    photo = await _photo_colours(analysis_id, analysis, ids, db)
+    return PieceColours(
+        photo={i: h.upper() for i, h in photo.items() if i in ids},
+        style={t: h.upper() for t, h in _style_colours(analysis).items()},
+        defaults={t: h.upper() for t, h in room_scene.DEFAULT_COLOUR.items()},
+        fallback=room_scene.FALLBACK_COLOUR,
+    )
 
 
 async def room_view(*, analysis_id: UUID, layout: LayoutPlan, view: str, db: SupabaseRest) -> bytes:

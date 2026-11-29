@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/colour_utils.dart';
+import '../../../data/models/piece_colours.dart';
 import '../../../data/models/recommendations.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shared/widgets/colour_palette.dart';
@@ -48,8 +49,13 @@ class LayoutEditor extends StatefulWidget {
     required this.onReset,
     this.colours = const [],
     this.stylePicks = const {},
+    this.pieceColours,
     this.onShow3D,
   });
+
+  /// How the 3D view colours pieces without a colour of their own (v1.29): with it, every piece in
+  /// the 2D plan has the same colour as in the 3D view (photo pieces their photo colour too).
+  final PieceColours? pieceColours;
 
   final LayoutPlan plan;
 
@@ -477,9 +483,13 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
   /// The colour a piece is drawn in: the user's choice, else the room's best recommended colour
   /// for new pieces. Pieces that already exist keep the plain look unless the user colours them.
   Color? _colourOf(LayoutItem item) {
-    final hex = item.colourHex ?? _newPieceColour(item);
+    final hex = _hexOf(item);
     return hex == null ? null : colorFromHex(hex);
   }
+
+  /// The piece's colour: as in the 3D view when its colours are known, else (loading, offline)
+  /// the user's choice or the new-piece colour below.
+  String? _hexOf(LayoutItem item) => widget.pieceColours?.of(item) ?? item.colourHex ?? _newPieceColour(item);
 
   /// A new piece without a colour of its own: the style's colour for its type, else the room's
   /// best recommended colour.
@@ -489,7 +499,7 @@ class _LayoutEditorState extends State<LayoutEditor> with AutomaticKeepAliveClie
   Future<void> _pickColour(int i) async {
     final t = context.l10n;
     final item = _items[i];
-    final current = item.colourHex ?? _newPieceColour(item);
+    final current = _hexOf(item);
     final options = {...?widget.stylePicks[item.furnitureType], ...widget.colours}.toList();
     final picked = await showModalBottomSheet<String>(
       context: context,

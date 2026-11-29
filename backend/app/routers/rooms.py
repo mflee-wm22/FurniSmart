@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, Response, UploadFile
 from app.core.security import CurrentUserDep
 from app.deps import AiSlotsDep, DbDep, DetectorDep, InpainterDep, SegmenterDep, SettingsDep
 from app.schemas import (
+    PieceColours,
     RecolourRequest, RecommendationRequest, RecommendationResponse, RoomAnalysisResponse, RoomSceneRequest,
     RoomViewRequest, StagedPhotoRequest, StyleKey, StyleOverview, StyleRecommendation,
 )
@@ -118,6 +119,13 @@ async def room_view(analysis_id: UUID, body: RoomViewRequest, db: DbDep) -> Resp
     """The plan as a 3D room (front / left / right), in the photo's wall and floor colours."""
     jpeg = await room_service.room_view(analysis_id=analysis_id, layout=body.layout, view=body.view, db=db)
     return Response(content=jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.get("/{analysis_id}/piece-colours", response_model=PieceColours)
+async def piece_colours(analysis_id: UUID, db: DbDep) -> PieceColours:
+    """The colours the 3D view gives pieces without one of their own (photo colour, style colour,
+    default), so the 2D plan and the report show every piece in the same colour as the 3D view."""
+    return await room_service.piece_colours(analysis_id=analysis_id, db=db)
 
 
 @router.post("/{analysis_id}/room-scene")

@@ -29,6 +29,7 @@ from app.ai.staging import (
 WALL_HEIGHT_M = 2.6
 DEFAULT_WALL = "#ECE8E1"
 DEFAULT_FLOOR = "#B08A65"
+FALLBACK_COLOUR = "#A0A0A0"            # a type with no default colour
 TV_ON_STAND = True                     # a TV stand is drawn with a TV on it: it reads as one at a glance
 SOFT_TYPES = {"sofa", "armchair", "ottoman", "bed", "rug", "curtain"}
 WOOD_TYPES = {"chair", "dining table", "coffee table", "side table", "desk", "wardrobe", "cabinet",
@@ -52,7 +53,7 @@ def piece_colour(item: LayoutItem, photo_colours: dict[str, str], style_colours:
         return photo_colours[item.photo_id].upper()
     if item.status == "suggested" and item.furniture_type in style_colours:
         return style_colours[item.furniture_type].upper()
-    return DEFAULT_COLOUR.get(item.furniture_type, "#A0A0A0")
+    return DEFAULT_COLOUR.get(item.furniture_type, FALLBACK_COLOUR)
 
 
 def with_colours(plan: LayoutPlan, photo_colours: dict[str, str], style_colours: dict[str, str]) -> LayoutPlan:

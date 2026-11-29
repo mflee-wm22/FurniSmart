@@ -6,7 +6,9 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../app/app_info.dart';
+import '../../data/models/colour_sets.dart';
 import '../../data/models/compatibility_result.dart';
+import '../../data/models/piece_colours.dart';
 import '../../data/models/recommendations.dart';
 import '../../data/models/room_analysis.dart';
 import '../../data/models/style.dart';
@@ -14,7 +16,7 @@ import '../../l10n/l10n.dart';
 import '../compatibility/compatibility_screen.dart' show reasonText;
 import '../recommendations/layout/layout_check_text.dart';
 import '../recommendations/layout/layout_checker.dart';
-import 'plan_image.dart';
+import '../recommendations/layout/plan_compare.dart' show PlanFigures;
 
 /// Everything that goes into one room report. Pictures are passed in already downloaded,
 /// so building the PDF itself needs no network (and can be tested).
@@ -30,7 +32,15 @@ class ReportData {
     this.wallPhotos = const {},
     this.view3d,
     this.style,
+    this.pieceColours,
+    this.savedPlanImages = const {},
   });
+
+  /// Every piece's colour as in the 3D view (v1.29); null = only the colours the plan has.
+  final PieceColours? pieceColours;
+
+  /// The saved plans (A/B/C) drawn as PNGs, by their index in analysis.savedPlans.
+  final Map<int, Uint8List> savedPlanImages;
 
   /// A picture of the plan as a 3D room (JPEG), from the phone's 3D view or the server (v1.28).
   final Uint8List? view3d;
@@ -90,9 +100,10 @@ String _date(DateTime when, String localeName) {
   }
 }
 
-/// A one-file summary of a room: photo and colours, the colour advice, size and space,
-/// the 2D plan with its checks, the plan in 3D, the style and colours of every piece (v1.28),
-/// and every product checked against the room.
+/// A one-file summary of everything the room has: photo and colours, size and space, the 2D plan
+/// with its checks, the plan in 3D, the furniture to add, the style and the colour of every piece,
+/// all saved colour sets and saved plans (v1.30), the colour advice, tips, and every product
+/// checked against the room. Sections without data are left out.
 /// Sections without data (no recommendations yet, no product checks) are left out.
 Future<Uint8List> buildReportPdf(ReportData d, AppLocalizations t, {ReportFonts? fonts}) {
   final theme = fonts == null
@@ -127,11 +138,17 @@ Future<Uint8List> buildReportPdf(ReportData d, AppLocalizations t, {ReportFonts?
         _furnitureList(t, d.analysis),
       ]),
       if (recs != null) ...[
-        ..._titled(t.coloursTitle, _colourAdvice(t, recs)),
         ..._titled(t.spaceTitle, _space(t, recs)),
         if (recs.layout != null) ..._titled(t.layoutTitle, _plan(t, recs.layout!, d.plan)),
         if (recs.layout != null && d.view3d != null) ..._titled(t.report3dTitle, [_view3d(t, d.view3d!)]),
-        if (recs.layout != null) ..._titled(t.reportStyleTitle, _styleAndColours(t, d.analysis, recs.layout!, d.style)),
+        if (recs.layout != null && recs.layout!.items.any((i) => i.suggested))
+          ..._titled(t.reportShoppingTitle, _shopping(t, recs.layout!, d.pieceColours, d.style)),
+        if (recs.layout != null)
+          ..._titled(t.reportStyleTitle, _styleAndColours(t, d.analysis, recs.layout!, d.style, d.pieceColours)),
+        if (d.analysis.colourSets.sets.isNotEmpty) ..._titled(t.reportSetsTitle, _colourSets(t, d.analysis)),
+        if (d.analysis.savedPlans.isNotEmpty && recs.layout != null)
+          ..._titled(t.reportSavedPlansTitle, _savedPlans(t, d.analysis, recs.layout!, d.savedPlanImages)),
+        ..._titled(t.coloursTitle, _colourAdvice(t, recs)),
         if (recs.arrangementSuggestions.isNotEmpty)
           ..._titled(recs.arrangementSuggestions.first.scenario == 'empty' ? t.tipsEmptyTitle : t.tipsTitle, [
             for (final a in recs.arrangementSuggestions)
@@ -390,11 +407,15 @@ List<pw.Widget> _plan(AppLocalizations t, LayoutPlan plan, Uint8List? png) {
   final ordered = [...report.checks]..sort((a, b) => b.status.index.compareTo(a.status.index));
   // A pale tint on white, as suggested pieces are drawn (15% colour).
   PdfColor paleOf(PdfColor c) => PdfColor(0.85 + c.red * 0.15, 0.85 + c.green * 0.15, 0.85 + c.blue * 0.15);
-  pw.Widget key(PdfColor c, String label, {bool pale = false}) => pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
+  pw.Widget key(PdfColor c, String label, {bool pale = false, bool dashed = false}) =>
+      pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
         pw.Container(
           width: 12,
           height: 9,
-          decoration: pw.BoxDecoration(color: pale ? paleOf(c) : c, border: pw.Border.all(color: c, width: 0.8)),
+          decoration: pw.BoxDecoration(
+            color: pale ? paleOf(c) : c,
+            border: pw.Border.all(color: c, width: 0.8, style: dashed ? pw.BorderStyle.dashed : pw.BorderStyle.solid),
+          ),
         ),
         pw.SizedBox(width: 4),
         pw.Text(label, style: const pw.TextStyle(fontSize: 8)),
@@ -413,8 +434,9 @@ List<pw.Widget> _plan(AppLocalizations t, LayoutPlan plan, Uint8List? png) {
             style: const pw.TextStyle(fontSize: 8, color: _grey)),
         pw.SizedBox(height: 6),
         pw.Wrap(spacing: 14, runSpacing: 4, alignment: pw.WrapAlignment.center, children: [
-          key(PdfColor.fromInt(planExistingColour.toARGB32()), t.layoutExisting),
-          key(PdfColor.fromInt(planSuggestedColour.toARGB32()), t.layoutSuggested, pale: true),
+          // Pieces have their own colours: the border tells them apart (solid / dashed).
+          key(_grey, t.layoutExisting, pale: true),
+          key(_grey, t.layoutSuggested, pale: true, dashed: true),
           if (plan.openings.any((o) => o.isDoor)) key(const PdfColor.fromInt(0xFF8D6E63), t.furnDoor),
           if (plan.openings.any((o) => !o.isDoor)) key(const PdfColor.fromInt(0xFF4FC3F7), t.furnWindow),
         ]),
@@ -463,7 +485,8 @@ pw.Widget _view3d(AppLocalizations t, Uint8List jpeg) => pw.Column(children: [
 
 /// The chosen style (its name, what it is, its palette), the colour set in use, and the colour
 /// of every piece on the plan: its own colour from the photo, the set's, or the style's.
-List<pw.Widget> _styleAndColours(AppLocalizations t, RoomAnalysis a, LayoutPlan plan, StyleRecommendation? style) {
+List<pw.Widget> _styleAndColours(
+    AppLocalizations t, RoomAnalysis a, LayoutPlan plan, StyleRecommendation? style, PieceColours? colours) {
   final key = a.selectedStyle;
   final picks = <String, String>{
     if (style != null)
@@ -471,13 +494,16 @@ List<pw.Widget> _styleAndColours(AppLocalizations t, RoomAnalysis a, LayoutPlan 
   };
   final set = a.colourSets.activeSet;
   // One line per kind of piece and colour: "Sofa", "Chair × 2", "TV stand (new)".
-  final rows = <(String, String?, bool), int>{};
+  // With the room's piece colours every piece has the colour the 3D view shows; pieces that keep
+  // their photo colour say so.
+  final rows = <(String, String?, bool, bool), int>{};
   for (final item in plan.items) {
-    final hex = item.colourHex ?? (item.suggested ? picks[item.furnitureType] : null);
-    final k = (item.furnitureType, hex?.toUpperCase(), item.suggested);
+    final hex = colours?.of(item) ?? item.colourHex ?? (item.suggested ? picks[item.furnitureType] : null);
+    final photo = colours == null ? item.colourHex == null && !item.suggested : colours.fromPhoto(item);
+    final k = (item.furnitureType, hex?.toUpperCase(), item.suggested, photo);
     rows[k] = (rows[k] ?? 0) + 1;
   }
-  pw.Widget piece((String, String?, bool) k, int n) => pw.Container(
+  pw.Widget piece((String, String?, bool, bool) k, int n) => pw.Container(
         padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         decoration: pw.BoxDecoration(border: pw.Border.all(color: _line, width: 0.6), borderRadius: pw.BorderRadius.circular(4)),
         child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
@@ -493,7 +519,7 @@ List<pw.Widget> _styleAndColours(AppLocalizations t, RoomAnalysis a, LayoutPlan 
           pw.SizedBox(width: 5),
           pw.Text(
             '${t.furniture(k.$1)}${n > 1 ? ' × $n' : ''}${k.$3 ? ' (${t.reportNewPiece})' : ''}'
-            '${k.$2 == null ? ' · ${t.reportPhotoColour}' : ' · ${k.$2}'}',
+            '${k.$4 ? ' · ${t.reportPhotoColour}' : ''}${k.$2 == null ? '' : ' · ${k.$2}'}',
             style: const pw.TextStyle(fontSize: 8),
           ),
         ]),
@@ -523,6 +549,165 @@ List<pw.Widget> _styleAndColours(AppLocalizations t, RoomAnalysis a, LayoutPlan 
         pw.SizedBox(height: 4),
         pw.Wrap(spacing: 6, runSpacing: 6, children: [for (final e in rows.entries) piece(e.key, e.value)]),
       ]),
+  ];
+}
+
+/// A small colour square with a name next to it.
+pw.Widget _chip(String? hex, String text) => pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: pw.BoxDecoration(border: pw.Border.all(color: _line, width: 0.6), borderRadius: pw.BorderRadius.circular(4)),
+      child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
+        pw.Container(
+          width: 12,
+          height: 12,
+          decoration: pw.BoxDecoration(
+            color: hex == null ? PdfColors.white : _hex(hex),
+            border: pw.Border.all(color: hex == null ? _grey : _line, width: 0.6),
+            borderRadius: pw.BorderRadius.circular(2),
+          ),
+        ),
+        pw.SizedBox(width: 5),
+        pw.Text(text, style: const pw.TextStyle(fontSize: 8)),
+      ]),
+    );
+
+/// The new pieces the plan suggests, as a shopping list: name, floor space, colour.
+List<pw.Widget> _shopping(AppLocalizations t, LayoutPlan plan, PieceColours? colours, StyleRecommendation? style) {
+  final picks = <String, String>{
+    if (style != null)
+      for (final p in style.picks.reversed) p.furnitureType: p.hexCode,
+  };
+  String cm(double m) => (m * 100).round().toString();
+  // The same piece twice (two chairs of one size and colour) is one line "× 2".
+  final rows = <(String, String, String?), int>{};
+  for (final item in plan.items.where((i) => i.suggested)) {
+    final hex = colours?.of(item) ?? item.colourHex ?? picks[item.furnitureType];
+    final k = (item.furnitureType, '${cm(item.widthM)} × ${cm(item.depthM)} cm', hex?.toUpperCase());
+    rows[k] = (rows[k] ?? 0) + 1;
+  }
+  pw.Widget cell(String text, {bool bold = false, pw.TextAlign align = pw.TextAlign.left}) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: pw.Text(text, textAlign: align, style: pw.TextStyle(fontWeight: bold ? pw.FontWeight.bold : null)),
+      );
+  return [
+    pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      pw.Text(t.reportShoppingHint, style: const pw.TextStyle(color: _grey)),
+      pw.SizedBox(height: 6),
+      pw.Table(
+        border: pw.TableBorder.all(color: _line, width: 0.6),
+        columnWidths: const {
+          0: pw.FixedColumnWidth(24),
+          1: pw.FlexColumnWidth(3),
+          2: pw.FlexColumnWidth(2),
+          3: pw.FlexColumnWidth(2),
+        },
+        children: [
+          for (final (i, e) in rows.entries.indexed)
+            pw.TableRow(children: [
+              cell('${i + 1}', align: pw.TextAlign.center),
+              cell('${t.furniture(e.key.$1)}${e.value > 1 ? ' × ${e.value}' : ''}', bold: true),
+              cell(e.key.$2),
+              pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                child: pw.Row(children: [
+                  if (e.key.$3 != null) ...[
+                    pw.Container(
+                      width: 12,
+                      height: 12,
+                      decoration: pw.BoxDecoration(
+                          color: _hex(e.key.$3!),
+                          border: pw.Border.all(color: _line, width: 0.6),
+                          borderRadius: pw.BorderRadius.circular(2)),
+                    ),
+                    pw.SizedBox(width: 5),
+                    pw.Text(e.key.$3!, style: const pw.TextStyle(fontSize: 8)),
+                  ],
+                ]),
+              ),
+            ]),
+        ],
+      ),
+    ]),
+  ];
+}
+
+/// Every saved colour set: its name, style, whether it is in use, and its colour per piece.
+List<pw.Widget> _colourSets(AppLocalizations t, RoomAnalysis a) {
+  final names = {for (final f in a.detectedFurniture) f.id: f.className};
+  pw.Widget one(ColourScheme set) {
+    final inUse = set.id == a.colourSets.active;
+    final chips = <pw.Widget>[
+      for (final e in set.colours.entries)
+        if (names[e.key] case final type?) _chip(e.value.toUpperCase(), '${t.furniture(type)} · ${e.value.toUpperCase()}'),
+      for (final e in set.byType.entries) _chip(e.value.toUpperCase(), '${t.furniture(e.key)} · ${e.value.toUpperCase()}'),
+      for (final e in set.styleColours.entries)
+        _chip(e.value.toUpperCase(), '${t.furniture(e.key)} (${t.reportNewPiece}) · ${e.value.toUpperCase()}'),
+    ];
+    return pw.Container(
+      margin: const pw.EdgeInsets.only(bottom: 8),
+      padding: const pw.EdgeInsets.all(8),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: inUse ? _brown : _line, width: inUse ? 1.2 : 0.6),
+        borderRadius: pw.BorderRadius.circular(6),
+      ),
+      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Row(children: [
+          pw.Text(set.name, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(width: 6),
+          pw.Text(t.styleName(set.style), style: const pw.TextStyle(color: _grey)),
+          if (inUse) ...[
+            pw.SizedBox(width: 6),
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: pw.BoxDecoration(color: _brown, borderRadius: pw.BorderRadius.circular(3)),
+              child: pw.Text(t.styleSchemeInUse, style: const pw.TextStyle(fontSize: 8, color: PdfColors.white)),
+            ),
+          ],
+        ]),
+        if (chips.isNotEmpty) ...[
+          pw.SizedBox(height: 5),
+          pw.Wrap(spacing: 6, runSpacing: 6, children: chips),
+        ],
+      ]),
+    );
+  }
+
+  return [for (final set in a.colourSets.sets) one(set)];
+}
+
+/// Every saved plan (A/B/C): its picture and the figures used to compare plans.
+List<pw.Widget> _savedPlans(AppLocalizations t, RoomAnalysis a, LayoutPlan current, Map<int, Uint8List> images) {
+  String sameKey(LayoutPlan p) => [
+        for (final i in p.items) '${i.furnitureType}:${(i.xM * 100).round()}:${(i.yM * 100).round()}:${(i.widthM * 100).round()}'
+      ].join('|');
+  final currentKey = sameKey(current);
+  return [
+    for (final (i, saved) in a.savedPlans.indexed)
+      () {
+        final f = PlanFigures(saved.plan);
+        return pw.Container(
+          margin: const pw.EdgeInsets.only(bottom: 10),
+          padding: const pw.EdgeInsets.all(8),
+          decoration: pw.BoxDecoration(border: pw.Border.all(color: _line), borderRadius: pw.BorderRadius.circular(6)),
+          child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            if (images[i] case final png?) ...[
+              pw.SizedBox(width: 200, height: 150, child: pw.Image(pw.MemoryImage(png), fit: pw.BoxFit.contain)),
+              pw.SizedBox(width: 10),
+            ],
+            pw.Expanded(
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                pw.Text(saved.name + (sameKey(saved.plan) == currentKey ? '  ${t.reportCurrentPlan}' : ''),
+                    style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                pw.Text(t.cmpSavedOn(_date(saved.savedAt, t.localeName)), style: const pw.TextStyle(color: _grey)),
+                pw.SizedBox(height: 4),
+                pw.Text(t.reportPlanFacts(f.score, f.problems, f.freePct.round(), f.pieces)),
+                pw.Text(t.reportRoomSize(_m(saved.plan.roomLengthM, 2), _m(saved.plan.roomWidthM, 2)),
+                    style: const pw.TextStyle(fontSize: 8, color: _grey)),
+              ]),
+            ),
+          ]),
+        );
+      }(),
   ];
 }
 
