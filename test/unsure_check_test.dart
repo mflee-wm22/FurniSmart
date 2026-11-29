@@ -111,7 +111,7 @@ void main() {
     await tester.tap(find.text('Check now'));
     await tester.pumpAndSettle();
     expect(find.text('1 of 2'), findsOneWidget);
-    expect(find.text('Is this right: armchair?'), findsOneWidget);
+    expect(find.text('Is this right: single sofa?'), findsOneWidget);
     await tester.tap(find.text('No, change to sofa'));
     await tester.pumpAndSettle();
     expect(repo.calls, ['relabel:f2:sofa']);

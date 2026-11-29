@@ -65,18 +65,18 @@ void main() {
     // Opens with the bed in the first recommended colour (white).
     expect(repo.requests.last, {'bed': '#F4F2EE'});
 
-    await tester.tap(find.text('TV stand'));
+    await tester.tap(find.text('TV cabinet'));
     await tester.pumpAndSettle();
     expect(repo.requests, hasLength(1), reason: 'choosing an item alone changes nothing');
     await tester.tap(find.bySemanticsLabel('#C0392B'));
     await tester.pumpAndSettle();
     expect(repo.requests.last, {'bed': '#F4F2EE', 'tv': '#C0392B'});     // both, in one picture
-    expect(find.text('2 items recoloured'), findsOneWidget);
+    expect(find.text('2 pieces have a new colour'), findsOneWidget);
 
     // "Original colour" for the TV stand: only the bed is still changed.
     await tester.tap(find.byTooltip('Original colour'));
     await tester.pumpAndSettle();
-    expect(find.text('1 item recoloured'), findsOneWidget);
+    expect(find.text('1 piece has a new colour'), findsOneWidget);
     // That picture (bed only) was made before: shown from the cache, no new request.
     expect(repo.requests, hasLength(2));
 
@@ -128,9 +128,9 @@ void main() {
     expect(find.text('Common furniture colours'), findsNothing);
 
     // The TV stand: its own two colours.
-    await tester.tap(find.text('TV stand'));
+    await tester.tap(find.text('TV cabinet'));
     await tester.pumpAndSettle();
-    expect(find.text('MUJI colours for the TV stand'), findsOneWidget);
+    expect(find.text('MUJI colours for the TV cabinet'), findsOneWidget);
     expect(find.bySemanticsLabel('#5D4030'), findsOneWidget);
     expect(find.bySemanticsLabel('#9CAF88'), findsOneWidget);
     expect(find.bySemanticsLabel('#EDE3D1'), findsNothing);

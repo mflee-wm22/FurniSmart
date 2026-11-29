@@ -187,9 +187,9 @@ void main() {
   testWidgets('pieces snap to the wall and stay inside the room', (tester) async {
     final h = _Harness();
     await _pump(tester, h);
-    final pxPerMetre = _scale(tester, 'TV stand', 1.6);
+    final pxPerMetre = _scale(tester, 'TV cabinet', 1.6);
 
-    await tester.drag(_piece('TV stand'), Offset(0, 5 * pxPerMetre)); // far beyond the room
+    await tester.drag(_piece('TV cabinet'), Offset(0, 5 * pxPerMetre)); // far beyond the room
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     final tv = _savedItem(h, 'tv stand');
@@ -238,9 +238,9 @@ void main() {
     await _pump(tester, h);
     await tester.tap(find.text('Add a piece'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('armchair'));
+    await tester.tap(find.text('single sofa'));
     await tester.pumpAndSettle();
-    expect(find.text('Size of the armchair'), findsOneWidget, reason: 'the real size is asked for');
+    expect(find.text('Size of the single sofa'), findsOneWidget, reason: 'the real size is asked for');
     await tester.tap(find.text('Save')); // keep the catalogue size
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();

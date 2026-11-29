@@ -14,8 +14,9 @@
 ///   refrigerator
 ///   desk         against a wall, preferably beside a window
 ///   dining table in the middle of the free floor with the most room around it, chairs around it
-///   coffee table 40 cm in front of the sofa
+///   coffee table 40 cm in front of the sofa (a second one goes at the end of the sofa, as a side table)
 ///   armchair     beside the coffee table
+///   chair        at the dining table, else at the desk, else (living room) beside the coffee table
 ///   side table,  at the end of the sofa or bed
 ///   lamp
 ///   plant        in a corner, as far from the door as possible
@@ -58,26 +59,48 @@ ArrangeResult arrangeLayout(LayoutPlan plan) => _Planner(plan).run();
 /// them against another wall.
 const _anchorTypes = ['bed', 'sofa', 'desk', 'tv stand', 'wardrobe', 'dining table', 'bookshelf', 'cabinet'];
 
-/// Up to [max] different layouts of the same pieces ("Arrange for me" offers them to choose
-/// from). The first is [arrangeLayout]; each other one puts the room's main piece (the bed, else
-/// the sofa, ...) against a wall no earlier layout used for it, and the rest follows by the same
-/// rules. A layout that leaves out more pieces than the first, or repeats one, is not offered.
-List<ArrangeResult> arrangeLayouts(LayoutPlan plan, {int max = 3}) {
+/// Different layouts of the same pieces ("Arrange for me" shows the first, then one of the
+/// others at random on each press). The first is [arrangeLayout]. The others put ONE piece against
+/// another wall each - the room's main piece (bed, sofa, ...) and also the storage pieces, a new
+/// bookshelf or wardrobe included, taking turns - then two pieces at once; everything else follows by
+/// the same rules. A layout that leaves out more pieces than the first, has more problems than the
+/// first, or repeats one, is not offered.
+List<ArrangeResult> arrangeLayouts(LayoutPlan plan, {int max = 8}) {
   final first = _Planner(plan).run();
   final results = [first];
+  final firstErrors = checkLayout(plan.withItems(first.items)).errors;
+  void offer(ArrangeResult r) {
+    if (results.length >= max || r.unplaced.length > first.unplaced.length) return;
+    if (results.any((o) => _sameItems(o.items, r.items))) return;
+    if (checkLayout(plan.withItems(r.items)).errors > firstErrors) return;
+    results.add(r);
+  }
+
   final present = {for (final i in plan.items) i.furnitureType};
-  for (final type in _anchorTypes.where(present.contains)) {
-    final used = {for (final r in results) if (r.walls[type] != null) r.walls[type]!};
-    while (results.length < max && used.length < Wall.values.length) {
-      final r = _Planner(plan, avoid: {type: used}).run();
+  // The TV stand follows the sofa (it faces it), so it only moves on its own when there is no sofa.
+  final types = [for (final t in _anchorTypes) if (present.contains(t) && !(t == 'tv stand' && present.contains('sofa'))) t];
+  final used = {for (final t in types) t: <Wall>{if (first.walls[t] != null) first.walls[t]!}};
+  final done = <String>{};
+  while (results.length < max && done.length < types.length) {
+    for (final type in types) {
+      if (results.length >= max) break;
+      if (done.contains(type)) continue;
+      final r = _Planner(plan, avoid: {type: {...used[type]!}}).run();
       final wall = r.walls[type];
-      if (wall == null || used.contains(wall)) break;   // no other wall takes it
-      used.add(wall);
-      if (r.unplaced.length > first.unplaced.length) continue;
-      if (results.any((o) => _sameItems(o.items, r.items))) continue;
-      results.add(r);
+      if (wall == null || used[type]!.contains(wall)) {
+        done.add(type);   // no other wall takes it
+        continue;
+      }
+      used[type]!.add(wall);
+      offer(r);
     }
-    if (results.length >= max) break;
+  }
+  for (var a = 0; a < types.length; a++) {
+    for (var b = a + 1; b < types.length; b++) {
+      final wa = first.walls[types[a]], wb = first.walls[types[b]];
+      if (wa == null || wb == null) continue;
+      offer(_Planner(plan, avoid: {types[a]: {wa}, types[b]: {wb}}).run());
+    }
   }
   return results;
 }
@@ -292,6 +315,16 @@ class _Planner {
   }
 
   bool _placeCoffee(LayoutItem item) {
+    // One coffee table per sofa: another one (often a small table the photo shows at the end of
+    // the sofa) is used as a side table there, not stacked in front of the first.
+    if (coffee != null) {
+      // ...at side-table size: the size of a piece seen in the photo is only the usual size of
+      // its type, and a 1.1 m table at the end of a sofa would not be a side table.
+      final (sw, sd) = pieceCatalog['side table']!;
+      final n = _natural(item);
+      final small = n.along > sw || n.depth > sd ? item.copyWith(widthM: sw, depthM: sd) : item;
+      return _placeBeside(small, 'side_table');
+    }
     final anchor = sofa ?? armchair;
     final wall = anchor == null ? null : (sofa != null ? sofaWall : null);
     if (anchor != null && wall != null) {
@@ -309,20 +342,29 @@ class _Planner {
     return _placeInOpenFloor(item);
   }
 
-  bool _placeArmchair(LayoutItem item) {
+  /// A seat beside the coffee table (else beside the sofa), facing into the sitting area.
+  LayoutItem? _seatBySofa(LayoutItem item, String note) {
     final ref = coffee ?? sofa;
     final wall = sofaWall;
+    if (ref == null || wall == null) return null;
     final n = _natural(item);
-    if (ref != null && wall != null) {
-      for (final side in const [-1, 1]) {
-        final box = _beside(Box.of(ref), wall, side, coffee != null ? 0.3 : 0.1, n);
-        if (_clear(box)) {
-          armchair = _commit(item, _Cand(box, wall, 0));
-          notes.add(const PlanNote('armchair_side'));
-          return true;
-        }
+    for (final side in const [-1, 1]) {
+      final box = _beside(Box.of(ref), wall, side, coffee != null ? 0.3 : 0.1, n);
+      if (_clear(box)) {
+        notes.add(PlanNote(note));
+        return _commit(item, _Cand(box, wall, 0));
       }
     }
+    return null;
+  }
+
+  bool _placeArmchair(LayoutItem item) {
+    final seat = _seatBySofa(item, 'armchair_side');
+    if (seat != null) {
+      armchair = seat;
+      return true;
+    }
+    final n = _natural(item);
     final c = _bestOnWalls(item, n, bonus: (r, wall, pos, len) => -math.min(pos, len - n.along - pos));
     if (c == null) return _placeInOpenFloor(item);
     armchair = _commit(item, c);
@@ -349,6 +391,9 @@ class _Planner {
         return true;
       }
     }
+    // No table or desk to sit at: in a sitting area a chair is a seat beside the coffee table,
+    // not something to push into a corner.
+    if (t == null && _seatBySofa(item, 'chair_side') != null) return true;
     return _placeOnAnyWall(item);
   }
 

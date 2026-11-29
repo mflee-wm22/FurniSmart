@@ -41,7 +41,7 @@
   "errSession": "Your session has expired. Please log in again.",
   "errInvalidImage": "Invalid image format. Please select a valid JPG or PNG file.",
   "errImageTooLarge": "The image is too large. Please choose a smaller photo.",
-  "errProductNotDetected": "Could not detect furniture subject. Please crop closer to the product.",
+  "errProductNotDetected": "Could not find the furniture in this photo. Please crop closer to the product.",
   "errNotFound": "The requested record was not found.",
   "errService": "AI analysis service unavailable. Please check your network and try again.",
   "errSaveFailed": "Failed to save record. Please check your connection and retry.",
@@ -146,26 +146,26 @@
       }
     }
   },
-  "highOccupancyTitle": "High space occupancy detected",
+  "highOccupancyTitle": "Your room is quite full",
   "highOccupancyMessage": "Compact or multifunctional furniture recommended.",
   "sizeTitle": "Size suggestions",
   "tipsTitle": "Arrangement tips",
   "tipsEmptyTitle": "Starter layout for an empty room",
   "coloursTitle": "Colour-based recommendation",
-  "ruleComplementary": "Complementary",
-  "ruleComplementaryDesc": "Opposite on the colour wheel: a bold accent.",
-  "ruleAnalogous": "Analogous",
-  "ruleAnalogousDesc": "Next to your room colours: calm and cohesive.",
+  "ruleComplementary": "Contrasting",
+  "ruleComplementaryDesc": "Opposite to your room colours: makes a piece stand out.",
+  "ruleAnalogous": "Similar",
+  "ruleAnalogousDesc": "Close to your room colours: calm and matching.",
   "ruleNeutral": "Neutral",
-  "ruleNeutralDesc": "Whites, greys and beiges: safe with any palette.",
-  "harmonyNote": "Number on each colour = harmony score (0-100). Tap a colour to preview it on your furniture.",
+  "ruleNeutralDesc": "Whites, greys and beiges: go with any colour.",
+  "harmonyNote": "Number on each colour = how well it goes with your room (0-100). Tap a colour to see it on your furniture.",
   "previewTitle": "Colour preview",
   "previewChooseItem": "Choose furniture",
   "previewChooseColour": "Choose a colour",
   "previewOriginal": "Original",
   "previewResult": "Preview",
   "previewBusy": "Painting your furniture...",
-  "previewNoItems": "No furniture in this photo can be recoloured.",
+  "previewNoItems": "No furniture in this photo can change colour.",
   "previewButton": "Preview on my furniture",
   "styleIntro": "Pick a style. We suggest a colour for each piece, matched to your wall and floor.",
   "styleMatch": "{score}% match",
@@ -185,7 +185,7 @@
     }
   },
   "stylePicks": "Suggested colours",
-  "stylePalette": "Style palette",
+  "stylePalette": "Style colours",
   "styleMuji": "MUJI",
   "styleNordic": "Nordic",
   "styleModern": "Modern",
@@ -197,7 +197,7 @@
   "styleIndustrialDesc": "Concrete grey, dark metal, leather and raw wood.",
   "styleCreamDesc": "Warm beige, cream and caramel. Soft and cosy.",
   "compTitle": "Product Match",
-  "compNeedPalette": "You need a room colour palette first. Analyse a room, or open one from History.",
+  "compNeedPalette": "You need your room's colours first. Analyse a room, or open one from History.",
   "compAgainst": "Comparing against: {title}",
   "@compAgainst": {
     "placeholders": {
@@ -210,7 +210,7 @@
   "compCalculate": "Calculate Compatibility",
   "compTip": "Tip: crop the screenshot so the product fills most of the image.",
   "compBusy": "Checking colour compatibility...",
-  "compClashTitle": "Colour Clash Detected",
+  "compClashTitle": "These colours clash",
   "compClashMessage": "This product undertone conflicts with dominant room colours.",
   "compScoreLabel": "Colour compatibility",
   "compProduct": "Product",
@@ -286,7 +286,7 @@
   "sideLeft": "left side",
   "sideCentre": "centre",
   "sideRight": "right side",
-  "msgArrHighOccupancy": "High space occupancy detected. Compact or multifunctional furniture recommended; avoid adding large pieces.",
+  "msgArrHighOccupancy": "Your room is already quite full. Choose small or 2-in-1 furniture and avoid adding big pieces.",
   "msgArrSofaCoffeeTable": "Your {furniture} is on the {side} of the photo. Place a coffee table 40-45 cm in front of it so it stays within reach.",
   "@msgArrSofaCoffeeTable": {
     "placeholders": {
@@ -301,7 +301,7 @@
   "msgArrTvOppositeSofa": "Keep the TV directly opposite the sofa at roughly 2-3 m for comfortable viewing.",
   "msgArrAddTvWall": "Place a TV or media unit on the wall facing the sofa, about 2-3 m away.",
   "msgArrAddRug": "Add a rug under the front legs of the sofa to anchor the seating area.",
-  "msgArrTvNeedsStand": "Your TV has no stand or cabinet under it. A low TV stand adds storage and hides cables.",
+  "msgArrTvNeedsStand": "Your TV has nothing under it. A low TV cabinet adds storage and hides the cables.",
   "msgArrBedClearance": "Leave at least 60 cm clear on both sides of the bed.",
   "msgArrAddWardrobe": "Place a wardrobe on the wall beside or opposite the bed, not blocking the door.",
   "msgArrBedside": "Add a bedside table with a lamp on at least one side of the bed.",
@@ -313,7 +313,7 @@
       }
     }
   },
-  "msgArrDiningClearance": "Keep about 90 cm of clearance behind the dining chairs so people can walk past.",
+  "msgArrDiningClearance": "Leave about 90 cm behind the dining chairs so people can walk past.",
   "msgArrDeskLight": "Place the desk so daylight comes from the side, not from behind the screen.",
   "msgArrStorageHeavy": "There is a lot of storage furniture. Keep the tops clear and use one colour for all of it so the room feels calmer.",
   "msgArrAddLamp": "Add a floor lamp next to the seating for warm evening light.",
@@ -351,7 +351,7 @@
     }
   },
   "furnSofa": "sofa",
-  "furnArmchair": "armchair",
+  "furnArmchair": "single sofa",
   "furnChair": "chair",
   "furnDiningTable": "dining table",
   "furnCoffeeTable": "coffee table",
@@ -361,7 +361,7 @@
   "furnWardrobe": "wardrobe",
   "furnCabinet": "cabinet",
   "furnBookshelf": "bookshelf",
-  "furnTvStand": "TV stand",
+  "furnTvStand": "TV cabinet",
   "furnTv": "TV",
   "furnLamp": "lamp",
   "furnRug": "rug",
@@ -369,11 +369,11 @@
   "furnCurtain": "curtain",
   "furnMirror": "mirror",
   "furnRefrigerator": "refrigerator",
-  "furnOttoman": "ottoman",
+  "furnOttoman": "footstool",
   "furnDecor": "decor & cushions",
   "sizeSofa3Seater": "3-seater sofa",
   "sizeSofa2Seater": "2-seater sofa",
-  "sizeSofaLoveseat": "loveseat",
+  "sizeSofaLoveseat": "small 2-seater sofa",
   "sizeBedQueen": "queen bed",
   "sizeBedSuperSingle": "super single bed",
   "sizeBedSingle": "single bed",
@@ -386,7 +386,7 @@
   "sizeWardrobe3": "3-door wardrobe",
   "sizeWardrobe2": "2-door wardrobe",
   "sizeWardrobe1": "1-door wardrobe",
-  "sizeChairLounge": "lounge chair",
+  "sizeChairLounge": "large single chair",
   "sizeChairDining": "dining / desk chair",
   "sizeBookshelfWide": "wide bookshelf",
   "sizeBookshelfStandard": "standard bookshelf",
@@ -394,9 +394,9 @@
   "sizeDeskLarge": "large desk",
   "sizeDeskStandard": "standard desk",
   "sizeDeskCompact": "compact desk",
-  "sizeTvStandWide": "wide TV stand",
-  "sizeTvStandStandard": "standard TV stand",
-  "sizeTvStandCompact": "compact TV stand",
+  "sizeTvStandWide": "wide TV cabinet",
+  "sizeTvStandStandard": "standard TV cabinet",
+  "sizeTvStandCompact": "compact TV cabinet",
   "layoutEditHint": "Drag a piece to move it. Tap a piece to rotate or remove it.",
   "layoutUndo": "Undo",
   "layoutMirror": "Flip left ↔ right",
@@ -533,8 +533,8 @@
       }
     }
   },
-  "analysisFixDetections": "Fix detections",
-  "detTitle": "Fix detections",
+  "analysisFixDetections": "Fix furniture found",
+  "detTitle": "Fix furniture found",
   "detIntro": "Tap a box to correct it. Use “Add missed item” and drag a box around something we missed.",
   "detAdd": "Add missed item",
   "detDrawHint": "Drag a box around the item on the photo",
@@ -598,7 +598,7 @@
       }
     }
   },
-  "noteTvOpposite": "The TV stand faces the sofa, {distance} m away: comfortable for watching.",
+  "noteTvOpposite": "The TV cabinet faces the sofa, {distance} m away: comfortable for watching.",
   "noteBedWallOther": "Another way: the bed's head is against {wall}, with room to walk round the foot.",
   "@noteBedWallOther": {
     "placeholders": {
@@ -666,8 +666,8 @@
       }
     }
   },
-  "noteArmchairSide": "The armchair is beside the coffee table, so you can talk and still see the TV.",
-  "noteSideTableBeside": "The side table is at the end of the seat or bed, within arm's reach.",
+  "noteArmchairSide": "The single sofa is beside the coffee table, so you can chat and still see the TV.",
+  "noteSideTableBeside": "The side table is at the end of the sofa or bed, within arm's reach.",
   "noteLampBeside": "The lamp is next to where you sit or sleep.",
   "noteRugUnder": "The rug lies under the seating area to tie it together.",
   "noteDoorClear": "The floor in front of every door is kept free so the door can open.",
@@ -709,7 +709,7 @@
   },
   "layoutSizeTooBig": "This does not fit in the room.",
   "analysisEmptySwitch": "The room is empty",
-  "analysisEmptySwitchHint": "Skip furniture detection. Doors and windows are still looked for.",
+  "analysisEmptySwitchHint": "Do not look for furniture. Doors and windows are still found.",
   "detRemoveAll": "This room is empty",
   "detRemoveAllTitle": "Remove all furniture?",
   "detRemoveAllMessage": "Every detected piece of furniture is removed. Doors and windows stay.",
@@ -723,7 +723,7 @@
   "roomTypeDiningRoom": "Dining room",
   "roomTypeKitchen": "Kitchen",
   "roomTypeOther": "Not sure",
-  "msgArrCheckBed": "No bed was found in this bedroom. If the photo shows a bed (a bed is often mistaken for a sofa), correct it under “Fix detections”.",
+  "msgArrCheckBed": "No bed was found in this bedroom. If the photo shows a bed (a bed is often mistaken for a sofa), correct it under “Fix furniture found”.",
   "savedInfo": "Already saved. You can keep editing: changes are saved automatically and nothing is analysed again.",
   "compChangeRoom": "Change room",
   "compPickRoomTitle": "Compare against which room?",
@@ -784,9 +784,9 @@
   "recMeasureWidth": "Its real width",
   "recMeasureApply": "Use this",
   "recMeasureInvalid": "Enter a width between 20 and 500 cm.",
-  "recMeasureNeedPieces": "There is no piece to measure yet. Add or fix detections first.",
-  "msgArrMissingEssential": "No {furniture} was found in this {room}. If there is one in the photo, add it under “Fix detections”.",
-  "analysisBuiltInHint": "Built-in wardrobes and cabinets blend into the wall and are often missed. Use “Fix detections” → “Add missed item” and draw a box around them.",
+  "recMeasureNeedPieces": "There is no piece to measure yet. Add or fix the furniture found first.",
+  "msgArrMissingEssential": "No {furniture} was found in this {room}. If there is one in the photo, add it under “Fix furniture found”.",
+  "analysisBuiltInHint": "Built-in wardrobes and cabinets blend into the wall and are often missed. Use “Fix furniture found” → “Add missed item” and draw a box around them.",
   "@msgArrMissingEssential": {
     "placeholders": {
       "room": {
@@ -829,11 +829,11 @@
   "compReasonComplementary": "{where, select, wall{Opposite your wall on the colour wheel: a lively contrast} floor{Opposite your floor on the colour wheel: a lively contrast} other{Opposite your room colours on the colour wheel: a lively contrast}}",
   "compReasonClash": "{where, select, wall{Sits awkwardly with your wall colour on the colour wheel} floor{Sits awkwardly with your floor colour on the colour wheel} other{Sits awkwardly with a colour in your room on the colour wheel}}",
   "compRoomEffectTitle": "Your room with it",
-  "compRoomEffectHarmony": "Colour harmony of the room: {before} → {after}",
+  "compRoomEffectHarmony": "How well the room's colours go together: {before} → {after}",
   "compRoomEffectMain": "Main colours in the room: {before} → {after}",
   "compRoomEffectBusy": "Designers keep a room to about 3 main colours (the 60-30-10 rule). This would make {after}, so the room may feel busy.",
   "compRoomEffectFine": "Still within the 60-30-10 rule of about 3 main colours.",
-  "compRoomEffectWorse": "It lowers the room's colour harmony. Fine for a small piece, think twice for a big one.",
+  "compRoomEffectWorse": "The room's colours go together less well with it. Fine for a small piece, think twice for a big one.",
   "previewCompare": "Drag to compare",
   "previewBefore": "Before",
   "previewAfter": "After",
@@ -975,7 +975,7 @@
   },
   "reportNoRecommendations": "No recommendations yet. Open the Recommendations tab and tap Generate Recommendations to add colour advice and the 2D plan to this report.",
   "reportProductsTitle": "Products checked against this room",
-  "reportHarmonyNote": "Number under each colour = harmony score (0-100) with the room's colours.",
+  "reportHarmonyNote": "Number under each colour = how well it goes with the room's colours (0-100).",
   "reportRoomSize": "Room size: {length} × {width} m",
   "@reportRoomSize": {
     "placeholders": {
@@ -1253,7 +1253,7 @@
   },
   "previewKeepColour": "Original colour",
   "previewResetAll": "Reset all",
-  "previewChanged": "{count, plural, =1{1 item recoloured} other{{count} items recoloured}}",
+  "previewChanged": "{count, plural, =1{1 piece has a new colour} other{{count} pieces have a new colour}}",
   "@previewChanged": {
     "placeholders": {
       "count": {
@@ -1496,7 +1496,7 @@
   },
   "reportNoColourSet": "No colour set in use: pieces from the photo keep their own colour.",
   "reportNoStyle": "No style chosen yet.",
-  "reportPieceColours": "Colour of each piece",
+  "reportPieceColours": "Furniture colours in this plan",
   "reportPhotoColour": "as in the photo",
   "reportNewPiece": "new",
   "styleRoom": "For your room",
@@ -1512,7 +1512,7 @@
   "settingsTipsShown": "The tips will show again on each page.",
   "reportShoppingTitle": "Furniture to add",
   "reportShoppingHint": "New pieces the plan suggests: the floor space each takes (width × depth) and its colour. Measure before you buy.",
-  "reportSetsTitle": "My colour sets",
+  "reportSetsTitle": "Colour sets you saved",
   "reportSavedPlansTitle": "Saved plans",
   "reportPlanFacts": "Fit {score}/100 · {problems} to check · {free}% of the floor free · {pieces} pieces",
   "@reportPlanFacts": {
@@ -1531,5 +1531,8 @@
       }
     }
   },
-  "reportCurrentPlan": "(the plan above)"
+  "reportCurrentPlan": "(the plan above)",
+  "noteChairSide": "The chair is beside the coffee table, so it is part of the sitting area instead of standing in a corner.",
+  "reportPieceColoursHint": "The colour each piece has on the 2D plan and in the 3D view. Pieces already in your room keep their colour from the photo; new pieces get the colour of the chosen style.",
+  "reportSetsHint": "Colour combinations you saved on the “Style & colours” tab (up to 3). The one marked “in use” is the one shown on the plan and in 3D."
 }

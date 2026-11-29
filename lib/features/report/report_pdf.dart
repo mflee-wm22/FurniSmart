@@ -546,6 +546,7 @@ List<pw.Widget> _styleAndColours(
       pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
         pw.SizedBox(height: 8),
         pw.Text(t.reportPieceColours, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+        pw.Text(t.reportPieceColoursHint, style: const pw.TextStyle(color: _grey)),
         pw.SizedBox(height: 4),
         pw.Wrap(spacing: 6, runSpacing: 6, children: [for (final e in rows.entries) piece(e.key, e.value)]),
       ]),
@@ -672,7 +673,13 @@ List<pw.Widget> _colourSets(AppLocalizations t, RoomAnalysis a) {
     );
   }
 
-  return [for (final set in a.colourSets.sets) one(set)];
+  return [
+    pw.Padding(
+      padding: const pw.EdgeInsets.only(bottom: 6),
+      child: pw.Text(t.reportSetsHint, style: const pw.TextStyle(color: _grey)),
+    ),
+    for (final set in a.colourSets.sets) one(set),
+  ];
 }
 
 /// Every saved plan (A/B/C): its picture and the figures used to compare plans.

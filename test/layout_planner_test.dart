@@ -82,6 +82,39 @@ void main() {
     });
   });
 
+  group('living room seats and tables (v1.31)', () {
+    test('a second coffee table goes at the end of the sofa, not stacked in front of the first', () {
+      final input = room(5, 4, ['sofa', 'coffee table', 'coffee table', 'tv stand'], openings: [door('top', 3.6)]);
+      final result = arrangeLayout(input);
+      expectSound(input, result);
+      final sofa = Box.of(find(result, 'sofa'));
+      final tables = result.items.where((i) => i.furnitureType == 'coffee table').map(Box.of).toList();
+      expect(tables, hasLength(2));
+      final front = tables.firstWhere((t) => t.y2 <= sofa.y + 1e-6);
+      final side = tables.firstWhere((t) => t != front);
+      expect(sofa.y - front.y2, closeTo(0.4, 0.06), reason: 'the first one is in front of the sofa');
+      expect(side.gapTo(sofa), lessThan(0.1), reason: 'the other one is right beside the sofa');
+      expect(side.y2, closeTo(4, 1e-6), reason: 'against the sofa wall, at its end');
+      expect(side.w * side.d, lessThanOrEqualTo(0.25 + 1e-6), reason: 'side-table size, not a second big table');
+      expect(result.notes.map((n) => n.code), contains('side_table_beside'));
+    });
+
+    test('a chair in a living room (no table or desk) is a seat by the coffee table, not in a corner', () {
+      final input = room(5, 4, ['sofa', 'coffee table', 'tv stand', 'chair'], openings: [door('top', 3.6)]);
+      final result = arrangeLayout(input);
+      expectSound(input, result);
+      final chair = Box.of(find(result, 'chair')), table = Box.of(find(result, 'coffee table'));
+      expect(chair.gapTo(table), lessThan(0.35));
+      expect(result.notes.map((n) => n.code), contains('chair_side'));
+    });
+
+    test('a single sofa goes beside the coffee table', () {
+      final input = room(5, 4, ['sofa', 'coffee table', 'armchair'], openings: [door('top', 3.6)]);
+      final result = arrangeLayout(input);
+      expect(Box.of(find(result, 'armchair')).gapTo(Box.of(find(result, 'coffee table'))), lessThan(0.35));
+    });
+  });
+
   group('bedroom', () {
     final input = room(4, 3.5, ['bed', 'wardrobe', 'desk', 'chair', 'side table', 'lamp'],
         openings: [door('left', 0.3), window('top', 1.5)]);
@@ -193,14 +226,19 @@ void main() {
   });
 
   group('more than one layout', () {
-    test('a living room gets three different, sound layouts with the sofa on different walls', () {
+    test('a living room gets several different, sound layouts with the sofa on different walls', () {
       final input = room(5, 4, ['sofa', 'coffee table', 'tv stand', 'armchair', 'rug', 'lamp'],
           openings: [door('top', 3.6), window('right', 1.2)]);
       final all = arrangeLayouts(input);
-      expect(all, hasLength(3));
+      expect(all.length, greaterThanOrEqualTo(3));
       expect(all.first.items.map((i) => '${i.furnitureType}${i.xM}${i.yM}'),
           arrangeLayout(input).items.map((i) => '${i.furnitureType}${i.xM}${i.yM}'), reason: 'the first is the usual one');
-      expect({for (final r in all) r.walls['sofa']}, hasLength(3));
+      expect({for (final r in all) r.walls['sofa']}.length, greaterThanOrEqualTo(3));
+      for (var i = 0; i < all.length; i++) {
+        for (var j = i + 1; j < all.length; j++) {
+          expect(all[i].items.map((x) => x.toJson()).toList(), isNot(all[j].items.map((x) => x.toJson()).toList()));
+        }
+      }
       for (final r in all) {
         expectSound(input, r);
         expect(r.unplaced, isEmpty);
@@ -211,7 +249,19 @@ void main() {
       final input = room(4, 3.6, ['bed', 'wardrobe', 'side table', 'desk', 'chair'], openings: [door('bottom', 0.2)]);
       final all = arrangeLayouts(input);
       expect(all.length, greaterThanOrEqualTo(2));
-      expect({for (final r in all) r.walls['bed']}, hasLength(all.length));
+      expect({for (final r in all) r.walls['bed']}.length, greaterThanOrEqualTo(2));
+      for (final r in all) {
+        expectSound(input, r);
+      }
+    });
+
+    test('a new piece (a suggested bookshelf) moves too, not only the pieces already in the room (v1.31)', () {
+      final input = LayoutPlan(roomLengthM: 5, roomWidthM: 4, openings: [door('top', 3.6)], items: [
+        piece('sofa'), piece('coffee table'), piece('tv stand'), piece('bookshelf', suggested: true),
+      ]);
+      final all = arrangeLayouts(input);
+      final spots = {for (final r in all) () { final b = find(r, 'bookshelf'); return '${b.xM.toStringAsFixed(2)},${b.yM.toStringAsFixed(2)}'; }()};
+      expect(spots.length, greaterThanOrEqualTo(2), reason: 'the bookshelf is somewhere else in at least one layout');
       for (final r in all) {
         expectSound(input, r);
       }

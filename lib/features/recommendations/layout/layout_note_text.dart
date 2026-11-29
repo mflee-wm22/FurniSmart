@@ -27,6 +27,7 @@ extension LayoutNoteText on AppLocalizations {
       'dining_space' => noteDiningSpace(s('clear')),
       'coffee_front' => noteCoffeeFront(s('gap')),
       'armchair_side' => noteArmchairSide,
+      'chair_side' => noteChairSide,
       'side_table_beside' => noteSideTableBeside,
       'lamp_beside' => noteLampBeside,
       'rug_under' => noteRugUnder,

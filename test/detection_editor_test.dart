@@ -152,7 +152,7 @@ void main() {
     final container = await _pump(tester, repo, recs: _recs());
     await tester.tap(find.byTooltip('Change type'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('armchair'));
+    await tester.tap(find.text('single sofa'));
     await tester.pumpAndSettle();
 
     expect(repo.calls, ['relabel:f1:armchair']);

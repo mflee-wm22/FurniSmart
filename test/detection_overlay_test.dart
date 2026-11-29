@@ -60,7 +60,7 @@ void main() {
     ];
     await _pump(tester, items);
     final tags = [
-      for (final name in ['sofa', 'armchair', 'rug']) tester.getRect(find.text(name)),
+      for (final name in ['sofa', 'single sofa', 'rug']) tester.getRect(find.text(name)),
       tester.getRect(find.textContaining('✎')), // the user-added one is marked
     ];
     for (var i = 0; i < tags.length; i++) {
