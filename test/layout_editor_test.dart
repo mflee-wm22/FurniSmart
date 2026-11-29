@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:furnismart/core/network/api_exception.dart';
+import 'package:furnismart/data/models/piece_colours.dart';
 import 'package:furnismart/data/models/recommendations.dart';
 import 'package:furnismart/features/recommendations/layout/layout_editor.dart';
 import 'package:furnismart/features/recommendations/layout/layout_planner.dart';
@@ -37,7 +38,7 @@ class _Harness {
 }
 
 Future<void> _pump(WidgetTester tester, _Harness h,
-    {LayoutPlan? plan, bool edited = false, List<String> colours = const []}) async {
+    {LayoutPlan? plan, bool edited = false, List<String> colours = const [], PieceColours? pieceColours}) async {
   tester.view.physicalSize = const Size(800, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -57,6 +58,7 @@ Future<void> _pump(WidgetTester tester, _Harness h,
           plan: plan ?? _goodPlan(),
           edited: edited,
           colours: colours,
+          pieceColours: pieceColours,
           onSave: h.onSave,
           onReset: h.onReset,
         ),
@@ -91,6 +93,14 @@ Future<void> _arrange(WidgetTester tester) async {
 void main() {
   group('colours on the plan', () {
     const green = '#5FA55A', blue = '#4A6FA5';
+
+    testWidgets("with the room's piece colours every piece has its 3D view colour (v1.29)", (tester) async {
+      const colours = PieceColours(style: {'coffee table': '#8FA9B8'}, defaults: {'sofa': '#963C28'});
+      await _pump(tester, _Harness(), pieceColours: colours);
+      Color solid(Color c) => c.withValues(alpha: 1);
+      expect(solid(_fillOf(tester, 'sofa')!), const Color(0xFF963C28), reason: 'an existing piece too');
+      expect(solid(_fillOf(tester, 'coffee table')!), const Color(0xFF8FA9B8));
+    });
 
     testWidgets('a suggested piece is painted in the best recommended colour, an existing one is not', (tester) async {
       await _pump(tester, _Harness(), colours: [green, blue]);

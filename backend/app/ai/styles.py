@@ -101,6 +101,12 @@ def room_palette(dominant: list[ColourResult]) -> list[tuple[str, str]]:
             palette.append((r.recommended_hex, HARMONY_ROLES[r.rule_type]))
     darkest = min(palette, key=lambda p: _c(p[0]).value_pct)[0]
     palette.append((darkest, "dark"))
+    # A white or grey room has no hue to work from, so there are only neutral colours: every role
+    # still needs some, or armchairs, chairs and decor would get no colour at all.
+    hexes = [h for h, _ in palette]
+    for role in ("base", "wood", "accent"):
+        if not any(r == role for _, r in palette):
+            palette += [(h, role) for h in dict.fromkeys(hexes)]
     return palette
 
 

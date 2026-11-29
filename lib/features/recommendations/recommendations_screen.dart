@@ -77,8 +77,11 @@ class _RecommendationsScreenState extends ConsumerState<RecommendationsScreen> w
     if (_prefilledFor == current.analysis.id) return;
     _prefilledFor = current.analysis.id;
     // Another room: start on its plan, not on the page the last room was left on.
+    // ...and with its room size folded again.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _tabs.index = 0;
+      if (!mounted) return;
+      _tabs.index = 0;
+      if (_sizeOpen) setState(() => _sizeOpen = false);
     });
     final recs = current.recommendations;
     final typed = recs != null && !recs.dimensionsEstimated;

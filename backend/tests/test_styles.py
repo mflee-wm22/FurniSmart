@@ -94,3 +94,14 @@ def test_room_style_can_be_chosen_and_saved_in_a_colour_set():
 
     assert StyleChoiceRequest(style="room").style == "room"
     assert ColourSet(id="1", name="Mine", style="room").style == "room"
+
+
+def test_room_style_colours_every_piece_in_a_white_or_grey_room():
+    """No hue to work from (white walls, grey floor): only neutral colours, but still one for every
+    piece - armchairs, chairs and decor used to get none."""
+    from app.ai.styles import FURNITURE_ROLES, ROOM_STYLE, room_palette
+
+    room = [colour("#F2F2F2", 60), colour("#9A9A9A", 40)]
+    assert {role for _, role in room_palette(room)} == {"base", "wood", "accent", "dark"}
+    picks = style_picks(ROOM_STYLE, room, room[0], room[1])
+    assert {p.furniture_type for p in picks} == set(FURNITURE_ROLES)
