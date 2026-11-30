@@ -6,7 +6,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../app/app_info.dart';
-import '../../data/models/colour_sets.dart';
 import '../../data/models/compatibility_result.dart';
 import '../../data/models/piece_colours.dart';
 import '../../data/models/recommendations.dart';
@@ -145,7 +144,6 @@ Future<Uint8List> buildReportPdf(ReportData d, AppLocalizations t, {ReportFonts?
           ..._titled(t.reportShoppingTitle, _shopping(t, recs.layout!, d.pieceColours, d.style)),
         if (recs.layout != null)
           ..._titled(t.reportStyleTitle, _styleAndColours(t, d.analysis, recs.layout!, d.style, d.pieceColours)),
-        if (d.analysis.colourSets.sets.isNotEmpty) ..._titled(t.reportSetsTitle, _colourSets(t, d.analysis)),
         if (d.analysis.savedPlans.isNotEmpty && recs.layout != null)
           ..._titled(t.reportSavedPlansTitle, _savedPlans(t, d.analysis, recs.layout!, d.savedPlanImages)),
         ..._titled(t.coloursTitle, _colourAdvice(t, recs)),
@@ -553,25 +551,6 @@ List<pw.Widget> _styleAndColours(
   ];
 }
 
-/// A small colour square with a name next to it.
-pw.Widget _chip(String? hex, String text) => pw.Container(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      decoration: pw.BoxDecoration(border: pw.Border.all(color: _line, width: 0.6), borderRadius: pw.BorderRadius.circular(4)),
-      child: pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
-        pw.Container(
-          width: 12,
-          height: 12,
-          decoration: pw.BoxDecoration(
-            color: hex == null ? PdfColors.white : _hex(hex),
-            border: pw.Border.all(color: hex == null ? _grey : _line, width: 0.6),
-            borderRadius: pw.BorderRadius.circular(2),
-          ),
-        ),
-        pw.SizedBox(width: 5),
-        pw.Text(text, style: const pw.TextStyle(fontSize: 8)),
-      ]),
-    );
-
 /// The new pieces the plan suggests, as a shopping list: name, floor space, colour.
 List<pw.Widget> _shopping(AppLocalizations t, LayoutPlan plan, PieceColours? colours, StyleRecommendation? style) {
   final picks = <String, String>{
@@ -629,56 +608,6 @@ List<pw.Widget> _shopping(AppLocalizations t, LayoutPlan plan, PieceColours? col
         ],
       ),
     ]),
-  ];
-}
-
-/// Every saved colour set: its name, style, whether it is in use, and its colour per piece.
-List<pw.Widget> _colourSets(AppLocalizations t, RoomAnalysis a) {
-  final names = {for (final f in a.detectedFurniture) f.id: f.className};
-  pw.Widget one(ColourScheme set) {
-    final inUse = set.id == a.colourSets.active;
-    final chips = <pw.Widget>[
-      for (final e in set.colours.entries)
-        if (names[e.key] case final type?) _chip(e.value.toUpperCase(), '${t.furniture(type)} · ${e.value.toUpperCase()}'),
-      for (final e in set.byType.entries) _chip(e.value.toUpperCase(), '${t.furniture(e.key)} · ${e.value.toUpperCase()}'),
-      for (final e in set.styleColours.entries)
-        _chip(e.value.toUpperCase(), '${t.furniture(e.key)} (${t.reportNewPiece}) · ${e.value.toUpperCase()}'),
-    ];
-    return pw.Container(
-      margin: const pw.EdgeInsets.only(bottom: 8),
-      padding: const pw.EdgeInsets.all(8),
-      decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: inUse ? _brown : _line, width: inUse ? 1.2 : 0.6),
-        borderRadius: pw.BorderRadius.circular(6),
-      ),
-      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Row(children: [
-          pw.Text(set.name, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(width: 6),
-          pw.Text(t.styleName(set.style), style: const pw.TextStyle(color: _grey)),
-          if (inUse) ...[
-            pw.SizedBox(width: 6),
-            pw.Container(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: pw.BoxDecoration(color: _brown, borderRadius: pw.BorderRadius.circular(3)),
-              child: pw.Text(t.styleSchemeInUse, style: const pw.TextStyle(fontSize: 8, color: PdfColors.white)),
-            ),
-          ],
-        ]),
-        if (chips.isNotEmpty) ...[
-          pw.SizedBox(height: 5),
-          pw.Wrap(spacing: 6, runSpacing: 6, children: chips),
-        ],
-      ]),
-    );
-  }
-
-  return [
-    pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 6),
-      child: pw.Text(t.reportSetsHint, style: const pw.TextStyle(color: _grey)),
-    ),
-    for (final set in a.colourSets.sets) one(set),
   ];
 }
 

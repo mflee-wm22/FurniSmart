@@ -1512,7 +1512,6 @@
   "settingsTipsShown": "The tips will show again on each page.",
   "reportShoppingTitle": "Furniture to add",
   "reportShoppingHint": "New pieces the plan suggests: the floor space each takes (width × depth) and its colour. Measure before you buy.",
-  "reportSetsTitle": "Colour sets you saved",
   "reportSavedPlansTitle": "Saved plans",
   "reportPlanFacts": "Fit {score}/100 · {problems} to check · {free}% of the floor free · {pieces} pieces",
   "@reportPlanFacts": {
@@ -1534,7 +1533,6 @@
   "reportCurrentPlan": "(the plan above)",
   "noteChairSide": "The chair is beside the coffee table, so it is part of the sitting area instead of standing in a corner.",
   "reportPieceColoursHint": "The colour each piece has on the 2D plan and in the 3D view. Pieces already in your room keep their colour from the photo; new pieces get the colour of the chosen style.",
-  "reportSetsHint": "Colour combinations you saved on the “Style & colours” tab (up to 3). The one marked “in use” is the one shown on the plan and in 3D.",
   "sizeSideTable": "side table",
   "sizeArmchairSingle": "single sofa",
   "sizeRugMedium": "medium rug",

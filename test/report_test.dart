@@ -87,7 +87,7 @@ void main() {
     expect(latin1.decode(plain.sublist(0, 5)), '%PDF-');
   });
 
-  test('the report has everything the room saved: furniture to add, colour sets, saved plans (v1.30)', () async {
+  test('the report has everything the room saved: furniture to add, saved plans (v1.30; colour sets left out in v1.32.1)', () async {
     final recs = sampleRecs();
     final plan = recs.layout!;
     final room = sampleRoom().withColourSets(const ColourSets(sets: [
@@ -113,7 +113,7 @@ void main() {
       t,
     );
     expect(latin1.decode(full.sublist(0, 5)), '%PDF-');
-    expect(full.length, greaterThan(bare.length + 2000), reason: 'the saved plans and colour sets are in it');
+    expect(full.length, greaterThan(bare.length + 2000), reason: 'the saved plans are in it');
   });
 
   test('a room without recommendations or checks still makes a report', () async {
