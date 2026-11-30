@@ -761,5 +761,12 @@
   "reportCurrentPlan": "（就是上面的方案）",
   "noteChairSide": "椅子放在茶几旁边，和沙发一起成为聊天的地方，而不是摆在角落。",
   "reportPieceColoursHint": "每件家具在 2D 平面图和 3D 效果图里的颜色。房间原有的家具用照片里的颜色；新加的家具用所选风格的颜色。",
-  "reportSetsHint": "你在“风格配色”分页保存的颜色组合（最多 3 组）。标着“使用中”的就是平面图和 3D 现在用的那一组。"
+  "reportSetsHint": "你在“风格配色”分页保存的颜色组合（最多 3 组）。标着“使用中”的就是平面图和 3D 现在用的那一组。",
+  "sizeSideTable": "边桌",
+  "sizeArmchairSingle": "单人沙发",
+  "sizeRugMedium": "中型地毯",
+  "sizeRugSmall": "小地毯",
+  "sizeFloorLamp": "落地灯",
+  "sizePlantFloor": "落地盆栽",
+  "msgSizeExtra": "可以再加：房间还有空间放一个{size}（约 {length} m × {width} m），会让房间更完整。不想要的话，在平面图上删掉就可以。"
 }

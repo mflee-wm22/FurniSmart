@@ -1534,5 +1534,25 @@
   "reportCurrentPlan": "(the plan above)",
   "noteChairSide": "The chair is beside the coffee table, so it is part of the sitting area instead of standing in a corner.",
   "reportPieceColoursHint": "The colour each piece has on the 2D plan and in the 3D view. Pieces already in your room keep their colour from the photo; new pieces get the colour of the chosen style.",
-  "reportSetsHint": "Colour combinations you saved on the “Style & colours” tab (up to 3). The one marked “in use” is the one shown on the plan and in 3D."
+  "reportSetsHint": "Colour combinations you saved on the “Style & colours” tab (up to 3). The one marked “in use” is the one shown on the plan and in 3D.",
+  "sizeSideTable": "side table",
+  "sizeArmchairSingle": "single sofa",
+  "sizeRugMedium": "medium rug",
+  "sizeRugSmall": "small rug",
+  "sizeFloorLamp": "floor lamp",
+  "sizePlantFloor": "floor plant",
+  "msgSizeExtra": "Nice to have: your room has space for a {size} (about {length} m × {width} m). It makes the room feel more complete. Remove it from the plan if you do not want it.",
+  "@msgSizeExtra": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "length": {
+        "type": "String"
+      },
+      "width": {
+        "type": "String"
+      }
+    }
+  }
 }

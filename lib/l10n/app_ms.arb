@@ -761,5 +761,12 @@
   "reportCurrentPlan": "(pelan di atas)",
   "noteChairSide": "Kerusi berada di sebelah meja kopi, jadi ia menjadi sebahagian ruang duduk, bukan diletakkan di sudut.",
   "reportPieceColoursHint": "Warna setiap perabot dalam pelan 2D dan paparan 3D. Perabot yang sudah ada mengekalkan warna dalam foto; perabot baharu mendapat warna gaya yang dipilih.",
-  "reportSetsHint": "Gabungan warna yang anda simpan di tab “Gaya & warna” (hingga 3). Yang bertanda “sedang digunakan” ialah yang dipaparkan pada pelan dan dalam 3D."
+  "reportSetsHint": "Gabungan warna yang anda simpan di tab “Gaya & warna” (hingga 3). Yang bertanda “sedang digunakan” ialah yang dipaparkan pada pelan dan dalam 3D.",
+  "sizeSideTable": "meja sisi",
+  "sizeArmchairSingle": "sofa tunggal",
+  "sizeRugMedium": "permaidani sederhana",
+  "sizeRugSmall": "permaidani kecil",
+  "sizeFloorLamp": "lampu lantai",
+  "sizePlantFloor": "pokok pasu",
+  "msgSizeExtra": "Pilihan tambahan: bilik anda masih ada ruang untuk {size} (lebih kurang {length} m × {width} m). Ia menjadikan bilik lebih lengkap. Buang dari pelan jika anda tidak mahu."
 }

@@ -100,7 +100,7 @@ def test_size_suggestions_follow_the_room_type_and_skip_what_is_already_there():
     sizes = [s.furniture_type for s in suggest_sizes(5, 4, [det("bed")], summary, "bedroom")]
     assert sizes[0] == "wardrobe" and "bed" not in sizes
     study = [s.furniture_type for s in suggest_sizes(4, 3, [], summarise_space(4, 3, []), "study")]
-    assert study == ["desk", "chair", "bookshelf"]
+    assert study[:3] == ["desk", "chair", "bookshelf"]   # then extras such as a lamp, if there is room
 
 
 def test_every_suggested_type_has_a_size_table():

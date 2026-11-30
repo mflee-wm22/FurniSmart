@@ -518,8 +518,10 @@ class _SpaceSection extends StatelessWidget {
         for (final size in recs.sizeSuggestions)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(size.fits ? Icons.check_circle_outline : Icons.block,
-                color: size.fits ? StatusColours.good : StatusColours.danger),
+            leading: size.message.code == 'size.extra'
+                ? Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary)
+                : Icon(size.fits ? Icons.check_circle_outline : Icons.block,
+                    color: size.fits ? StatusColours.good : StatusColours.danger),
             title: Text(size.sizeLabel == null ? t.furniture(size.furnitureType) : t.sizeLabel(size.sizeLabel!)),
             subtitle: Text(t.message(size.message.code, size.message.params)),
           ),

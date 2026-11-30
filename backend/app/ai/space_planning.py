@@ -52,6 +52,12 @@ SIZE_RANGES: dict[str, list[tuple[str, float, float]]] = {
     "bookshelf": [("bookshelf_wide", 1.2, 0.35), ("bookshelf_standard", 0.8, 0.3), ("bookshelf_narrow", 0.4, 0.3)],
     "desk": [("desk_large", 1.6, 0.75), ("desk_standard", 1.2, 0.6), ("desk_compact", 0.9, 0.5)],
     "tv stand": [("tv_stand_wide", 1.8, 0.45), ("tv_stand_standard", 1.4, 0.4), ("tv_stand_compact", 1.0, 0.35)],
+    # Extras (v1.32): only suggested when the room has space to spare.
+    "side table": [("side_table", 0.5, 0.5)],
+    "armchair": [("armchair_single", 0.85, 0.85)],
+    "rug": [("rug_medium", 2.0, 1.4), ("rug_small", 1.6, 1.0)],
+    "lamp": [("floor_lamp", 0.4, 0.4)],
+    "potted plant": [("plant_floor", 0.4, 0.4)],
 }
 
 
@@ -227,6 +233,37 @@ _ESSENTIALS: dict[str, list[str]] = {
 }
 
 
+# Nice-to-have pieces that make a room feel finished, most useful first (v1.32). Added after the
+# basics, and only while the room stays roomy: everything planned may take at most
+# EXTRA_MAX_OCCUPANCY of the floor (a rug lies under other pieces and takes none).
+_EXTRAS: dict[str, list[str]] = {
+    "living_room": ["side table", "rug", "armchair", "lamp", "potted plant"],
+    "bedroom": ["side table", "lamp", "rug"],
+    "study": ["lamp", "potted plant"],
+    "dining_room": ["potted plant"],
+}
+EXTRA_MAX_OCCUPANCY = 0.45
+MAX_EXTRAS = 4
+
+
+def _extras_to_suggest(detections: list[Detection], basics: list[str], room_type: str | None) -> list[str]:
+    """Which extras make sense here: not already in the room, and with what they go with."""
+    present = [d.class_name for d in detections]
+    have = set(present) | set(basics)
+    out = []
+    for t in _EXTRAS.get(room_type or "", []):
+        if t in present:
+            continue
+        if t == "side table" and (not {"sofa", "bed"} & have or present.count("coffee table") >= 2):
+            continue        # beside a sofa or bed; a 2nd coffee table already plays that part
+        if t == "armchair" and ("sofa" not in have or {"armchair", "chair"} & set(present)):
+            continue        # goes with a sofa; a chair already in the room plays that part
+        if t == "rug" and not {"sofa", "bed"} & have:
+            continue
+        out.append(t)
+    return out
+
+
 def _types_to_suggest(detections: list[Detection], room_area: float, room_type: str | None = None) -> list[str]:
     present = {d.class_name for d in detections}
     if room_type in _STARTER_SET:
@@ -264,25 +301,44 @@ def _types_to_suggest(detections: list[Detection], room_area: float, room_type: 
     return wanted[:4]
 
 
+def no_space(ftype: str) -> SizeSuggestion:
+    return SizeSuggestion(ftype, None, None, None, False, Message("size.no_space", {"furniture": ftype}))
+
+
 def suggest_sizes(length_m: float, width_m: float, detections: list[Detection],
                   summary: SpaceSummary, room_type: str | None = None) -> list[SizeSuggestion]:
     room_long, room_short = max(length_m, width_m), min(length_m, width_m)
     results: list[SizeSuggestion] = []
+    free = summary.remaining_area_m2
     for ftype in _types_to_suggest(detections, summary.room_area_m2, room_type):
         chosen = next((o for o in SIZE_RANGES[ftype]
-                       if _fits(o[1], o[2], room_long, room_short, summary.remaining_area_m2)), None)
+                       if _fits(o[1], o[2], room_long, room_short, free)), None)
         if chosen:
             key, l, w = chosen
+            free -= l * w
             results.append(SizeSuggestion(
                 ftype, key, l, w, True,
                 Message("size.fits", {"size": key, "length": l, "width": w,
                                       "walkway_cm": int(WALKWAY_M * 100)}),
             ))
         else:
-            results.append(SizeSuggestion(
-                ftype, None, None, None, False,
-                Message("size.no_space", {"furniture": ftype}),
-            ))
+            results.append(no_space(ftype))
+    # Extras: only while the floor stays roomy, and never reported as "no space" (they are optional).
+    planned = summary.occupied_area_m2 + sum(x.max_length_m * x.max_width_m for x in results if x.fits)
+    room_area = max(summary.room_area_m2, 1e-6)
+    added = 0
+    for ftype in _extras_to_suggest(detections, [x.furniture_type for x in results if x.fits], room_type):
+        if added >= MAX_EXTRAS:
+            break
+        for key, length, width in SIZE_RANGES[ftype]:
+            area = 0.0 if ftype == "rug" else length * width
+            if (length <= room_long - WALKWAY_M and width <= room_short - WALKWAY_M
+                    and (planned + area) / room_area <= EXTRA_MAX_OCCUPANCY):
+                planned += area
+                added += 1
+                results.append(SizeSuggestion(ftype, key, length, width, True, Message(
+                    "size.extra", {"size": key, "length": length, "width": width})))
+                break
     return results
 
 
@@ -503,6 +559,8 @@ def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
         # photo (or added by hand) is never dropped from the plan; if the room is really full it
         # goes where it was and the layout check flags the overlap.
         spot = _free_spot(item, placed, L, W, swings)
+        if spot is None and item.status == "suggested":
+            return None     # a new piece is only an idea: never planned on top of another one
         chosen = spot if spot is not None else item
         placed.append(chosen)
         return chosen
@@ -542,6 +600,43 @@ def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
                 origins.append((d, placed_item))
 
     anchor = next((p for p in placed if p.furniture_type in ("sofa", "armchair", "bed")), None)
+
+    def clear(item: LayoutItem) -> bool:
+        if (item.x_m < -1e-6 or item.y_m < -1e-6
+                or item.x_m + item.width_m > L + 1e-6 or item.y_m + item.depth_m > W + 1e-6):
+            return False
+        return (not any(_overlaps(item, p) for p in placed if p.furniture_type != "rug")
+                and not any(_overlaps(item, sw, gap=0.0) for sw in swings))
+
+    def first_clear(cands: list[LayoutItem]) -> LayoutItem | None:
+        for c in cands:
+            c = replace(c, x_m=round(c.x_m, 2), y_m=round(c.y_m, 2))
+            if clear(c):
+                placed.append(c)
+                return c
+        return None
+
+    def beside(ref: LayoutItem, ftype: str, w: float, dep: float, gap: float) -> list[LayoutItem]:
+        """Spots at both ends of `ref` along its long side, lined up with its back."""
+        if ref.width_m >= ref.depth_m:
+            y = ref.y_m if ref.y_m < W / 2 else ref.y_m + ref.depth_m - dep
+            return [LayoutItem(ftype, ref.x_m + ref.width_m + gap, y, w, dep, "suggested"),
+                    LayoutItem(ftype, ref.x_m - gap - w, y, w, dep, "suggested")]
+        x = ref.x_m if ref.x_m < L / 2 else ref.x_m + ref.width_m - w
+        return [LayoutItem(ftype, x, ref.y_m + ref.depth_m + gap, w, dep, "suggested"),
+                LayoutItem(ftype, x, ref.y_m - gap - dep, w, dep, "suggested")]
+
+    def corners(ftype: str, w: float, dep: float) -> list[LayoutItem]:
+        return [LayoutItem(ftype, x, y, w, dep, "suggested")
+                for x, y in ((0.0, 0.0), (L - w, 0.0), (0.0, W - dep), (L - w, W - dep))]
+
+    def nearest(types: tuple[str, ...], to: LayoutItem | None) -> LayoutItem | None:
+        found = [p for p in placed if p.furniture_type in types]
+        if not found or to is None:
+            return found[0] if found else None
+        return min(found, key=lambda p: abs(p.x_m + p.width_m / 2 - to.x_m - to.width_m / 2)
+                   + abs(p.y_m + p.depth_m / 2 - to.y_m - to.depth_m / 2))
+
     for s in sizes:
         if not s.fits:
             continue
@@ -560,6 +655,31 @@ def build_layout(room: RoomSize, detections: list[Detection], image_width: int,
             item = try_place(LayoutItem(ftype, x, y, w, dep, "suggested"))
             if item and ftype in ("sofa", "bed") and anchor is None:
                 anchor = item
+        # Extras only go where they belong; with no such place free they are left out (and not offered).
+        elif ftype == "side table":   # at an end of the sofa or bed
+            ref = nearest(("sofa", "bed"), None)
+            first_clear(beside(ref, ftype, w, dep, 0.05) if ref else [])
+        elif ftype == "lamp":         # at an end of the sofa, bed or desk, else in a corner
+            ref = nearest(("sofa", "bed", "desk"), None)
+            first_clear((beside(ref, ftype, w, dep, 0.05) if ref else []) + corners(ftype, w, dep))
+        elif ftype == "potted plant":
+            first_clear(corners(ftype, w, dep)[::-1])
+        elif ftype == "armchair":     # beside the coffee table, facing into the sitting area
+            ref = nearest(("coffee table",), anchor) or anchor
+            if ref is not None:
+                cands = beside(ref, ftype, w, dep, 0.3)
+                if ref.width_m >= ref.depth_m:   # line up with the middle of the table, not its back
+                    cands = [replace(c, y_m=ref.y_m + ref.depth_m / 2 - dep / 2) for c in cands]
+                else:
+                    cands = [replace(c, x_m=ref.x_m + ref.width_m / 2 - w / 2) for c in cands]
+                first_clear(cands)
+        elif ftype == "rug":          # under the coffee table and the front of the sofa, or under the bed
+            ref = nearest(("coffee table",), anchor) or anchor
+            if ref is not None:
+                along_x = (anchor or ref).width_m >= (anchor or ref).depth_m
+                rw, rd = (w, dep) if along_x else (dep, w)
+                cx, cy = ref.x_m + ref.width_m / 2, ref.y_m + ref.depth_m / 2
+                placed.append(_clamp_item(LayoutItem(ftype, cx - rw / 2, cy - rd / 2, rw, rd, "suggested"), L, W))
         else:  # chairs, dining table, etc.
             try_place(LayoutItem(ftype, L / 2 - w / 2, W * 0.55, w, dep, "suggested"))
 

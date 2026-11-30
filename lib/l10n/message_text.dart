@@ -60,6 +60,12 @@ extension FurniSmartText on AppLocalizations {
         'tv_stand_wide' => sizeTvStandWide,
         'tv_stand_standard' => sizeTvStandStandard,
         'tv_stand_compact' => sizeTvStandCompact,
+        'side_table' => sizeSideTable,
+        'armchair_single' => sizeArmchairSingle,
+        'rug_medium' => sizeRugMedium,
+        'rug_small' => sizeRugSmall,
+        'floor_lamp' => sizeFloorLamp,
+        'plant_floor' => sizePlantFloor,
         // Records saved before v1.1 stored English labels: show them unchanged.
         _ => key,
       };
@@ -151,6 +157,7 @@ extension FurniSmartText on AppLocalizations {
       'arr.empty_rug_zones' => msgArrEmptyRugZones,
       'size.fits' => msgSizeFits(sizeLabel(s('size')), num2('length'), num2('width'), s('walkway_cm')),
       'size.no_space' => msgSizeNoSpace(furniture(s('furniture'))),
+      'size.extra' => msgSizeExtra(sizeLabel(s('size')), num2('length'), num2('width')),
       // A newer backend may send a code this app version does not know yet.
       _ => '',
     };

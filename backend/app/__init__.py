@@ -1,2 +1,2 @@
 # FurniSmart API
-__version__ = "1.30.1"
+__version__ = "1.32.0"

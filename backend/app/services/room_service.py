@@ -253,6 +253,11 @@ async def generate_recommendations(
                                          image_height=row.get("image_height"))
     for v in views:
         layout, _ = space_planning.add_wall_view(layout, v)
+    # What the plan found no free place for: an extra is not offered, a basic piece says "no space".
+    planned = {i.furniture_type for i in layout.items if i.status == "suggested"}
+    sizes = [x for x in sizes if x.message.code != "size.extra" or x.furniture_type in planned]
+    sizes = [x if not x.fits or x.furniture_type in planned else space_planning.no_space(x.furniture_type)
+             for x in sizes]
     if saved_layout:
         # Keep the user's own plan; only add or remove what the corrected detections changed.
         room = space_planning.RoomSize(room.length_m, room.width_m, bool(row.get("dimensions_estimated")))

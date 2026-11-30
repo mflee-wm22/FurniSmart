@@ -166,3 +166,76 @@ def test_floor_usage_can_be_recomputed_for_custom_sizes():
     s = summarise_area(6.0, 4, 3)
     assert (s.occupied_area_m2, s.occupancy_pct, s.high_occupancy) == (6.0, 50.0, False)
     assert summarise_area(8.0, 4, 3).high_occupancy is True
+
+
+# --- v1.32: extra pieces when there is room to spare ------------------------------------
+
+def _plan(length, width, detections, room_type):
+    s = summarise_space(length, width, detections)
+    sizes = suggest_sizes(length, width, detections, s, room_type)
+    return sizes, build_layout(RoomSize(length, width, False), detections, 1000, sizes)
+
+
+def _overlap(a, b):
+    return not (a.x_m + a.width_m <= b.x_m + 1e-6 or b.x_m + b.width_m <= a.x_m + 1e-6
+                or a.y_m + a.depth_m <= b.y_m + 1e-6 or b.y_m + b.depth_m <= a.y_m + 1e-6)
+
+
+def _gap(a, b):
+    dx = max(a.x_m - (b.x_m + b.width_m), b.x_m - (a.x_m + a.width_m), 0)
+    dy = max(a.y_m - (b.y_m + b.depth_m), b.y_m - (a.y_m + a.depth_m), 0)
+    return max(dx, dy)
+
+
+def test_a_roomy_living_room_gets_extras_after_the_basics():
+    sizes, layout = _plan(5, 4, [det("sofa", x=400)], "living_room")
+    kinds = [x.furniture_type for x in sizes]
+    assert kinds[:3] == ["coffee table", "tv stand", "bookshelf"]
+    extras = [x for x in sizes if x.message.code == "size.extra"]
+    assert {x.furniture_type for x in extras} >= {"side table", "rug"}
+    assert all(x.fits and x.size_label for x in extras)
+    planned = [i.furniture_type for i in layout.items if i.status == "suggested"]
+    assert "side table" in planned and "rug" in planned
+
+
+def test_extras_go_where_they_belong_and_never_overlap():
+    _, layout = _plan(5, 4, [det("sofa", x=400)], "living_room")
+    by = {i.furniture_type: i for i in layout.items}
+    sofa = by["sofa"]
+    assert _gap(by["side table"], sofa) <= 0.06, "the side table is at the end of the sofa"
+    assert _overlap(by["rug"], by["coffee table"]), "the rug lies under the coffee table"
+    if "armchair" in by:
+        assert _gap(by["armchair"], by["coffee table"]) <= 0.35, "the single sofa is by the coffee table"
+    solid = [i for i in layout.items if i.furniture_type != "rug"]
+    for k, a in enumerate(solid):
+        for b in solid[k + 1:]:
+            assert not _overlap(a, b), (a, b)
+        assert 0 <= a.x_m and a.x_m + a.width_m <= 5 + 1e-6 and 0 <= a.y_m and a.y_m + a.depth_m <= 4 + 1e-6
+
+
+def test_no_extras_in_a_full_room():
+    sizes, _ = _plan(3, 2.5, [det("sofa"), det("tv stand"), det("coffee table")], "living_room")
+    assert not [x for x in sizes if x.message.code == "size.extra"]
+
+
+def test_extras_skip_what_the_room_already_has():
+    found = [det("sofa"), det("chair", x=700, width=80), det("coffee table", x=300), det("coffee table", x=800, width=80),
+             det("lamp", x=950, width=30)]
+    sizes, _ = _plan(5, 4, found, "living_room")
+    extra = {x.furniture_type for x in sizes if x.message.code == "size.extra"}
+    assert "lamp" not in extra, "there is a lamp already"
+    assert "armchair" not in extra, "a chair already sits with the sofa"
+    assert "side table" not in extra, "the second coffee table already is the side table"
+
+
+def test_a_small_bedroom_gets_no_piece_on_top_of_another():
+    sizes, layout = _plan(2.5, 2.5, [det("bed", x=100, width=600)], "bedroom")
+    solid = [i for i in layout.items if i.furniture_type != "rug"]
+    for k, a in enumerate(solid):
+        for b in solid[k + 1:]:
+            assert not _overlap(a, b), (a, b)
+
+
+def test_every_extra_has_a_size_table():
+    from app.ai.space_planning import _EXTRAS, SIZE_RANGES
+    assert all(t in SIZE_RANGES and t in FURNITURE for ts in _EXTRAS.values() for t in ts)

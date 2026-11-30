@@ -51,6 +51,7 @@ void main() {
         'arr.dining_add_chairs': {'count': 2},
         'size.fits': {'size': 'sofa_2_seater', 'length': 1.6, 'width': 0.9, 'walkway_cm': 60},
         'size.no_space': {'furniture': 'wardrobe'},
+        'size.extra': {'size': 'side_table', 'length': 0.5, 'width': 0.5},
         'arr.empty_start': {},
       };
       for (final t in [en, ms, zhHant]) {
@@ -64,6 +65,10 @@ void main() {
       final text = en.message('size.fits', {'size': 'sofa_2_seater', 'length': 1.6, 'width': 0.9, 'walkway_cm': 60});
       expect(text, contains('2-seater sofa'));
       expect(text, contains('1.60'));
+      // v1.32 extras: the size key is a real name, not the raw key.
+      for (final key in ['side_table', 'armchair_single', 'rug_medium', 'rug_small', 'floor_lamp', 'plant_floor']) {
+        expect(zhHant.message('size.extra', {'size': key, 'length': 0.5, 'width': 0.5}), isNot(contains(key)));
+      }
       expect(zhHant.message('arr.sofa_coffee_table', {'furniture': 'sofa', 'side': 'left'}),
           contains(zhHant.furnSofa));
     });
