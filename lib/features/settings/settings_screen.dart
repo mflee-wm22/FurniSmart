@@ -181,16 +181,21 @@ Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
       ),
     ),
   );
+  final auth = ref.read(authRepositoryProvider);
   try {
     // Straight to Supabase: no wait for the analysis server to wake up.
-    await ref.read(authRepositoryProvider).deleteAccount();
-    navigator.pop();
-    showToast(overlay, t.settingsDeleted);
-    // The session is cleared; the router goes to Login.
+    await auth.deleteAccount();
   } catch (_) {
     navigator.pop();
     showToast(overlay, t.errGeneric, kind: ToastKind.error);
+    return;
   }
+  // Close the progress dialog BEFORE signing out: signing out makes the router
+  // replace every page with Login, and a pop() after that would remove Login
+  // itself and leave a black screen.
+  navigator.pop();
+  showToast(overlay, t.settingsDeleted);
+  await auth.logout();
 }
 
 /// Account and security (v1.29): how the user signs in (password, Google) and deleting the account.

@@ -185,6 +185,11 @@ class AuthRepository {
   /// Deletes the account straight through Supabase (photos first, then the
   /// account; database rows cascade). Does not wait for the analysis server,
   /// which may be asleep, so it takes about a second.
+  ///
+  /// Does not sign out: the caller closes its progress dialog first and then
+  /// calls [logout]. Signing out here made the router swap to Login while the
+  /// dialog was open, so the caller's pop() then removed the Login page and
+  /// left a black screen.
   Future<void> deleteAccount() async {
     final client = _client!;
     final uid = _auth.currentUser?.id;
@@ -206,7 +211,6 @@ class AuthRepository {
       // No avatar.
     }
     await client.rpc<void>('delete_my_account');
-    await logout();
   }
 
   /// Name for "Welcome, ...": the profile name, else the Google name, else the email.
