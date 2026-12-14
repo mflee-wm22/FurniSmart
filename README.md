@@ -1,6 +1,63 @@
 # FurniSmart
 
-AI room colour analysis and furniture recommendation app (BMCS3403 FYP, RSW3).
+FurniSmart is an Android app that helps you furnish a room. Take one photo of
+your room and the app:
+
+- finds the furniture, doors and windows already in it, and the main colours of the wall and floor;
+- suggests furniture colours that go with the room, and the right furniture sizes for the room;
+- draws a 2D plan of the room that you can edit, can arrange the furniture for you, and shows the plan in 3D;
+- checks whether a product from any shop matches the room, from a screenshot of the product;
+- saves every room, and shares a PDF report of it.
+
+The AI runs on an online server, so any normal Android phone can use the app.
+It is available in English, Bahasa Melayu, 简体中文 and 繁體中文.
+Final Year Project (Project II), Bachelor in Software Engineering (Honours), TAR UMT.
+
+## Download and install
+
+1. On an Android phone (Android 7.0 or newer), download `FurniSmart-v1.32.2.apk`
+   from [Releases](https://github.com/mflee-wm22/FurniSmart/releases/latest).
+2. Open the file. When Android asks, allow installing apps from this source, then tap Install.
+3. Open FurniSmart and register with an email address or with Google.
+
+The server runs on a free plan and sleeps when nobody uses it, so the first
+analysis after a quiet period can take about a minute. After that it is fast.
+
+## How to use
+
+There are five tabs at the bottom of the screen: **Room**, **Ideas**, **Match**, **History** and **Me**.
+
+1. **Room:** tap *Capture Room Photo via Camera* or *Upload Room Photo from Gallery*.
+   Stand in a corner and get as much of the floor as you can.
+2. Tap *Analyze Room*. The app shows the furniture it found and the main colours of
+   the wall and floor. The room is saved to History by itself; tap the bookmark icon to rename it.
+   If something was found wrong, fix it with *Fix furniture found*.
+3. Tap *Get Recommendations*. On the **Ideas** tab, choose the room type, enter the room
+   size (length and width in metres) and tap *Generate Recommendations*.
+4. The Ideas tab has three parts at the top: *Style & colours* (colour advice),
+   *Size & tips* (size advice) and *Layout* (the 2D plan). In *Layout*, drag a piece to
+   move it, tap *Arrange for me* to let the app arrange the room, and tap *3D view* to see
+   the plan in 3D.
+5. **Match:** tap *Upload Product Image*, choose a photo of a product from any shop, then
+   tap *Calculate Compatibility* to see how well its colour matches the room, and why.
+6. Tap the *Share room report (PDF)* icon at the top of the Room or Ideas screen to share a report.
+7. **History:** open a saved room again later, or delete it.
+   **Me:** your name and photo, language, light or dark mode, password, log out, delete account.
+
+A short tutorial also opens the first time the app starts (again from Me > How to use FurniSmart).
+
+## Technologies used
+
+| Part | Technology |
+|------|------------|
+| Mobile app | Flutter (Dart), Riverpod, go_router, three.js for the 3D view, the `pdf` package for reports |
+| Server | Python, FastAPI, hosted on Render |
+| AI | YOLO-World (finds furniture, doors and windows), K-Means from scikit-learn (main colours), MobileSAM (cuts out an item to recolour it), run with ONNX Runtime |
+| Rules | Colour-wheel rules in HSV (colour advice and product match), interior-design rules (layout plan and checker) |
+| Database and login | Supabase: login (email and Google), PostgreSQL with Row Level Security, photo storage |
+| Testing and release | flutter test, pytest, GitHub Actions (tests on every push, the APK built on every version tag) |
+
+## How it fits together
 
 - **Flutter app** (`lib/`): UI only, no AI on the phone. English, Bahasa Melayu, 简体中文, 繁體中文.
 - **FastAPI backend** (`backend/`): K-Means, YOLO-World, HSV rules, style presets, colour preview; hosted on Render.
@@ -196,6 +253,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 Docs at http://localhost:8000/docs
 
 ### 4. Run the app
+Needs Flutter 3.50.1 (stable); the Android build uses Gradle 9.5.0.
 ```
 flutter pub get
 flutter run
